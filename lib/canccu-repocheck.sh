@@ -24,6 +24,24 @@ _rc_unknown() { _rc unknown "$1: unknown ($(oneline 80 "${RC_ERR:-no output}"))"
 # hash-object does, so it needs no repo and no git on the way
 _rc_blob() { { printf 'blob %s\0' "$(stat -c %s "$1")"; cat "$1"; } | sha1sum | cut -d' ' -f1; }
 
+# _rc_md <file> <snippet name> [<state> <heading>]...: the file on the base branch, and each
+# heading the prompts name in it. A heading line at any # level that holds the text counts: a
+# repo's own CLAUDE.md may say "### `<n>` — take issue n" or name all three in one heading.
+_rc_md() {
+  local f=$1 s="templates/repo/$2.snippet.md" text
+  shift 2
+  if ! _rc_get api "repos/$REPO/contents/$f?ref=$BASE_BRANCH" --jq .content; then
+    if _rc_404; then _rc missing "$f is not on $BASE_BRANCH: make it from $s: $RC_DOCS/repo-contract.md"
+    else _rc_unknown "$f"; fi
+    return 0
+  fi
+  text=$(base64 -d <<<"$RC_OUT" 2>/dev/null | grep -E '^#{1,6}[[:space:]]')
+  while [ $# -ge 2 ]; do
+    grep -qF -- "$2" <<<"$text" || _rc "$1" "$f has no section $2: copy it from $s: $RC_DOCS/repo-contract.md"
+    shift 2
+  done
+}
+
 # repo_check <tree>: one line per finding, "<state>\t<text>", state missing, unknown or note;
 # nothing for a piece that is there. Only a missing line asks for a fix: unknown is what the
 # narrow token cannot read (variables, protection), a note what a repo may well have chosen.
@@ -59,6 +77,9 @@ repo_check() {
     elif _rc_404; then _rc missing "$p is not on $BASE_BRANCH: copy it from templates/repo/.github/: $d/repo-contract.md"
     else _rc_unknown "review gate $p"; fi
   done < <(find "$tree/templates/repo/.github" -type f | sort)
+
+  _rc_md CLAUDE.md CLAUDE missing '`<n>`' missing '`execute`' missing '`finish`'
+  _rc_md AGENTS.md AGENTS missing 'PR body' note 'Comment rule' note 'File-size rule'
 
   if _rc_get api "repos/$REPO/commits/$BASE_BRANCH/check-runs?check_name=CI" --jq .total_count; then
     [ "$RC_OUT" != 0 ] || _rc missing "no check named CI on the latest commit of $BASE_BRANCH: $d/repo-contract.md"

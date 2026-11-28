@@ -17,6 +17,8 @@ rc_env() {
   json ci.json '{"total_count": 1}'
   json rules.json '[{"type": "required_status_checks", "parameters": {"required_status_checks": [{"context": "CI"}, {"context": "review-gate"}]}}]'
   json prot.json '{"required_status_checks": {"contexts": [], "checks": []}}'
+  md claude.json $'# Rules\n## How a session works\n### `<n>`\n### `execute`\n### `finish`'
+  md agents.json $'## Comment rule\n## File-size rule\n## PR body'
   json gate-script.json "{\"sha\": \"$("$FAKE_REAL_GIT" hash-object "$G/scripts/review-gate")\"}"
   json gate-wf.json "{\"sha\": \"$("$FAKE_REAL_GIT" hash-object "$G/workflows/review-gate.yml")\"}"
   printf '%s\t%s\n' \
@@ -24,14 +26,20 @@ rc_env() {
     'api repos/example-org/web/actions/variables/REVIEWER_LOGIN *' var.json \
     'api repos/example-org/web/contents/.github/scripts/review-gate?ref=main *' gate-script.json \
     'api repos/example-org/web/contents/.github/workflows/review-gate.yml?ref=main *' gate-wf.json \
+    'api repos/example-org/web/contents/CLAUDE.md?ref=main *' claude.json \
+    'api repos/example-org/web/contents/AGENTS.md?ref=main *' agents.json \
     'api repos/example-org/web/commits/main/check-runs?check_name=CI *' ci.json \
     'api repos/example-org/web/rules/branches/main *' rules.json \
     'api repos/example-org/web/branches/main/protection *' prot.json >> "$FAKE/routes.default"
 }
+# md <file> <text>: the contents API's answer for a file holding the text, base64 wrapped as GitHub does
+md() { jq -n --arg c "$(printf '%s\n' "$2" | base64 -w 60)" '{content: $c}' > "$FAKE/$1"; }
 check() { lib repo_check "$root"; }
 # the text of each line of one state
 lines() { check | awk -F '\t' -v s="$1" '$1 == s { sub(/^[^\t]*\t/, ""); print }'; }
 initcheck() { out=$(PATH="$fb:$PATH" "$root/bin/canccu-init" --check web 2>&1); rc=$?; }
+# initjson [args...]: canccu-init --check --json web, its stdout only
+initjson() { [ $# -gt 0 ] || set -- --json web; out=$(PATH="$fb:$PATH" "$root/bin/canccu-init" --check "$@" 2>/dev/null); rc=$?; }
 # reads: the gh calls since the last : > gh.log, none a write
 writes() { grep -E -- ' -X | --method | -f | -F |^label create' "$FAKE/gh.log"; }
 
@@ -93,7 +101,7 @@ ok "review gate: a changed file is a note, word for word" eq "$(check)" \
 initcheck
 ok "--check: a note never fails it" eq "$rc $(grep -c '^repo: .github/workflows/review-gate.yml differs' <<<"$out")" "0 1"
 route 'api repos/example-org/web/contents/*' FAIL
-ok "review gate: another failure is unknown" eq "$(lines unknown | cut -d'(' -f1 | tr '\n' '|')" \
+ok "review gate: another failure is unknown" eq "$(lines unknown | grep '^review gate' | cut -d'(' -f1 | tr '\n' '|')" \
   "review gate .github/scripts/review-gate: unknown |review gate .github/workflows/review-gate.yml: unknown |"
 rc_env repocheck-gate-base BASE_BRANCH=trunk
 ok "review gate: read on BASE_BRANCH" grep -q 'contents/.github/scripts/review-gate?ref=trunk' <<<"$(check; cat "$FAKE/gh.log")"
@@ -150,12 +158,58 @@ ok "labels: a failed list is unknown" grep -q '^labels: unknown (' <<<"$(lines u
 rc_env repocheck-order REVIEWER_LOGIN=; json ci.json '{"total_count": 0}'; json repo.json '{"allow_auto_merge": false}'
 json rules.json '[]'; echo '[]' > "$FAKE/labels.json"; route 'api repos/example-org/web/contents/*' NOTFOUND
 ok "the rows in the issue's order" eq "$(check | cut -f2 | cut -c1-20 | tr '\n' '|')" \
-  "REVIEWER_LOGIN is no|.github/scripts/revi|.github/workflows/re|no check named CI on|the check CI is not |the check review-gat|auto-merge is off: t|labels missing: read|"
+  "REVIEWER_LOGIN is no|.github/scripts/revi|.github/workflows/re|CLAUDE.md is not on |AGENTS.md is not on |no check named CI on|the check CI is not |the check review-gat|auto-merge is off: t|labels missing: read|"
 ok "… every call a read" eq "$(writes)" ""
 
 rc_env repocheck-tg NOTIFY=telegram TELEGRAM_CHAT_ID=-1009876 "TELEGRAM_TOKEN_FILE=$T/repocheck-tg/telegram-token"
 initcheck
 ok "--check: the Telegram check failing exits 1 with the repo all there" eq "$rc $(grep -c '^repo example-org/web: 0 missing, 0 unknown$' <<<"$out")" "1 1"
+
+# ---------------------------------------------------------------- CLAUDE.md and AGENTS.md (#303)
+
+rc_env repocheck-md; route 'api repos/example-org/web/contents/CLAUDE.md*' NOTFOUND
+ok "CLAUDE.md not on the base branch is missing, word for word" eq "$(check)" \
+  "missing	CLAUDE.md is not on main: make it from templates/repo/CLAUDE.snippet.md: $D/repo-contract.md"
+: > "$FAKE/routes"; md claude.json $'# CLAUDE.md\n### `<n>` — take issue n\nRun `execute` next.\n### `finish`'
+ok "a section absent is missing, word for word; a mention outside a heading is no section" eq "$(check)" \
+  "missing	CLAUDE.md has no section \`execute\`: copy it from templates/repo/CLAUDE.snippet.md: $D/repo-contract.md"
+md claude.json $'# `<n>`\n## The flow\n#### `execute` — do the work\n###### `finish`'
+ok "a heading matches at any level" eq "$(check)" ""
+md agents.json $'# AGENTS\n### PR body'
+ok "AGENTS.md without Comment rule and File-size rule: two notes, word for word" eq "$(check)" \
+  "note	AGENTS.md has no section Comment rule: copy it from templates/repo/AGENTS.snippet.md: $D/repo-contract.md
+note	AGENTS.md has no section File-size rule: copy it from templates/repo/AGENTS.snippet.md: $D/repo-contract.md"
+md agents.json $'## Comment rule\n## File-size rule'
+ok "AGENTS.md without PR body is missing" eq "$(lines missing)" \
+  "AGENTS.md has no section PR body: copy it from templates/repo/AGENTS.snippet.md: $D/repo-contract.md"
+route 'api repos/example-org/web/contents/AGENTS.md*' NOTFOUND
+ok "AGENTS.md not on the base branch is missing, word for word" eq "$(lines missing)" \
+  "AGENTS.md is not on main: make it from templates/repo/AGENTS.snippet.md: $D/repo-contract.md"
+: > "$FAKE/routes"; route 'api repos/example-org/web/contents/CLAUDE.md*' FAIL
+ok "another failure is unknown" grep -q '^CLAUDE.md: unknown (' <<<"$(lines unknown)"
+ok "… and nothing else of it" eq "$(check | grep -c CLAUDE)" 1
+rc_env repocheck-md-base BASE_BRANCH=trunk
+ok "read on BASE_BRANCH" grep -q 'contents/AGENTS.md?ref=trunk' <<<"$(check; cat "$FAKE/gh.log")"
+
+# ---------------------------------------------------------------- --check --json (#303)
+
+rc_env repocheck-json
+initjson
+ok "--check --json: nothing missing exits 0" eq "$rc" 0
+ok "… one JSON object on stdout, with the issue's fields" jq -e '. == {schema: 1, project: "web", repo: "example-org/web", ok: true, findings: [],
+  telegram: {checked: false, ok: null, text: ["NOTIFY=github: nothing to check for Telegram"]}}' <<<"$out"
+initjson web --json
+ok "… --json after the name too" eq "$rc $(jq -r .ok <<<"$out")" "0 true"
+json ci.json '{"total_count": 0}'; initjson
+ok "--check --json: one missing exits 1, as the text form" eq "$rc $(jq -c '[.ok, .findings]' <<<"$out")" \
+  "1 [false,[{\"state\":\"missing\",\"text\":\"no check named CI on the latest commit of main: $D/repo-contract.md\"}]]"
+rc_env repocheck-json-unknown; route 'api repos/example-org/web/actions/variables/*' FAIL; initjson
+ok "--check --json: only unknown exits 0, ok, the finding kept" eq "$rc $(jq -c '[.ok, [.findings[].state]]' <<<"$out")" '0 [true,["unknown"]]'
+rc_env repocheck-json-tg NOTIFY=telegram TELEGRAM_CHAT_ID=-1009876 "TELEGRAM_TOKEN_FILE=$T/repocheck-json-tg/telegram-token"
+initjson
+ok "--check --json: Telegram failing exits 1, as the text form" eq "$rc" 1
+ok "… telegram checked and not ok, its text kept, the whole not ok" jq -e '.ok == false and .findings == [] and .telegram.checked == true
+  and .telegram.ok == false and (.telegram.text | length > 0) and (.telegram.text[0] | startswith("Telegram: "))' <<<"$out"
 
 echo "canccu-repocheck tests: $npass passed, $nfail failed"
 (( nfail == 0 ))
