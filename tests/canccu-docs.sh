@@ -249,5 +249,75 @@ ok "usage.md: PACE=pause lets the resumes and fix runs of started work go on" \
   eq "$(grep -c 'resumes nothing' $R/usage.md) $(tr '\n' ' ' < $R/usage.md | grep -c 'the resumes of *stopped runs .* and the fix runs of work already *started')" "0 1"
 ok "… config-steps.md's PACE row too" grep -qF 'resumes and fix runs of started work go on' $R/config-steps.md
 
+# ---------------------------------------------------------------- install with an AI session (#303)
+
+tname=install-ai
+I=docs/install-with-ai.md
+ok "docs/install-with-ai.md exists with its SPDX line" eq "$(head -1 "$I" 2>/dev/null)" "<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->"
+ok "… at most 250 lines" test "$(wc -l < "$I" 2>/dev/null || echo 999)" -le 250
+steps=$(awk '/^```/ { f = !f } !f && /^## [0-9]+\. /' "$I" 2>/dev/null)
+ok "… steps 1 to 14, in order" eq "$(sed -E 's/^## ([0-9]+)\..*/\1/' <<<"$steps" | tr '\n' ' ')" "1 2 3 4 5 6 7 8 9 10 11 12 13 14 "
+ok "… each marked (you) or (agent)" eq "$(grep -cvE ' \((you|agent)\)$' <<<"$steps")" 0
+# a test fixes the person's steps (the issue's decision): the rest is the agent's
+ok "… the (you) steps are exactly 1, 2, 3, 9, 10 and 14" \
+  eq "$(grep -E ' \(you\)$' <<<"$steps" | sed -E 's/^## ([0-9]+)\..*/\1/' | tr '\n' ' ')" "1 2 3 9 10 14 "
+bad=""
+for n in $(seq 1 14); do
+  # the step's lines: Check: then a code block, then Expect:
+  form=$(awk -v n="$n" '/^```/ { f = !f; if (on) print "```"; next }
+           !f && /^## / { on = ($0 ~ "^## " n "\\. "); next }
+           on && !f && /^(Check|Expect):/ { sub(/:.*/, ":"); print }' "$I" 2>/dev/null | tr '\n' ' ')
+  [[ $form == "Check: \`\`\` \`\`\` Expect: "* ]] || bad+=" $n"
+done
+ok "… each step has Check: with a code block, then Expect:" eq "${bad# }" ""
+code=$(awk '/^```/ { f = !f; next } f' "$I" 2>/dev/null)
+ok "… no command runs gh auth token" not grep -qF 'gh auth token' <<<"$code"
+ok "… nor cats or echoes a token file" not grep -qE '(^|[;&|[:space:]])(cat|echo)[[:space:]][^#]*token' <<<"$code"
+ok "… an optional Telegram section after the steps" grep -qE '^## (Optional: )?Telegram' "$I"
+ok "… and the agent's rules last" eq "$(awk '/^```/ { f = !f } !f && /^## /' "$I" 2>/dev/null | tail -1)" "## Rules for the agent"
+rules=$(section "$I" '## Rules for the agent')
+miss=""
+for w in 'gh auth token' token ruleset variable collaborator merge label 'stop and say which step'; do
+  grep -qiF -- "$w" <<<"$rules" || miss+=" '$w'"
+done
+ok "… which name what it never does" eq "${miss# }" ""
+
+O=docs/roles.md
+ok "docs/roles.md exists with its SPDX line" eq "$(head -1 "$O" 2>/dev/null)" "<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->"
+ok "… at most 120 lines" test "$(wc -l < "$O" 2>/dev/null || echo 999)" -le 120
+ok "… one table with the issue's columns" eq "$(grep -cE '^\| Role \| What it does \| AI \| Holds \| Never \| Where \|$' "$O" 2>/dev/null)" 1
+miss=""
+for r in 'Product owner' Leader Dispatcher Worker Reviewer Fix-checker Answerer Planner 'Health pass' 'Reviewer bot account'; do
+  grep -qE "^\| \*\*$r\*\* \|" "$O" 2>/dev/null || miss+=" '$r'"
+done
+ok "… its ten rows" eq "${miss# }" ""
+ok "… and no other" eq "$(grep -cE '^\| \*\*' "$O" 2>/dev/null)" 10
+
+L=llms.txt
+ok "llms.txt exists, at most 40 lines" test "$(wc -l < "$L" 2>/dev/null || echo 999)" -le 40
+ok "… starts with the name" eq "$(head -1 "$L" 2>/dev/null)" "# canccu-dispatcher"
+ok "… has Install, Use and Reference, in order" eq "$(grep -E '^## ' "$L" 2>/dev/null | tr '\n' '|')" "## Install|## Use|## Reference|"
+ok "… Install links the AI guide first" grep -qF 'blob/main/docs/install-with-ai.md)' <<<"$(section "$L" '## Install' | grep -m1 'https://')"
+links=$(grep -oE '\]\([^)]*\)' "$L" 2>/dev/null | sed -E 's/^\]\((.*)\)$/\1/')
+ok "… links (a sanity check of the grep)" test "$(grep -c . <<<"$links")" -ge 8
+bad=""
+while IFS= read -r l; do
+  p=${l#https://github.com/glyzer/canccu-dispatcher/blob/main/}
+  [ "$p" != "$l" ] && [ -e "${p%%#*}" ] || bad+=" $l"
+done <<<"$links"
+ok "… only to files of this repo that exist" eq "${bad# }" ""
+ok "… and REUSE.toml covers it" grep -qF '"llms.txt"' REUSE.toml
+ok "the guide and the roles are in docs/README.md, llms.txt in README.md" \
+  eq "$(grep -cE '\]\((install-with-ai|roles)\.md\)' docs/README.md) $(grep -cF '](llms.txt)' README.md)" "2 1"
+
+# the bot's steps have one owner (getting-started section 2): no other doc names its token's scope
+ok "the bot's token scope is named in docs/getting-started.md only" \
+  eq "$(grep -lE 'public_repo|`repo` scope|repo scope' README.md llms.txt docs/*.md docs/reference/*.md | grep -vx docs/getting-started.md | tr '\n' ' ')" ""
+miss=""
+for f in README.md docs/repo-contract.md docs/hosts.md docs/reference/projects.md "$I"; do
+  grep -qF 'getting-started.md#2-the-reviewer-bot' "$f" 2>/dev/null || miss+=" $f"
+done
+ok "… and the others link it" eq "${miss# }" ""
+
 echo "canccu-docs tests: $npass passed, $nfail failed"
 (( nfail == 0 ))
