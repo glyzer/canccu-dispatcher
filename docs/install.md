@@ -3,7 +3,8 @@
 
 The installer puts a release of the tool under a prefix, keeps the last few, and links its
 commands into `PREFIX/bin`. It never changes a file a running dispatcher uses. It touches the
-state dir only to write a missing config and to add a host profile.
+state dir only to write a missing config and to add a host profile. To have a Claude Code
+session install it and set up a first project: [`install-with-ai.md`](install-with-ai.md).
 
 ## Requirements
 
@@ -156,4 +157,5 @@ release current first (install one, or roll back), then install it again; `docto
 - the snapshot's age (while the dispatcher runs) and `ok`;
 - stale run locks, and run temp dirs (`workers/tmp`) over 5 GB.
 
-It prints one line per problem and exits 0 when clean.
+It prints one line per problem and exits 0 when clean. With `--json` it prints the same as one
+JSON object ([`reference/projects.md`](reference/projects.md#the---json-forms)).

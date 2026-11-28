@@ -41,8 +41,8 @@ How it works, with or without a leader: [`docs/how-it-works.md`](docs/how-it-wor
 - **gh**, the GitHub CLI.
 - **Claude Code** 2.1.319 or newer, logged in to a Claude subscription. No plugin is needed: the
   worker prompts give their method in plain words ([`docs/hosts.md`](docs/hosts.md#skills)).
-- **A second GitHub account** for the reviewer bot, with a token (mode 600 in
-  `~/.canccu/reviewer-token`). It must accept each repo's collaborator invitation.
+- **A second GitHub account** for the reviewer bot, with its token on the host: its steps are in
+  [`docs/getting-started.md`](docs/getting-started.md#2-the-reviewer-bot).
 
 `./install.sh --check` checks the tools.
 
@@ -95,7 +95,9 @@ NEEDS YOU box; `canccu-status` says the same in text.
 ## Docs
 
 [`docs/README.md`](docs/README.md) lists the guides and the reference: every setting and
-behaviour, one short file per topic. The security model is in
+behaviour, one short file per topic. To have a Claude Code session install it, with you doing
+only the steps an AI must not: [`docs/install-with-ai.md`](docs/install-with-ai.md); who does what:
+[`docs/roles.md`](docs/roles.md); the docs for AI tools: [`llms.txt`](llms.txt). The security model is in
 [`docs/security.md`](docs/security.md); reporting a problem in [`SECURITY.md`](SECURITY.md);
 working on the tool itself in [`CONTRIBUTING.md`](CONTRIBUTING.md).
 

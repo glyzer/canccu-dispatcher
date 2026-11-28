@@ -1,0 +1,26 @@
+# canccu-dispatcher
+
+> Runs Claude Code against a repo's GitHub issues: a worker implements, an independent reviewer reviews, and the PR merges when the review passes and CI is green.
+
+## Install
+
+- [Install with an AI session](https://github.com/glyzer/canccu-dispatcher/blob/main/docs/install-with-ai.md): the steps an agent does and the ones only a person does, each with its check
+- [Roles](https://github.com/glyzer/canccu-dispatcher/blob/main/docs/roles.md): who does what, which credential each holds, what each may never do
+- [Getting started](https://github.com/glyzer/canccu-dispatcher/blob/main/docs/getting-started.md): the same install for a person alone
+- [Installing](https://github.com/glyzer/canccu-dispatcher/blob/main/docs/install.md): requirements, the installer, releases, doctor
+- [The repo contract](https://github.com/glyzer/canccu-dispatcher/blob/main/docs/repo-contract.md): what a target repo needs
+- [Security](https://github.com/glyzer/canccu-dispatcher/blob/main/docs/security.md): the credentials and how they stay apart
+
+## Use
+
+- [How it works](https://github.com/glyzer/canccu-dispatcher/blob/main/docs/how-it-works.md): one issue, what needs someone, with or without a leader
+- [Troubleshooting](https://github.com/glyzer/canccu-dispatcher/blob/main/docs/troubleshooting.md): what each message means
+- [Upgrading](https://github.com/glyzer/canccu-dispatcher/blob/main/docs/upgrading.md): pause, install, resume
+- [Several hosts](https://github.com/glyzer/canccu-dispatcher/blob/main/docs/hosts.md): one repo per host, host profiles
+
+## Reference
+
+- [Reference index](https://github.com/glyzer/canccu-dispatcher/blob/main/docs/reference/README.md): one short file per topic
+- [Commands](https://github.com/glyzer/canccu-dispatcher/blob/main/docs/reference/commands.md): every command, and the --json forms
+- [Projects](https://github.com/glyzer/canccu-dispatcher/blob/main/docs/reference/projects.md): adding and checking a project, the narrow token
+- [Configuration](https://github.com/glyzer/canccu-dispatcher/blob/main/docs/reference/config.md): every setting and its default

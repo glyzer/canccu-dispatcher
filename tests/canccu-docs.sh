@@ -263,11 +263,11 @@ ok "… the (you) steps are exactly 1, 2, 3, 9, 10 and 14" \
   eq "$(grep -E ' \(you\)$' <<<"$steps" | sed -E 's/^## ([0-9]+)\..*/\1/' | tr '\n' ' ')" "1 2 3 9 10 14 "
 bad=""
 for n in $(seq 1 14); do
-  # the step's lines: Check: then a code block, then Expect:
+  # the step's code blocks and markers: it ends with Check:, its one code block, then Expect:
   form=$(awk -v n="$n" '/^```/ { f = !f; if (on) print "```"; next }
            !f && /^## / { on = ($0 ~ "^## " n "\\. "); next }
            on && !f && /^(Check|Expect):/ { sub(/:.*/, ":"); print }' "$I" 2>/dev/null | tr '\n' ' ')
-  [[ $form == "Check: \`\`\` \`\`\` Expect: "* ]] || bad+=" $n"
+  [[ $form == *"Check: \`\`\` \`\`\` Expect: " ]] || bad+=" $n"
 done
 ok "… each step has Check: with a code block, then Expect:" eq "${bad# }" ""
 code=$(awk '/^```/ { f = !f; next } f' "$I" 2>/dev/null)

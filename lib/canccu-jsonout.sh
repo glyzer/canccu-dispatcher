@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # shellcheck shell=bash
 # canccu-jsonout.sh — the --json forms of canccu-dispatcher doctor and canccu-init --check
-# (docs/reference/commands.md). Each converts the lines the text form prints, and nothing else: a
+# (docs/reference/projects.md). Each converts the lines the text form prints, and nothing else: a
 # check lives in one place only, so the two forms can never disagree. jq builds every string, so
 # a quote, a tab or a backslash in a problem stays valid JSON.
 

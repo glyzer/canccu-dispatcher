@@ -6,6 +6,14 @@ Every release of canccu-dispatcher, newest first. The version is in `VERSION`;
 
 ## Unreleased
 
+- Install with an AI session (#303): [`docs/install-with-ai.md`](docs/install-with-ai.md), 14
+  steps each with a check, the person doing only logins, tokens and the repo's settings;
+  [`docs/roles.md`](docs/roles.md), who does what; [`llms.txt`](llms.txt). `canccu-dispatcher
+  doctor --json` and `canccu-init --check --json <name>` print their checks as JSON
+  ([`docs/reference/projects.md`](docs/reference/projects.md#the---json-forms)). `--check` also
+  reads `CLAUDE.md` and `AGENTS.md` for the snippets' sections. The reviewer bot's steps are in
+  [`docs/getting-started.md`](docs/getting-started.md#2-the-reviewer-bot) only.
+
 - A plan-tier plan is always the product owner's (#361): with `LEADER=on`, its `plan` item and
   the accept of its plan PR (reason `plan tier`) go to `po` whatever `LEADER_ACCEPTS*` say, not
   only when an issue of the unit has `manual-accept` (contracts §1, rule 5). The ask form's
