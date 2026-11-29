@@ -236,5 +236,34 @@ ok "… no unknown and no note" eq "$(line 'unknown') $(line 'differs from')" "0
 sed -i '/^REVIEWER_LOGIN=/d' "$C/config"; doctor --project web
 ok "… REVIEWER_LOGIN unset: doctor's own line only" eq "$(line 'REVIEWER_LOGIN is not set')" 1
 
+# doctor --json (#303): the same lines as one object, stdout only; the exit code as without it
+djson() {
+  env -u CANCCU_ROOT -u CANCCU_HOME -u CANCCU_PROJECT -u WORKERS_DIR -u CANCCU_VENV -u CANCCU_HOST_PROFILE \
+    HOME="$H" PATH="$IPATH" "$P/bin/canccu-dispatcher" doctor "$@" > "$E/json" 2> "$E/err"
+  rc=$?
+}
+clean_host json
+djson --json
+ok "--json, a clean host: exit 0, jq reads it" eq "$rc $(jq -e . "$E/json" >/dev/null && echo read)" "0 read"
+ok "… the issue's fields; no problems is an empty list" jq -e '.schema == 1 and .version == "9.9.0" and .ok == true and .problems == []' "$E/json"
+ok "… the host lines without their prefix" jq -e '(.host | index("profile max")) != null and all(.host[]; startswith("host: ") | not)' "$E/json"
+sed -i 's/^HOST_PROFILE=max$//' "$C/config"
+jq -n '{schema: 2, pass: {at: 1000, ok: false, error: "gh said \"no\"\there"}}' > "$C/projects/web/status.json"
+djson --json
+ok "--json, a host and a project problem: exit 1, as without it" eq "$rc $(jq -r .ok "$E/json")" "1 false"
+ok "… a host problem has project null" jq -e 'any(.problems[]; .project == null and (.text | startswith("HOST_PROFILE is not set")))' "$E/json"
+ok "… a project problem names it, its prefix cut, the quote and the tab kept" \
+  jq -e 'any(.problems[]; . == {project: "web", text: "the last pass failed: gh said \"no\"\there"})' "$E/json"
+hrun "$P/bin/canccu-dispatcher" doctor
+ok "… the same problems as the text form" eq "$(jq -r '.problems[] | if .project then "project \(.project): \(.text)" else .text end' "$E/json")" "$(probs)"
+djson --json --project web
+ok "--json --project web: jq reads it, exit 1" eq "$rc $(jq -c '[.problems[].project] | unique' "$E/json")" '1 [null,"web"]'
+cp "$E/json" "$E/json1"; djson --project web --json
+ok "--project web --json: the same object" eq "$rc $(cmp -s "$E/json" "$E/json1" && echo same)" "1 same"
+djson --json --project nope
+ok "--json with an unknown project: refused as without it, nothing on stdout" eq "$rc $(wc -c < "$E/json")" "1 0"
+djson --json --json
+ok "--json twice: usage" eq "$rc" 2
+
 echo "canccu-doctor tests: $npass passed, $nfail failed"
 (( nfail == 0 ))

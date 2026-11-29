@@ -23,7 +23,7 @@ Every command but `canccu-init` and `canccu-dispatcher` takes `--project <name>`
 
 | Command | What it does |
 |---|---|
-| `canccu-init [--profile <t>] <name> <owner/repo> [clone]` | Adds a project; `--check <name>` checks it ([`projects.md`](projects.md)) |
+| `canccu-init [--profile <t>] <name> <owner/repo> [clone]` | Adds a project; `--check [--json] <name>` checks it ([`projects.md`](projects.md#the---json-forms)) |
 | `canccu-init --leader <name>` | Writes the project's leader kit and sets `LEADER=on` ([`leader.md`](leader.md#the-leader-kit)) |
 | `canccu-up` | Creates the project's tmux session if it is missing: window `main` with `claude` (the leader in its kit with `LEADER=on`; without the kit, your own session) and the monitor, window `dispatch` with `canccu-dispatch`, window `shell`; then attaches. Never kills or rearranges a session that exists |
 | `canccu-dispatch` | The loop: one pass every `INTERVAL` seconds, one instance per project ([`pipeline.md`](pipeline.md)) |
@@ -40,7 +40,7 @@ Every command but `canccu-init` and `canccu-dispatcher` takes `--project <name>`
 | `canccu-stop <n>` | Stops the worker, reviewer and answerer of issue n (or of its package): sets the phase to `stopped` first, then kills their process trees and windows. Keeps the worktree and the session; `canccu-run <n>` continues it |
 | `canccu-stop --forget <n>` | Does what `canccu-stop <n>` does, then the dispatcher lets go of the unit (issue n's package, if it has one): removes its worktree, its run locks, `.id` and `.nudge` files and its state, and removes `in-progress`, `needs-you`, `awaiting-accept` and (only when the dispatcher set it) `blocked` from each of its issues. The PR, the branch and `ready` stay. No confirmation; without state it says `nothing to forget for #<n>` |
 | `canccu-pause` / `canccu-resume` | While paused no new run starts, a resume, review, fix or answer included; running runs finish and a passed review still merges. `canccu-pause --finish`: only new issues, packages, planners and health passes wait, work in flight goes on (a host move). `canccu-resume --usage` clears the usage-limit wait after an early reset |
-| `canccu-dispatcher --version`, `doctor`, `rollback`, `uninstall` | The installed tool itself ([`../install.md`](../install.md)) |
+| `canccu-dispatcher --version`, `doctor [--json]`, `rollback`, `uninstall` | The installed tool itself ([`../install.md`](../install.md)) |
 | `canccu-dispatcher config show [--project <name>] [--global] [--origin] [KEY…]` | Every setting, its default and where it comes from (below) |
 | `canccu-dispatcher config set [--project <name> \| --global] KEY=VALUE [--why <text>]` | Checks one setting and writes it to the file it belongs in, with a history line (below) |
 | `canccu-dispatcher config unset [--project <name> \| --global] KEY [--why <text>]` | Removes that file's line for one setting, with a history line (below) |

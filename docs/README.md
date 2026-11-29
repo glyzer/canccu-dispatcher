@@ -7,6 +7,8 @@
 |---|---|
 | [`getting-started.md`](getting-started.md) | From nothing to a first merged PR, without or with a leader, step by step |
 | [`how-it-works.md`](how-it-works.md) | One issue, what needs someone, steps and pacing; with or without a leader, and who accepts |
+| [`install-with-ai.md`](install-with-ai.md) | Install with an AI session: the agent's steps, the ones only you do, a check after each |
+| [`roles.md`](roles.md) | Who does what: each role, whether it is an AI, what it holds and may never do |
 | [`install.md`](install.md) | Requirements, the installer, releases, rollback, uninstall, `doctor` |
 | [`repo-contract.md`](repo-contract.md) | What a target repo needs: the bot, the variable, CI, the review gate, the ruleset, the `CLAUDE.md` and `AGENTS.md` snippets |
 | [`upgrading.md`](upgrading.md) | The pause → stop → wait → install → restart → resume sequence |
@@ -16,6 +18,7 @@
 | [`kickoff.md`](kickoff.md) | The planning session of a new project: vision, users, quality bar, constraints, the step ladder, a question bank |
 | [`gates.md`](gates.md) | What proves a step done: the functional gate, and the UX, API, CLI, performance, security, operations and data gates |
 | [`canccu-dispatch.md`](canccu-dispatch.md) | Where the sections the code cites went |
+| [`changelog-0.3.md`](changelog-0.3.md) | The 0.3.0 release's changelog (the newer ones: [`CHANGELOG.md`](../CHANGELOG.md)) |
 | [`changelog-0.2.md`](changelog-0.2.md) | The 0.2.0 release's changelog (the newer ones: [`CHANGELOG.md`](../CHANGELOG.md)) |
 | [`changelog-0.1.md`](changelog-0.1.md) | The 0.1 releases' changelog (the newer ones: [`CHANGELOG.md`](../CHANGELOG.md)) |
 

@@ -10,8 +10,8 @@ licence (`templates/LICENSE`): copy it freely, it does not bring the AGPL into y
 
 1. **The reviewer bot.** Add the second account (`REVIEWER_LOGIN`) as a collaborator with write
    access (Settings → Collaborators); sign in as the bot and accept the invitation. The bot only
-   comments (reviews and pings): the dispatcher never pushes, labels or merges as it. For a
-   private repo, its token needs access to the repo.
+   comments (reviews and pings): the dispatcher never pushes, labels or merges as it. The bot's
+   account and token: [`getting-started.md`](getting-started.md#2-the-reviewer-bot).
 2. **The repo variable `REVIEWER_LOGIN`** (Settings → Secrets and variables → Actions →
    Variables), set to the bot's login. The gate reads it; unset, the gate fails every PR.
 3. **A CI check** that runs on every pull request, and on `merge_group` if you use a merge queue.
@@ -27,7 +27,8 @@ licence (`templates/LICENSE`): copy it freely, it does not bring the AGPL into y
 
 `canccu-init` creates the dispatcher's labels ([`reference/commands.md`](reference/commands.md));
 it never changes rulesets, secrets, variables or collaborators. `canccu-init --check <name>`
-reads each of these pieces and names the ones missing, with their fix
+reads each of these pieces, and the sections of `CLAUDE.md` and `AGENTS.md` below, and names the
+ones missing, with their fix
 ([`reference/projects.md`](reference/projects.md#checking-a-project)).
 
 ## The review gate

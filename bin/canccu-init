@@ -12,11 +12,12 @@
 # canccu-init --leader <name> — give an existing project a leader: its kit (CLAUDE.md and
 # .claude/settings.json) in ~/.canccu/projects/<name>/leader/, and LEADER=on in its config
 # (docs/reference/leader.md, "The leader kit").
-# canccu-init --check <name> — check a project's repo, read-only: the repo, the bot's access, the
-# variable REVIEWER_LOGIN, the review gate, CI, the required checks, auto-merge and the labels,
-# each missing piece with its fix (docs/repo-contract.md); then its notify setup: with NOTIFY
-# telegram or both, the bot token file, the chat id, the bot (getMe) and one test message
-# (docs/reference/notify.md). Exits 1 when a piece is missing or Telegram fails.
+# canccu-init --check [--json] <name> — check a project's repo, read-only: the repo, the bot's
+# access, the variable REVIEWER_LOGIN, the review gate, the CLAUDE.md and AGENTS.md sections, CI,
+# the required checks, auto-merge and the labels, each missing piece with its fix
+# (docs/repo-contract.md); then its notify setup: with NOTIFY telegram or both, the bot token file,
+# the chat id, the bot (getMe) and one test message (docs/reference/notify.md). Exits 1 when a
+# piece is missing or Telegram fails. --json: the same as one JSON object (docs/reference/commands.md).
 set -uo pipefail
 self=$(realpath "$0")
 here=$(dirname "$self")/..
@@ -24,8 +25,8 @@ die() { echo "canccu-init: $*" >&2; exit 1; }
 # shellcheck source=../lib/canccu-projects.sh
 . "$here/lib/canccu-projects.sh"
 
-usage() { sed -n '3,19s/^# \{0,1\}//p' "$self" >&2; exit 2; }
-[ "${1:-}" = --help ] && { sed -n '3,19s/^# \{0,1\}//p' "$self"; exit 0; }
+usage() { sed -n '3,20s/^# \{0,1\}//p' "$self" >&2; exit 2; }
+[ "${1:-}" = --help ] && { sed -n '3,20s/^# \{0,1\}//p' "$self"; exit 0; }
 
 if [ "${1:-}" = --leader ]; then
   [ $# -eq 2 ] || usage
@@ -56,10 +57,14 @@ if [ "${1:-}" = --leader ]; then
 fi
 
 if [ "${1:-}" = --check ]; then
-  [ $# -eq 2 ] || usage
-  canccu_valid_name "$2" && [ -f "$CANCCU_ROOT/projects/$2/config" ] || die "no project '$2'"
+  shift; asjson=0 name=""
+  for a in "$@"; do
+    case $a in --json) asjson=1 ;; -*) usage ;; *) [ -z "$name" ] || usage; name=$a ;; esac
+  done
+  [ -n "$name" ] && [ $# -eq $((1 + asjson)) ] || usage
+  canccu_valid_name "$name" && [ -f "$CANCCU_ROOT/projects/$name/config" ] || die "no project '$name'"
   # shellcheck disable=SC2034  # read by the lib
-  CANCCU_PROJECT=$2 name=$2
+  CANCCU_PROJECT=$name
   # shellcheck source=../lib/canccu-common.sh
   . "$here/lib/canccu-common.sh"
   # tg_check: the Telegram half; fails when Telegram is on and does not work
@@ -86,15 +91,23 @@ EOT
     [ -n "${TELEGRAM_USER_ID:-}" ] || echo "Telegram: TELEGRAM_USER_ID is not set: no reply reaches the inbox (canccu-notify --project $name ids)"
     return 0
   }
-  nm=0 nu=0
+  nm=0 nu=0 found=$(repo_check "$here")
   while IFS=$'\t' read -r s t; do
     [ -n "$s" ] || continue
-    echo "repo: $t"
+    (( asjson )) || echo "repo: $t"
     case $s in missing) nm=$((nm + 1)) ;; unknown) nu=$((nu + 1)) ;; esac
-  done < <(repo_check "$here")
-  echo "repo $REPO: $nm missing, $nu unknown"
+  done <<<"$found"
   # unknown and notes never fail it: the narrow token cannot read every piece
-  tg_check; rc=$?
+  if (( asjson )); then
+    tgout=$(tg_check); rc=$?
+    # shellcheck source=../lib/canccu-jsonout.sh
+    . "$here/lib/canccu-jsonout.sh"
+    tgon=0; notify_on telegram && tgon=1
+    jo_check "$name" "$REPO" "$(( nm == 0 && rc == 0 ))" "$found" "$tgon" "$rc" "$tgout" || exit 1
+  else
+    echo "repo $REPO: $nm missing, $nu unknown"
+    tg_check; rc=$?
+  fi
   (( nm == 0 && rc == 0 ))
   exit
 fi

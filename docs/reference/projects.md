@@ -68,6 +68,9 @@ Nothing running is stopped.
 
 ## Adding a project
 
+A Claude Code session can do the steps below that are not yours, with a check after each:
+[`../install-with-ai.md`](../install-with-ai.md).
+
 1. `canccu-init [--profile <template>] <name> <owner/repo> [clone]`. It writes
    `~/.canccu/projects/<name>/config` (`REPO`, `CLONE=~/code/<repo>` or the absolute path given)
    and `rules` from the template (`default`, or your own in `~/.canccu/profiles/<template>/`;
@@ -96,7 +99,10 @@ only: it never changes the repo) and prints one line `repo: <text>` per finding,
 `repo <owner/repo>: <m> missing, <u> unknown`, then the Telegram check
 ([`notify.md`](notify.md#setting-it-up)). It checks, in this order: the repo is reachable (if
 not, nothing else is checked); the bot has write access; the repo variable `REVIEWER_LOGIN` is
-the bot's login; each review-gate file of `templates/repo/.github/` is on `BASE_BRANCH`; a check
+the bot's login; each review-gate file of `templates/repo/.github/` is on `BASE_BRANCH`;
+`CLAUDE.md` holds the sections `<n>`, `execute` and `finish`, and `AGENTS.md` the section `PR
+body` (a heading at any level that names it; a missing Comment rule or File-size rule is a note),
+from the snippets in `templates/repo/`; a check
 named `CI` ran on its latest commit; `CI` and each word of `REVIEW_CHECKS` are required (in a
 ruleset, else in the branch protection); auto-merge; the dispatcher's labels.
 
@@ -105,20 +111,45 @@ cannot read variables or the branch protection, a rate limit, no answer) or a no
 file that differs from this version's template, which a repo may adapt; auto-merge off, when the
 dispatcher merges directly). It exits 1 when a piece is missing or the Telegram check fails, else
 0: unknown lines and notes never fail it. `canccu-dispatcher doctor --project <name>` shows the
-missing lines as problems; plain `doctor` does not read the repo.
+missing lines as problems; plain `doctor` does not read the repo. `--check --json <name>` prints
+the same as one JSON object ([below](#the---json-forms)).
 
 **Merging without auto-merge.** The dispatcher uses auto-merge when the repo allows it
 (`allow_auto_merge`, read once per pass). Otherwise (for example a private repo on a free plan)
 it merges directly, under the same pins ([`merging.md`](merging.md)). The log says
 `auto-merge enabled` or `merged directly`.
 
+## The --json forms
+
+`canccu-dispatcher doctor --json` and `canccu-init --check --json <name>` print one JSON object
+instead of the text, with the same checks and the same exit codes; an AI session that installs
+the tool reads them ([`../install-with-ai.md`](../install-with-ai.md)). `schema` is `1`; a field
+is only ever added under it.
+
+`doctor --json [--project <name>]` (the flags in either order):
+
+- `version`: the installed version;
+- `ok`: `true` when it exits 0;
+- `problems`: one `{"project", "text"}` per problem line; `project` is the project's name for a
+  line `project <name>: …` (the prefix is cut from `text`), else `null`;
+- `host`: the `host:` lines, without the prefix.
+
+`canccu-init --check --json <name>`:
+
+- `project`, `repo`: the project and its `REPO`;
+- `ok`: `true` when it exits 0 (nothing `missing` and the Telegram check passed);
+- `findings`: one `{"state", "text"}` per repo finding, `state` being `missing`, `unknown` or
+  `note` ([above](#checking-a-project));
+- `telegram`: `checked` (`NOTIFY` names telegram), `ok` (`null` when not checked) and `text`, the
+  check's lines.
+
 ## A narrow token per project
 
 Each project uses its own fine-grained GitHub token, so no run (dispatcher, worker, reviewer,
 fix-check, answerer or planner) holds a credential that reaches another repo or the repo's
 administration. A fine-grained token belongs to one resource owner: projects under two owners
-need two tokens. The reviewer bot's token is separate: the dispatcher uses it only to post
-verdicts and pings.
+need two tokens. The reviewer bot's token is separate, one for all projects, used only to post
+verdicts and pings ([`../getting-started.md`](../getting-started.md#2-the-reviewer-bot)).
 
 **Create the token** (`canccu-init` prints the same steps): github.com → Settings → Developer
 settings → Personal access tokens → Fine-grained tokens → Generate new token. Resource owner: the

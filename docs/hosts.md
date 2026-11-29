@@ -132,7 +132,6 @@ its trigger asks for. Both defaults are Claude Code's own skills.
 
 ## The reviewer bot
 
-One bot serves every project on every host: each host needs `~/.canccu/reviewer-token` (mode
-600, behind the Claude deny rule). A token per host is easier to revoke when one host goes. The
-narrow project tokens are per project; a project that moves gets a new one on its new host, and
-the old one is revoked.
+One bot serves every project on every host; each host needs its token file, made as
+[`getting-started.md`](getting-started.md#2-the-reviewer-bot) says. The narrow project tokens
+are per project; a project that moves gets a new one on its new host, and the old one is revoked.
