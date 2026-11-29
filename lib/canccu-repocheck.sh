@@ -46,7 +46,7 @@ _rc_md() {
 # nothing for a piece that is there. Only a missing line asks for a fix: unknown is what the
 # narrow token cannot read (variables, protection), a note what a repo may well have chosen.
 repo_check() {
-  local tree=$1 d=$RC_DOCS am f p n rules="" ru="" prot="" pu="" pread=0 miss=""
+  local tree=$1 d=$RC_DOCS am f p n t rules="" ru="" prot="" pu="" pread=0 miss=""
   if ! _rc_get api "repos/$REPO" --jq .allow_auto_merge; then
     # a rate limit says 403 too, and is no answer about the repo
     if [[ $(_rc_code) =~ ^(401|403|404)$ ]] && ! grep -qi 'rate limit' <<<"$RC_ERR"; then
@@ -59,10 +59,10 @@ repo_check() {
   if [ -z "$REVIEWER_LOGIN" ]; then
     _rc missing "REVIEWER_LOGIN is not set ($(login_where)): $d/getting-started.md"
   else
+    t="$REVIEWER_LOGIN has no write access to $REPO: add it as a collaborator and accept the invitation as the bot: $d/repo-contract.md"
     if _rc_get api "repos/$REPO/collaborators/$REVIEWER_LOGIN/permission" --jq .permission; then
-      [[ $RC_OUT =~ ^(write|admin)$ ]] || _rc missing "$REVIEWER_LOGIN has no write access to $REPO: add it as a collaborator and accept the invitation as the bot: $d/repo-contract.md"
-    elif _rc_404; then
-      _rc missing "$REVIEWER_LOGIN has no write access to $REPO: add it as a collaborator and accept the invitation as the bot: $d/repo-contract.md"
+      [[ $RC_OUT =~ ^(write|admin)$ ]] || _rc missing "$t"
+    elif _rc_404; then _rc missing "$t"
     else _rc_unknown bot; fi
     if _rc_get api "repos/$REPO/actions/variables/REVIEWER_LOGIN" --jq .value; then
       [ "$RC_OUT" = "$REVIEWER_LOGIN" ] || _rc missing "the repo variable REVIEWER_LOGIN is $RC_OUT, not $REVIEWER_LOGIN: $d/repo-contract.md"
@@ -81,9 +81,10 @@ repo_check() {
   _rc_md CLAUDE.md CLAUDE missing '`<n>`' missing '`execute`' missing '`finish`'
   _rc_md AGENTS.md AGENTS missing 'PR body' note 'Comment rule' note 'File-size rule'
 
+  t="no check named CI on the latest commit of $BASE_BRANCH: $d/repo-contract.md"
   if _rc_get api "repos/$REPO/commits/$BASE_BRANCH/check-runs?check_name=CI" --jq .total_count; then
-    [ "$RC_OUT" != 0 ] || _rc missing "no check named CI on the latest commit of $BASE_BRANCH: $d/repo-contract.md"
-  elif _rc_404; then _rc missing "no check named CI on the latest commit of $BASE_BRANCH: $d/repo-contract.md"
+    [ "$RC_OUT" != 0 ] || _rc missing "$t"
+  elif _rc_404; then _rc missing "$t"
   else _rc_unknown CI; fi
 
   # a check may be required by a ruleset or by the classic protection; the protection is read only

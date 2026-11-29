@@ -127,10 +127,8 @@ owner_of() {
   local k=$1 kind=$2 r
   [ "${LEADER:-off}" = on ] || { echo po; return 0; }
   case $kind in checkpoint|budget|plan-invalid|dispatcher) echo po; return 0 ;; esac
+  plan_owned "$k" "$kind" && { echo po; return 0; }
   r=$(st_get "$k" reason 2>/dev/null); r=${r#manual: }
-  # rule 5: a plan sets the scope, and the scope is the product owner's, whatever LEADER_ACCEPTS*
-  [ "$kind" = plan ] && { echo po; return 0; }
-  [ "$kind" = accept ] && [ "$r" = "plan tier" ] && { echo po; return 0; }
   # rule 3: a plan-tier question, or one the answerer escalated (needs_you names its "Needs the
   # product owner:" comment's link, or the answerer finished without one); an answerer that
   # stopped without escalating leaves it to the leader
@@ -148,15 +146,23 @@ owner_of() {
   fi
   echo leader
 }
+# plan_owned <K> <kind>: rule 5: a plan sets the scope, and the scope is the product owner's,
+# whatever LEADER_ACCEPTS*: the plan's needs-you, and the accept of its plan-tier PR
+plan_owned() {
+  local r
+  [ "$2" = plan ] && return 0
+  [ "$2" = accept ] && [ -n "$1" ] && is_managed "$1" || return 1
+  r=$(st_get "$1" reason 2>/dev/null)
+  [ "${r#manual: }" = "plan tier" ]
+}
 # need_owner <K> <kind>: the owner of a waiting item as shown and pinged: the one stored when the
 # unit entered accept or needs-you, else owner_of. LEADER=off wins over a stored leader (the
 # setting was switched off since); so does rule 5, over an owner=leader stored before #361.
 need_owner() {
-  local o="" r=""
+  local o=""
   [ "${LEADER:-off}" = on ] || { echo po; return 0; }
-  [ "$2" = plan ] && { echo po; return 0; }
-  [ -n "$1" ] && is_managed "$1" && { o=$(st_get "$1" owner); r=$(st_get "$1" reason); }
-  [ "$2" = accept ] && [ "${r#manual: }" = "plan tier" ] && { echo po; return 0; }
+  plan_owned "$1" "$2" && { echo po; return 0; }
+  [ -n "$1" ] && is_managed "$1" && o=$(st_get "$1" owner)
   echo "${o:-$(owner_of "$1" "$2")}"
 }
 # ny_item_kind <K>: the item kind of a unit in phase needs-you: plan, question or needs-you
