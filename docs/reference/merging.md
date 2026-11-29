@@ -36,6 +36,8 @@ as for any `needs-you`. A PR that merges without an accept keeps its `needs-you`
 A queue entry still waiting for checks `NO_CHECKS_MIN` after it was queued, with no
 `merge_group` run for its merge group (GitHub sometimes starts none), is dequeued and enqueued
 again once per head, which starts them; the log says so. Still stuck, `MERGE_WAIT_MIN` applies.
+Armed on a passed head whose newest `REVIEW_CHECKS` run was cancelled, that run is rerun once per
+head (`gate_rerun`; the log says so). The gate's concurrency group is per PR and head.
 A PR whose enqueue fails is out of the queue: `needs-you`.
 ### Contract PRs
 
@@ -67,7 +69,8 @@ the dispatcher closes itself, with a comment; a close that fails is tried again 
 at most until `MERGE_WAIT_MIN`. An open issue the PR does not name, or a named one it could not
 close by then, gets `needs-you` (and loses `in-progress` and `awaiting-accept`) with a comment, and
 the unit is released as after any merge: `merged.log`, its worktree, branch and session id gone,
-the closed issues advanced, a package counted as merged in its step. The issue stays out of the
+the closed issues advanced, a package counted as merged in its step. Each such issue gets one feed
+ask of kind `needs-you`. The issue stays out of the
 queue while it has `needs-you`. Done: close it. Work left: remove `needs-you` and add `ready`, and
 a new worker starts from main.
 
@@ -166,7 +169,9 @@ A comment by `USER_LOGIN` posted while a run of the unit was alive (from the run
 end: the state's `started` for the live run, the spend log's end and `secs` for finished ones) is
 never your answer: the run holds the same login. It is logged once (`a comment by <login> at
 <time> was posted while a run was alive; not taken as the product owner's answer`) and left out
-of every answer, needs-work and plan-ok the dispatcher hands a worker.
+of every answer, needs-work and plan-ok the dispatcher hands a worker. Once per such comment, the lead
+issue gets a comment asking you to post it again once the run ends, and the feed an ask of kind
+`live-comment`, settled by a later comment that is taken.
 
 ### A PR that conflicts with main
 
@@ -180,6 +185,8 @@ gets one merge run (not a fix round of `FIX_ATTEMPTS`) with the conflicting path
 pushed nothing (its PR is still the passed head when the run ends: no second review), or a merge by script that could not run (no worktree, uncommitted changes, another branch
 checked out), is `needs-you`; a git error (a failed fetch or push) is tried again on the next
 passes and is `needs-you` after 3 in a row (a fixed bound, as for a red CI; not a setting) (`mm_err`). A PR only behind main (`BEHIND`) is left to the merge queue.
+A union-merged `CHANGELOG.md` (`.gitattributes`: `CHANGELOG.md merge=union`, in this repo and
+the template) keeps both PRs' lines and needs no merge run.
 GitHub runs no `pull_request` checks on a conflicting PR: one still without checks after
 `NO_CHECKS_MIN` gets the `needs-you` `no CI checks on PR #<pr>: it conflicts with main, so GitHub
 runs no checks; merge main into it or say how`. A draft whose contract PR merged gets main merged

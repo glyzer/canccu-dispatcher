@@ -52,10 +52,10 @@ Every `INTERVAL` seconds, under the project's lock:
        `needs-you`, "plan ready for OK"; another draft → `needs-you`;
      - CI pending → wait up to `CI_WAIT_MIN`, then `needs-you`; no check reported (never
        green) → wait up to `NO_CHECKS_MIN`, then `needs-you`; CI red → main is merged into the
-       branch by script (`git merge origin/main`, a normal push, no AI run), CI runs again,
-       since another merged PR may have caused it; a merge that conflicts is aborted and a fresh
-       session resolves it; still red with main in → failed or cancelled Actions jobs rerun once
-       per head; still red → a fresh fix session with the failing jobs' digest
+       branch by script (`git merge origin/main`, a normal push, no AI run), CI runs again; a
+       merge that conflicts is aborted and a fresh session resolves it; still red with main in →
+       failed Actions jobs rerun once per head (twice when not the PR's fault:
+       [`engine.md`](engine.md)); still red → a fresh fix session with the failing jobs' digest
        ([`config-runs.md`](config-runs.md)), at most
        `FIX_ATTEMPTS` red-CI fix runs per PR, then `needs-you`. A job its
        time limit ended reads "timed out"; `REVIEW_CHECKS` are ignored. A `needs-you`

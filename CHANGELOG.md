@@ -6,6 +6,15 @@ Every release of canccu-dispatcher, newest first. The version is in `VERSION`;
 
 ## Unreleased
 
+- Merge and CI snags (#369, review findings M1-M6). An armed, passed PR whose newest review-gate
+  run was cancelled gets that run rerun once per head, and the gate's concurrency group is per
+  head, so a body edit no longer cancels another head's run. A red CI that looks like no fault of
+  the PR (only timed-out or cancelled jobs, the same job red on main, an infra line in the log)
+  gets a second rerun per head before any fix run. A rerun GitHub refuses as already running waits
+  on the run while it is in progress, up to `CI_WAIT_MIN`. `CHANGELOG.md` merges as a union
+  (`.gitattributes`, in the repo template too), so its conflicts pay no merge run (#322). A merged
+  PR that leaves an issue open writes a feed ask (#319), and a comment dropped because a run was
+  alive gets a comment on the issue and a feed ask.
 - Docs (#363): in [`docs/how-it-works.md`](docs/how-it-works.md) the leader accepts a high-risk
   PR with `LEADER_ACCEPTS=technical` and `LEADER_ACCEPTS_HIGH_RISK=1`, and the table has its
   `Who does what` label; the ping's `Why you:` for a plan is in

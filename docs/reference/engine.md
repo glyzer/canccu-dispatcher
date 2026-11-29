@@ -120,7 +120,12 @@ of the handoff.
 - **Red CI**: main is merged in first and CI runs again (another merged PR may have caused it);
   still red with main in, its failed GitHub Actions jobs are rerun once per head
   (`gh run rerun <id> --failed`), so a flaky check costs no AI run (a run with jobs still running is waited for at most `CI_WAIT_MIN` minutes from the check start; a rerun
-  GitHub refuses as already running, at most 10 minutes; then `needs-you`); still red after that, a fresh
+  GitHub refuses as already running waits the same way while GitHub reports the run in progress
+  or queued, else at most 10 minutes; then `needs-you`). Still red, a red that looks like no fault
+  of the PR gets one more rerun per head instead of a fix run, logged as `CI red on <sha7> looks
+  like no fault of the PR (<reason>); rerun again before any fix run`: every failed job timed out
+  or was cancelled, the same job is red on main's head too (its newest run there), or a failed
+  job's log has a `CI_INFRA_PATTERN` line (`infra: <line>`). Still red after that, a fresh
   fix session gets the failing jobs' digest (`gh run view --job <id> --log-failed`, read once
   per job; [`config-runs.md`](config-runs.md)). Every
   `needs-you` of a red CI ends with `; failed: <the failed checks>`.

@@ -167,6 +167,7 @@ ack=""; while l=$(canccu-dispatcher wait --owner leader ${ack:+--ack "$ack"}); d
 | `question` | The answerer escalated a worker's question | Answer it on the issue if it is yours |
 | `needs-you`, `pr-needs-you` | A unit, or our PR, needs a person | Read the latest comments; comment to resume, or fix it |
 | `run-ended` | A run ended with no PR, by a crash or a budget | Read the run's report; comment to resume, or reword the issue |
+| `live-comment` | A product owner's comment came while a run was alive under the same login and was not taken (owner `po`; the link is the comment) | Post it again once the run ends; a later comment that is taken settles it |
 | `checkpoint` | A step waits for `checkpoint-ok` | Read the summary; the product owner decides |
 | `idle` | A unit no rule moved for `IDLE_ALARM_MIN` minutes with nothing running | `canccu-status` and the log: why it sits; `canccu-run`, or a comment |
 | `hold` | Nothing new starts: low disk or `STEP_BUDGET` (class `ask`), the usage back-off or a GitHub rate limit (class `info`, the end time in the text) | Free disk, raise `STEP_BUDGET`; a timer ends the others |
