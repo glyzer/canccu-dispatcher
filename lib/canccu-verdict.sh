@@ -83,7 +83,7 @@ _REVIEW_AWK='
     sub(/\n+$/, "", txt); ni++; sec[ni] = isec; cl[ni] = icl; fl[ni] = ifl; ln[ni] = iln; ev[ni] = iev; tx[ni] = txt; open = 0
   }
   function start(l, s,   c) {
-    flush(); open = 1; isec = cur; txt = l; iev = 0; icl = "-"; ifl = "-"; iln = "-"
+    flush(); open = 1; isec = cur; txt = l; iev = 0; evp = 0; icl = "-"; ifl = "-"; iln = "-"
     sub(/^([0-9]+[.)]|[-*+])[[:space:]]+/, "", s); sub(/^[*_`[:space:]]+/, "", s)
     if (match(s, /^\[[^]]*\]/)) {
       c = tolower(substr(s, 2, RLENGTH - 2)); gsub(/[[:space:]*_`]/, "", c); if (c != "") icl = c
@@ -118,7 +118,11 @@ _REVIEW_AWK='
     if ($0 ~ /^([0-9]+[.)]|[-*+])[[:space:]]/) { if (isnone($0)) flush(); else start($0, $0); next }
     if (!open) next
     txt = txt "\n" $0
+    if (t ~ /^[[:space:]>*_-]*$/) next
+    # an empty Evidence: has its evidence on the next indented line, often a sub-list (#359)
+    if (evp) { evp = 0; if (t ~ /^[[:space:]>]/ && t !~ /^[[:space:]>*_-]*(fix|suggested fix|suggestion|impact|why)[*_]*:/) iev = 1 }
     if (t ~ /^[[:space:]>*_-]*evidence[*_]*:[*_[:space:]]*[^*_[:space:]]/) iev = 1
+    else if (t ~ /^[[:space:]>*_-]*evidence[*_]*:[*_[:space:]]*$/) evp = 1
   }
   END {
     flush()

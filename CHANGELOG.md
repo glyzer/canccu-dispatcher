@@ -6,6 +6,15 @@ Every release of canccu-dispatcher, newest first. The version is in `VERSION`;
 
 ## Unreleased
 
+- Docs (#363): in [`docs/how-it-works.md`](docs/how-it-works.md) the leader accepts a high-risk
+  PR with `LEADER_ACCEPTS=technical` and `LEADER_ACCEPTS_HIGH_RISK=1`, and the table has its
+  `Who does what` label; the ping's `Why you:` for a plan is in
+  [`docs/reference/pings.md`](docs/reference/pings.md); `canccu-ship <n>` in
+  [`docs/reference/leader.md`](docs/reference/leader.md) merges directly once CI is green where the
+  repo does not allow auto-merge.
+- The review parser keeps a blocking finding whose `Evidence:` line is empty and whose evidence
+  follows on the next indented line, often a sub-list (#359). Such findings were taken for ones
+  without evidence and left out of the findings file, the fix run and the fix-check.
 - Install with an AI session (#303): [`docs/install-with-ai.md`](docs/install-with-ai.md), 14
   steps each with a check, the person doing only logins, tokens and the repo's settings;
   [`docs/roles.md`](docs/roles.md), who does what; [`llms.txt`](llms.txt). `canccu-dispatcher

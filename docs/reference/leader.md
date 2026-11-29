@@ -99,7 +99,7 @@ The monitor's NEEDS YOU box and `canccu-status` list it; pings tell your phone
 |---|---|
 | A plan-tier plan | Read `docs/plans/issue-<n>.md` in the draft PR; label the issue `plan-ok`, or comment |
 | An escalated question | Answer it in a comment on the issue: the worker resumes with it |
-| An accept | Label the PR `accepted`, or `canccu-ship <n>` (only where the repo allows auto-merge) |
+| An accept | Label the PR `accepted`, or `canccu-ship <n>`: it arms auto-merge, or merges directly once CI is green where the repo does not allow auto-merge |
 | A checkpoint | Read the summary; label `checkpoint-ok`, or close it |
 | A full review's `changes` with no review fix run left (`REVIEW_FIX_ATTEMPTS`) | Comment the way on (or `needs-work`): the worker fixes the review's blocking findings and your comment's items, then a fix-check of that fix, not a second full review; a line `full review` in the comment asks for one |
 | The fix-check's open items | `needs-work` with your comments: one more fix round and a fix-check of it; a line `full review` in the comment asks for a new full review |

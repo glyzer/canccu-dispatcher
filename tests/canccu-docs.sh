@@ -203,6 +203,10 @@ for r in 'Write issues' 'Plan the steps (kickoff)' 'Answer an escalated question
 done
 ok "… and its 11 rows" eq "${miss# }" ""
 ok "… and no other" eq "$(grep -cE '^\| [A-Z]' <<<"$whowhat")" 12
+ok "… labelled **Who does what.** directly above it (#363)" \
+  eq "$(awk '/^\| Task \| Without a leader/ { print p; exit } NF { p = $0 }' <<<"$whowhat")" '**Who does what.**'
+ok "… its high-risk row needs LEADER_ACCEPTS=technical too (#363)" grep -qxF \
+  '| Accept a high-risk PR | You | You; the leader with `LEADER_ACCEPTS=technical` and `LEADER_ACCEPTS_HIGH_RISK=1` |' <<<"$whowhat"
 matrix=$(section "$H" '## Who accepts')
 miss=""
 for r in '`LEADER=off`' '`on`, `LEADER_ACCEPTS=none`' '`on`, `LEADER_ACCEPTS=technical`' \
