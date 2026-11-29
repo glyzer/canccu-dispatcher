@@ -1,6 +1,8 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 # Whole-product review before 1.0 (quality per token)
 
+Deep round: in progress. Areas done: none.
+
 This review reads the product at `6a2b055` against the goal in [README.md](README.md): every task
 done at the best possible quality with the fewest possible tokens. Each finding names a line at
 that commit, the evidence of #366 it explains, a fix of one to three sentences, its size, and what
