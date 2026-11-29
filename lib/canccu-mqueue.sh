@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # shellcheck shell=bash disable=SC2034,SC2154  # globals are shared with the other lib/canccu-*.sh parts
 # Sourced by lib/canccu-merge.sh: the merge queue's reads and moves for merging_step (in the queue,
-# removed from it and why, a stuck entry kicked).
+# removed from it and why, a stuck entry kicked, a cancelled review gate run rerun).
 
 # in_merge_queue <pr>: the PR sits in the merge queue (auto-merge hands it over there). A gh
 # error counts as yes: the MERGE_WAIT_MIN bound still catches a PR that never merges.
@@ -67,4 +67,26 @@ queue_kick() {
     return 0
   fi
   log "#$n PR #$pr: the merge queue started no merge_group run in ${NO_CHECKS_MIN:-10} min; dequeued and enqueued again"
+}
+
+# gate_rerun <n> <pr> <head>: the review gate's newest run on the armed, passed head was cancelled (a
+# body edit's run cancelled it, or a rerun raced it): the required check stays red and auto-merge
+# waits until MERGE_WAIT_MIN for nothing. That run reruns, once per head (gate_rerun): a second cancel
+# is someone's, and MERGE_WAIT_MIN still bounds the wait. 1: nothing to rerun.
+gate_rerun() {
+  local n=$1 pr=$2 head=$3 ids id
+  [ "$(st_get "$n" pass_sha)" = "$head" ] && [ "$(st_get "$n" gate_rerun)" != "$head" ] || return 1
+  review_checks_running "$pr" && return 1
+  ids=$(jqr --argjson p "$pr" --arg ign "${REVIEW_CHECKS:-}" '($ign | split(" ") | map(select(. != ""))) as $ig
+    | .[] | select(.number == $p) |
+    [ .statusCheckRollup[]? | { n: (.name // .context), c: ((.conclusion // .state // "") | ascii_upcase),
+        t: (.completedAt // .startedAt // ""), u: (.detailsUrl // .targetUrl // "") }
+      | select(.n as $x | $ig | index($x)) ]
+    | group_by(.n) | map(max_by(.t)) | .[] | select(.c == "CANCELLED")
+    | .u | capture("/actions/runs/(?<id>[0-9]+)/").id // empty' <<<"$PRS" | sort -u)
+  [ -n "$ids" ] || return 1
+  st_set "$n" gate_rerun="$head"
+  log "#$n PR #$pr: the review gate's run on ${head:0:7} was cancelled; rerun once"
+  for id in $ids; do mut_out gh run rerun "$id" -R "$REPO" || log "#$n PR #$pr: rerun of the gate's run $id failed ($(oneline 200 "$MUT_OUT"))"; done
+  return 0
 }

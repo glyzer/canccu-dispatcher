@@ -302,7 +302,7 @@ ci_rerun() {
 # runs per PR, one conflict run and two reruns per head and 3 failed merges in a row (a fixed bound,
 # not a setting), then needs-you (naming the failed checks): nothing repeats unbounded.
 ci_red() {
-  local k=$1 pr=$2 head mm at err task f ra to why
+  local k=$1 pr=$2 head mm at err task f ra to
   head=$(pr_get "$pr" .headRefOid); mm=$(st_get "$k" main_merged); at=$(st_get "$k" check_at)
   # pushed a merge of main, but GitHub still lists the old head: its red is not the new head's.
   # Only for a while: a push by someone else since would hold it forever.
@@ -334,9 +334,10 @@ ci_red() {
   esac
   ci_rerun "$k" "$pr" "$head" && return 0
   # a red the PR did not cause gets one more rerun per head, never a loop: a second red pays the fix run
-  if [ "$(st_get "$k" ci_rerun2)" != "$head" ] && why=$(ci_not_own "$pr") && [ -n "$why" ]; then
+  DIGEST_OF=""
+  if [ "$(st_get "$k" ci_rerun2)" != "$head" ] && ci_not_own "$pr" && [ -n "$NOT_OWN" ]; then
     st_set "$k" ci_rerun2="$head" ci_rerun=
-    log "#$k PR #$pr: CI red on ${head:0:7} looks like no fault of the PR ($why); rerun again before any fix run"
+    log "#$k PR #$pr: CI red on ${head:0:7} looks like no fault of the PR ($NOT_OWN); rerun again before any fix run"
     ci_rerun "$k" "$pr" "$head" && return 0
   fi
   fix_left "$k" "$pr" || { needs_you "$k" "CI is red on PR #$pr after $(fix_max) automatic fix runs (FIX_ATTEMPTS)$f" "$(run_msg "$k")" "" ci; return; }

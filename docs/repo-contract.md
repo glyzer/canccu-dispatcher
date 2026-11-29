@@ -87,4 +87,9 @@ logged, and the review goes on without it. It can add checks and name what never
 class non-blocking, change the verdict line, or ask the reviewer to edit, push, comment or label. A
 PR that changes it waits for your accept, like `AGENTS.md`.
 
+**An optional `.gitattributes`.** With a `CHANGELOG.md` that every PR adds a line to,
+[`templates/repo/.gitattributes`](../templates/repo/.gitattributes) (`CHANGELOG.md merge=union`)
+makes git keep both lines when two PRs add theirs, so the dispatcher's script merge of main needs
+no merge run for it. Add it, or its line to yours, through a PR.
+
 A `.github/pull_request_template.md` with the PR body lines helps people opening PRs by hand.

@@ -154,7 +154,7 @@ for ga in .gitattributes templates/repo/.gitattributes; do
   _ug -C "$s" commit -am "main"; _ug -C "$s" push origin HEAD:main
   pr 50 5 $HA | prs
   r=$( PATH="$E/rg:$fb:$PATH" GIT_AUTHOR_NAME=octo GIT_AUTHOR_EMAIL=octo@example.com GIT_COMMITTER_NAME=octo GIT_COMMITTER_EMAIL=octo@example.com
-       . "$root/lib/canccu-common.sh"; PRS=$(cat "$FAKE/prs.json"); main_merge 5 50; echo "$MERGED" ) 2>/dev/null
+       . "$root/lib/canccu-common.sh"; PRS=$(cat "$FAKE/prs.json"); main_merge 5 50 >/dev/null; echo "$MERGED" ) 2>/dev/null
   ok "$ga: a main merge conflicting only in CHANGELOG.md → merged by script" eq "$r" merged
   ok "… both lines kept, pushed" eq "$("$FAKE_REAL_GIT" -C "$o" show 5-thing:CHANGELOG.md 2>/dev/null | grep -c -e '^- the PR line$' -e '^- the main line$')" 2
 done
@@ -293,7 +293,7 @@ ok "… with the comment, once" eq "$(grep -c "$NY5" "$FAKE/gh.log")" 1
 ok "… released: no state, no session id, its worktree removed" \
   eq "$(test -e "$CANCCU_HOME/state/5" && echo state)$(test -e "$WORKERS_DIR/web-5.id" && echo sid) $(grep -c "worktree remove --force $WORKERS_DIR/worktrees/web/issue-5$" "$FAKE/git.log")" " 1"
 ok "… merged.log has the merge" grep -qE "^[0-9]+	5	50	auto	Add a thing$" "$CANCCU_HOME/merged.log"
-ok "… logged" grep -qF '#5 PR #50 merged but left #5 open: needs-you, unit released' "$CANCCU_HOME/dispatch.log"
+ok "… logged" grep -qF '#5 needs-you: PR #50 merged but left #5 open; unit released' "$CANCCU_HOME/dispatch.log"
 { issue 5 ready; } | issues
 : > "$FAKE/routes"; dispatch --once
 ok "… with \`ready\` and without needs-you, the next pass starts it as a new unit" eq "$(started 5 && echo started) $(st 5 phase)" "started work"
@@ -354,7 +354,7 @@ gone_env merged-close-mixed pkg-1-a "$CLOSES5" pkg=a "members=5 6" branch=pkg-1-
 dispatch --once
 ok "one member named, one not → the named one closed, the other needs-you as before" \
   eq "$(grep -c '^issue close 5 ' "$FAKE/gh.log") $(grep -c '^issue close 6 ' "$FAKE/gh.log") $(grep -c '^issue edit 6 .*--add-label needs-you' "$FAKE/gh.log") $(grep -c '^issue edit 5 .*needs-you' "$FAKE/gh.log")" "1 0 1 0"
-ok "… logged, the unit released" eq "$(grep -cF '#pkg-1-a PR #50 merged but left #6 open: needs-you, unit released' "$CANCCU_HOME/dispatch.log") $(test -e "$CANCCU_HOME/state/pkg-1-a" && echo state)" "1 "
+ok "… logged, the unit released" eq "$(grep -cF '#pkg-1-a needs-you: PR #50 merged but left #6 open; unit released' "$CANCCU_HOME/dispatch.log") $(test -e "$CANCCU_HOME/state/pkg-1-a" && echo state)" "1 "
 
 gone_env merged-pkg pkg-1-a '{"state": "MERGED", "title": "Package a", "body": "Closes #6", "closingIssuesReferences": [{"number": 6}], "headRefName": "pkg-1-a"}' \
   pkg=a "members=5 6" branch=pkg-1-a
@@ -377,7 +377,7 @@ ok "a package member missing from the issue list but OPEN on gh → needs-you on
   eq "$(grep -c '^issue edit 5 .*--add-label needs-you' "$FAKE/gh.log") $(grep -c '^issue edit 6 .*--add-label needs-you' "$FAKE/gh.log")" "1 1"
 ok "… it is not advanced, nor are its epics closed" \
   eq "$(grep -c 'issues/6/dependencies/blocking' "$FAKE/gh.log") $(grep -c '^issue close' "$FAKE/gh.log")" "0 0"
-ok "… logged with both" grep -qF '#pkg-1-a PR #50 merged but left #5, #6 open: needs-you, unit released' "$CANCCU_HOME/dispatch.log"
+ok "… logged with both" grep -qF '#pkg-1-a needs-you: PR #50 merged but left #5, #6 open; unit released' "$CANCCU_HOME/dispatch.log"
 
 gone_env merged-pkg-cap-err pkg-1-a "$NOCLOSE" pkg=a "members=5 6" branch=pkg-1-a
 { issue 5 in-progress; } | issues
