@@ -3,8 +3,11 @@
 
 A Claude Code session (the agent) installs canccu-dispatcher on a clean Linux host and sets up
 your first project. You do only the steps an AI must not do: logins, tokens, and the repo's
-settings. No AI session ever sees a token. The step by step guide for a person alone is
-[`getting-started.md`](getting-started.md); who does what once it runs: [`roles.md`](roles.md).
+settings. The agent is never given a token, and the deny rules of step 2 keep Claude's own file
+tools off the token files and `gh` logins; that is not a hard boundary
+([`security.md`](security.md#who-holds-which-credential)). The step by step guide for a person
+alone is [`getting-started.md`](getting-started.md); who does what once it runs:
+[`roles.md`](roles.md).
 
 **What you do:** steps 1, 2, 3, 9, 10 and 14, each marked `(you)`. **What the agent does:** the
 steps marked `(agent)`. Each step ends with a `Check:` command and what it should print
@@ -148,6 +151,8 @@ settings, as [`repo-contract.md`](repo-contract.md#on-github) describes:
 1. add `review-bot` as a collaborator with write access; as the bot, accept the invitation;
 2. set the repo variable `REVIEWER_LOGIN` to `review-bot`;
 3. add a ruleset on the default branch that requires the checks `CI` and `review-gate`.
+4. allow auto-merge (Settings → General) if your plan offers it; without it the dispatcher merges
+   directly.
 
 Check:
 ```sh
