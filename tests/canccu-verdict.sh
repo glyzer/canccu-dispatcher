@@ -54,6 +54,17 @@ ok "… nonblocking_of: the demoted, the non-blocking and the pre-existing items
 ok "… a pre-existing security item is seen" lib preexisting_security "$(cat "$F")"
 ok "… findings_count: the blocking left, then every other item" eq "$(lib findings_count "$F" "$HA")" "1 5"
 
+# #359: Evidence: with the evidence as an indented sub-list on the lines below it
+SUBLIST=$'1. [correctness] src/a.ts:10 — first finding, evidence as a sub-list\n   Evidence:\n   - a.ts:10 reads x before it is set\n   Fix:\n   - set x first\n2. [security] src/s.ts:2 — the token is logged, evidence as a sub-list\n   **Evidence:**\n\n   - s.ts:2 prints it\n   Fix: drop it'
+NOEV=$'3. [correctness] src/c.ts:5 — an empty Evidence: followed by Fix:\n   Evidence:\n   Fix: use <='
+review changes "4 0 0" "$SUBLIST"$'\n'"$VALID"$'\n'"$NOEV" > "$F"
+ok "an Evidence: line with its evidence as a sub-list below is evidence (#359)" \
+  eq "$(lib review_effective "$F" "$HA")" "changes 3 0 0 1 correctness,security"
+ok "… blocking_numbered keeps the sub-list items, the [security] one too" \
+  eq "$(lib blocking_numbered "$(cat "$F")" | grep -oE '^Finding [0-9]+: \[[a-z]+\] src/[a-z]\.ts' | tr '\n' ' ')" \
+  "Finding 1: [correctness] src/a.ts Finding 2: [security] src/s.ts Finding 3: [correctness] src/d.ts "
+ok "… demoted_why counts only the empty Evidence: followed by Fix:" eq "$(lib _review_awk why < "$F")" "1 0 0"
+
 review pass "0 0 1" "" "" "$PRE" > "$F"
 ok "a Pre-existing: [security] item → pass" eq "$(lib review_effective "$F" "$HA")" "pass 0 0 1 0 -"
 review pass "1 0 0" "$VALID" > "$F"
