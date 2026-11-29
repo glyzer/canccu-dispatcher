@@ -6,6 +6,9 @@ Every release of canccu-dispatcher, newest first. The version is in `VERSION`;
 
 ## Unreleased
 
+- The review parser keeps a blocking finding whose `Evidence:` line is empty and whose evidence
+  follows on the next indented line, often a sub-list (#359). Such findings were taken for ones
+  without evidence and left out of the findings file, the fix run and the fix-check.
 - Install with an AI session (#303): [`docs/install-with-ai.md`](docs/install-with-ai.md), 14
   steps each with a check, the person doing only logins, tokens and the repo's settings;
   [`docs/roles.md`](docs/roles.md), who does what; [`llms.txt`](llms.txt). `canccu-dispatcher
