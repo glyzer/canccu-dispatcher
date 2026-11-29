@@ -24,9 +24,10 @@ jo_doctor() {
 # <telegram exit code> <telegram lines>: the object of canccu-init --check --json
 jo_check() {
   jq -n --arg n "$1" --arg r "$2" --argjson ok "$3" --arg f "$4" --argjson tc "$5" --argjson trc "$6" --arg t "$7" '
+    def lines: split("\n") | map(select(length > 0));
     { schema: 1, project: $n, repo: $r, ok: ($ok == 1),
-      findings: [$f | split("\n")[] | select(length > 0) | index("\t") as $i
+      findings: [$f | lines[] | index("\t") as $i
         | {state: .[:$i], text: .[$i + 1:]}],
       telegram: { checked: ($tc == 1), ok: (if $tc == 1 then $trc == 0 else null end),
-        text: [$t | split("\n")[] | select(length > 0)] } }'
+        text: ($t | lines) } }'
 }
