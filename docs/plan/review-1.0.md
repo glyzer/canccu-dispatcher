@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 # Whole-product review before 1.0 (quality per token)
 
-Deep round: in progress. Areas done: engine and state, review loop.
+Deep round: in progress. Areas done: engine and state, review loop, merge and accept.
 
 This review reads the product at `6a2b055` against the goal in [README.md](README.md): every task
 done at the best possible quality with the fewest possible tokens. Each finding names a line at
@@ -161,6 +161,8 @@ The other parts are sound. The answerer is fresh, read-only, on one 3,000-charac
 
 ## Merge and accept
 
+Read: lib/canccu-merge.sh, lib/canccu-mergecall.sh, lib/canccu-mqueue.sh, lib/canccu-mainmerge.sh, lib/canccu-accepts.sh, lib/canccu-aftermerge.sh, lib/canccu-ask.sh, lib/canccu-cidigest.sh, lib/canccu-recurring.sh, lib/canccu-releasered.sh, bin/canccu-ship; `resume` (lib/canccu-actions.sh) and `conflict_task` (lib/canccu-followup.sh) for the merge run; hosts/max.conf and hosts/pro.conf for its model; docs/reference/merging.md, and the live-comment part of docs/security.md.
+
 - **M1. A cancelled review-gate run leaves an accepted PR BLOCKED, and the dispatcher waits.**
   Kind: both
   Severity: high
@@ -205,6 +207,35 @@ The other parts are sound. The answerer is fresh, read-only, on one 3,000-charac
   Fix: the feed ask #319 specifies, one per issue left open.
   Size: S
   Saves: hours of an issue that waits with nobody told.
+
+- **M6. A product owner's comment posted while a run is alive is dropped, and only the log says so.**
+  Kind: quality
+  Severity: medium
+  Where: lib/canccu-accepts.sh:181
+  Evidence: `user_comments` marks every comment by `USER_LOGIN` whose time falls inside a run of the unit (`unit_runs`) as `live`, and leaves it out of every answer, needs-work and plan-ok. The run holds the same login, so the rule itself is right (docs/reference/merging.md:165). The only trace is a `warn_once` line in dispatch.log. No comment on the issue or PR and no feed line tells the product owner. A needs-work written while the review or a fix run is up is therefore lost with no notice: the product owner sees their comment on GitHub and waits for a run that never comes.
+  Fix: when a live comment is dropped, post one marked comment on the lead issue ("your comment at <time> came while a run was alive under the same login and was not taken; post it again once the run ends"), and add a feed line. Keep it once per comment, as the `warn_once` key already is.
+  Size: S
+  Saves: a needs-work or an answer lost without notice, and the hours of waiting on it.
+
+- **M7. On the max profile a merge run runs on Opus.**
+  Kind: tokens
+  Severity: low
+  Where: lib/canccu-actions.sh:95
+  Evidence: a merge run takes `MERGE_MODEL`, then `FIX_MODEL`, then `MODEL`. hosts/max.conf sets neither of the first two, so a conflict resolution (`conflict_task`: merge main in, keep both sides, run the conflicting files' tests, push) runs on `MODEL`, Opus. hosts/pro.conf gets Sonnet through `FIX_MODEL`. The resolution is checked anyway: `postpass_step` gives it a fix-check, or a full review on a gated or risky path (lib/canccu-merge.sh:338). The run is fresh by default (`RESUME_ON=answer,plan`), so it pays the handoff and the task each time.
+  Fix: set `MERGE_MODEL` to the Sonnet model in hosts/max.conf, as pro.conf already does through `FIX_MODEL`.
+  Size: S
+  Saves: the Opus price on every merge run (4 in evidence 3), with the fix-check still guarding quality.
+
+- **M8. The doc quotes a `canccu-ship` line that the code does not print.**
+  Kind: quality
+  Severity: low
+  Where: bin/canccu-ship:49
+  Evidence: docs/reference/merging.md:162 says `canccu-ship` prints `` <head> has no review pass yet; sent to the fix-check first ``. The code prints `has no review pass yet; checked (review or fix-check) first`. A person who greps the log for the documented line finds nothing.
+  Fix: quote the code's line in merging.md.
+  Size: S
+  Saves: a wrong grep while triaging an accept.
+
+The rest is sound. Every merge call is pinned with `--match-head-commit`. Transient errors retry at most `MERGE_RETRY` times, and every wait ends at `MERGE_WAIT_MIN` or `NO_CHECKS_MIN` in a needs-you. A crash between `queue_kick`'s dequeue and enqueue leads to the "out of the queue" needs-you. `ask_block` never writes a body it could not read. `findings_record` runs once per PR (`findings.checked`), and release-red's comment, close and flaky filings are kept across retries (`rr_said`, `rr_filed`). The script merge of main runs once per head, so a conflict never loops.
 
 ## Steps and packages
 
