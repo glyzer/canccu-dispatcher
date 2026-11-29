@@ -150,6 +150,8 @@ missing polish, sets the pace, and passes the rest to you in the ask form. It ca
 locked setting, merge by hand or read the reviewer token. You decide scope and accept what
 users see ([`reference/leader.md`](reference/leader.md)).
 
+**Who does what.**
+
 | Task | Without a leader | With a leader |
 |---|---|---|
 | Write issues | You, in your own session | The leader drafts them with you; `ready` once you agree |
@@ -159,7 +161,7 @@ users see ([`reference/leader.md`](reference/leader.md)).
 | Accept a technical PR | You | The leader with `LEADER_ACCEPTS=technical`, else you |
 | Accept what users see | You | You |
 | Accept a gated path | You | You |
-| Accept a high-risk PR | You | You; the leader with `LEADER_ACCEPTS_HIGH_RISK=1` too |
+| Accept a high-risk PR | You | You; the leader with `LEADER_ACCEPTS=technical` and `LEADER_ACCEPTS_HIGH_RISK=1` |
 | Checkpoint | You | You |
 | Change a locked setting | You | You (`config set` refuses the leader) |
 | Watch the pace | You, with `canccu-status --pace` (`PACE=cap` acts by itself) | The leader sets `PACE`, `PACE_MARGIN` and `PACE_CAP` |

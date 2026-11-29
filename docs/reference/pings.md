@@ -71,9 +71,9 @@ No answer: this waits.
 ```
 
 - **Why you**: an accept's reason (`maintainer accept: …`, the `manual: ` prefix dropped); for a
-  checkpoint, `a checkpoint is always the product owner's`; for the other kinds the rule that
-  made the item yours (`no leader runs for this project (LEADER=off)`, an escalated question, a
-  `manual-accept` label).
+  checkpoint, `a checkpoint is always the product owner's`; for a plan with `LEADER=on`, `a plan
+  is always the product owner's`; for the other kinds the rule that made the item yours (`no
+  leader runs for this project (LEADER=off)`, an escalated question, a `manual-accept` label).
 - **Change**: the three `- ` lines of the `Change:` section of the PR's newest review file
   ([`reviews.md`](reviews.md)), each cut at 160 characters and stripped of links, `@` mentions,
   backticks, `*`, `_`, `#`, `<` and `>`. No such section, or not exactly three lines: `  - (the
