@@ -89,11 +89,34 @@ ci_digest_jobs() {
   return 0
 }
 
+# ci_failed_jobs <pr>: ci_digest_jobs' input for the PR's failed GitHub Actions jobs
+ci_failed_jobs() { ci_failed "$1" | awk -F'\t' -v r="$REPO" '$4 != "" { print $2 "\t" $4 "\thttps://github.com/" r "/actions/runs/" $1 "/job/" $4 }'; }
+
+# ci_not_own <pr>: why the head's red looks like no fault of the PR (a log phrase), nothing when the
+# PR may have caused it. Checked from the cheapest: every failed check timed out or was cancelled (a
+# hung or lost runner); a failed check is red on main's head too (its newest run there); a failed
+# job's log has an infra line (DIGEST_INFRA). A main that cannot be read counts as not red.
+ci_not_own() {
+  local pr=$1 failed main name
+  failed=$(ci_failed "$pr"); [ -n "$failed" ] || return 0
+  if awk -F'\t' '$3 != "TIMED_OUT" && $3 != "CANCELLED" { exit 1 }' <<<"$failed"; then
+    echo "every failed job timed out or was cancelled"; return
+  fi
+  main=$(ghj api "repos/$REPO/commits/$BASE_BRANCH/check-runs?per_page=100" -q '[.check_runs[]?
+      | {n: .name, c: (.conclusion // ""), t: (.completed_at // .started_at // "")}] | group_by(.n) | map(max_by(.t)) | .[]
+      | select(.c | IN("failure", "timed_out", "cancelled", "startup_failure")) | .n' 2>/dev/null)
+  while IFS=$'\t' read -r _ name _ _; do
+    [ -n "$main" ] && grep -qxF -- "$name" <<<"$main" && { echo "$name is red on main too"; return; }
+  done <<<"$failed"
+  ci_digest_jobs < <(ci_failed_jobs "$pr")
+  [ -z "$DIGEST_INFRA" ] || echo "infra: $(oneline 160 "$DIGEST_INFRA")"
+}
+
 # ci_digest <pr>: what a CI fix run is given of the PR's red CI: the digest of every failing GitHub
 # Actions job, under its name (ci_digest_jobs); with no log read, how to read them
 ci_digest() {
   local pr=$1 what
-  ci_digest_jobs < <(ci_failed "$pr" | awk -F'\t' -v r="$REPO" '$4 != "" { print $2 "\t" $4 "\thttps://github.com/" r "/actions/runs/" $1 "/job/" $4 }')
+  ci_digest_jobs < <(ci_failed_jobs "$pr")
   if [ -z "$DIGEST" ]; then
     printf 'Read the failing checks with gh pr checks %s -R %s and their logs with gh run view --log-failed.' "$pr" "$REPO"; return
   fi

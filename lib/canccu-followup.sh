@@ -234,11 +234,16 @@ ci_run_busy() {
 }
 
 # rerun_wait <K> <pr> <head> <run id> <why>: the rerun of that run waits (<why>, a log phrase) because
-# GitHub refuses it as already running: for at most 600 s per head (ci_wait_at = <head>:<epoch of
-# the first wait>), then needs-you instead of holding the PR for ever. Always 0: the caller has
-# handled the pass. needs_you clears ci_wait_at, so a lifted needs-you starts a new wait.
+# GitHub refuses it as already running. A run GitHub says is in progress or queued (a rerun someone
+# else started; the rollup may not list it yet) is waited on like busy_wait, up to CI_WAIT_MIN; else
+# for at most 600 s per head (ci_wait_at = <head>:<epoch of the first wait>), then needs-you instead
+# of holding the PR for ever. Always 0: the caller has handled the pass. needs_you clears
+# ci_wait_at, so a lifted needs-you starts a new wait.
 rerun_wait() {
   local k=$1 pr=$2 head=$3 id=$4 w at
+  case $(ghj run view "$id" -R "$REPO" --json status -q .status 2>/dev/null) in
+    in_progress|queued|waiting|pending|requested) busy_wait "$k" "$pr" "$id"; return 0 ;;
+  esac
   w=$(st_get "$k" ci_wait_at)
   if [ "${w%%:*}" = "$head" ] && [[ ${w#*:} =~ ^[0-9]+$ ]]; then at=${w#*:}
   else at=$(now); st_set "$k" ci_wait_at="$head:$at"; fi
@@ -264,7 +269,7 @@ busy_wait() {
 # CI_WAIT_MIN; a refused rerun at most 600 s: rerun_wait). 1: none rerun (none to rerun, done for this head, or every rerun call
 # failed), the fix run goes on in this pass.
 ci_rerun() {
-  local k=$1 pr=$2 head=$3 id ids done=0
+  local k=$1 pr=$2 head=$3 id ids done=0 ca
   [ "$(st_get "$k" ci_rerun)" != "$head" ] || return 1
   ids=$(ci_failed "$pr" | cut -f1 | grep -E '^[0-9]+$' | sort -u)
   [ -n "$ids" ] || return 1
@@ -273,13 +278,15 @@ ci_rerun() {
     ci_run_busy "$pr" "$id" || continue
     busy_wait "$k" "$pr" "$id"; return 0
   done
+  ca=$(st_get "$k" check_at)
   st_set "$k" ci_rerun="$head" ci_rerun_at= check_at="$(now)"
   for id in $ids; do
     if mut_out gh run rerun "$id" --failed -R "$REPO"; then done=1
     elif [[ $MUT_OUT == *"already running"* ]]; then
       # a job the rollup did not list yet still runs: judge the run once it ends, spend nothing
-      # (a run already rerun in this pass keeps the once-per-head mark: ci_red waits for its result)
-      if (( done )); then st_set "$k" ci_rerun_at="$(now)"; else st_set "$k" ci_rerun= ci_rerun_at=; fi
+      # (a run already rerun in this pass keeps the once-per-head mark: ci_red waits for its result;
+      # none rerun keeps check_at, which bounds rerun_wait's wait on a run in progress)
+      if (( done )); then st_set "$k" ci_rerun_at="$(now)"; else st_set "$k" ci_rerun= ci_rerun_at= check_at="$ca"; fi
       rerun_wait "$k" "$pr" "$head" "$id" "rerun of run $id refused (still running): it waits"; return 0
     else log "#$k PR #$pr: rerun of run $id failed ($(oneline 200 "$MUT_OUT"))"; fi
   done
@@ -290,11 +297,12 @@ ci_rerun() {
 
 # ci_red <K> <pr>: CI is red on the PR. Main is merged in first (by script: another merged PR may
 # have caused the failure) and CI runs again; still red with main in, its failed jobs are rerun once
-# (ci_rerun); still red, a fresh fix session gets the failing jobs' digest (ci_digest). At most FIX_ATTEMPTS
-# automatic fix runs per PR, one conflict run and one rerun per head and 3 failed merges in a row
-# (a fixed bound, not a setting), then needs-you (naming the failed checks): nothing repeats unbounded.
+# (ci_rerun), and once more when the red looks like no fault of the PR (ci_not_own); still red, a
+# fresh fix session gets the failing jobs' digest (ci_digest). At most FIX_ATTEMPTS automatic fix
+# runs per PR, one conflict run and two reruns per head and 3 failed merges in a row (a fixed bound,
+# not a setting), then needs-you (naming the failed checks): nothing repeats unbounded.
 ci_red() {
-  local k=$1 pr=$2 head mm at err task f ra to
+  local k=$1 pr=$2 head mm at err task f ra to why
   head=$(pr_get "$pr" .headRefOid); mm=$(st_get "$k" main_merged); at=$(st_get "$k" check_at)
   # pushed a merge of main, but GitHub still lists the old head: its red is not the new head's.
   # Only for a while: a push by someone else since would hold it forever.
@@ -325,6 +333,12 @@ ci_red() {
       st_set "$k" mm_err="$err"; log "#$k PR #$pr: CI red; merging main failed ($MERGE_WHY), again next pass"; return 0 ;;
   esac
   ci_rerun "$k" "$pr" "$head" && return 0
+  # a red the PR did not cause gets one more rerun per head, never a loop: a second red pays the fix run
+  if [ "$(st_get "$k" ci_rerun2)" != "$head" ] && why=$(ci_not_own "$pr") && [ -n "$why" ]; then
+    st_set "$k" ci_rerun2="$head" ci_rerun=
+    log "#$k PR #$pr: CI red on ${head:0:7} looks like no fault of the PR ($why); rerun again before any fix run"
+    ci_rerun "$k" "$pr" "$head" && return 0
+  fi
   fix_left "$k" "$pr" || { needs_you "$k" "CI is red on PR #$pr after $(fix_max) automatic fix runs (FIX_ATTEMPTS)$f" "$(run_msg "$k")" "" ci; return; }
   may_start "$k" || return 0
   if [ "$MERGED" = current ]; then task="CI is red on PR #$pr, with $BASE_BRANCH already merged in, so the failure is the PR's. Fix it,"
