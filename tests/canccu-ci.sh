@@ -145,6 +145,11 @@ ok "… both scripts are executable" eval '[ -x .github/scripts/review-gate ] &&
 ok "the template's self-test passes" eval '"$TR/scripts/review-gate" --self-test > "$T/st" 2>&1'
 ok "… and runs every case" eq "$(grep -c '^ok ' "$T/st") $(grep -c '^FAIL' "$T/st")" "$(grep -c '^ok ' "$T/st") 0"
 ok "the gate workflow runs the self-test" grep -qF '.github/scripts/review-gate --self-test' "$TR/workflows/review-gate.yml"
+# #369: a body edit (the accept form) no longer cancels the gate's run of another head; the group is per head
+for f in "$W/review-gate.yml" "$TR/workflows/review-gate.yml"; do
+  ok "${f#"$root"/}: the gate's concurrency group includes the head sha" \
+    grep -qxF '      group: review-gate-${{ github.event.pull_request.number || github.ref }}-${{ github.event.pull_request.head.sha || github.sha }}' "$f"
+done
 ok "the gate's job keeps the required-check name review-gate" grep -qx '    name: review-gate' "$TR/workflows/review-gate.yml"
 # the rerun job's script, run against a fake gh: two gate runs for the head (a push and a body
 # edit), the older one red, and one of another branch

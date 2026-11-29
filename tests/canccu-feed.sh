@@ -276,5 +276,39 @@ rm -f "$CANCCU_HOME/stall.seen"; route 'run list*' FAIL
 out=$(stallcmd 2>/dev/null); rc=$?
 ok "stall: a gh error skips that kind only" eq "$rc|$(grep -c '^stall: ' <<<"$out")|$(grep -c 'CI run [0-9]' <<<"$out")" "0|2|0"
 
+# ---------------------------------------------------------------- merged but left open (#319), a dropped live comment (#369)
+
+env_new feed-merged-left LEADER=on
+{ issue 5 in-progress; } | issues
+json pr50.json '{"state": "MERGED", "title": "Add a thing", "body": "Tier: fix", "closingIssuesReferences": [], "headRefName": "5-thing"}'
+route 'pr view 50 *' pr50.json
+state 5 phase=merging pr=50 merge_sha=$HA how=auto "merge_at=$((NOW - 600))"
+dispatch --once
+ok "a merged PR that leaves its issue open → one ask line for the leader, kind needs-you" \
+  eq "$(lines) $(field 1 3) $(field 1 4) $(field 1 5) $(field 1 6) $(field 1 7)" "1 leader ask needs-you 5 50"
+ok "… naming the PR and the issue" eq "$(field 1 8) | $(field 1 9)" "https://github.com/example-org/web/issues/5 | #5 needs-you: PR #50 merged but did not close it; unit released"
+ok "… the log line says needs-you:" grep -qF '#5 needs-you: PR #50 merged but left #5 open; unit released' "$CANCCU_HOME/dispatch.log"
+{ issue 5 needs-you; } | issues
+ok "… canccu-status lists it under needs you" grep -qF '#5 · Issue 5 (labelled needs-you)' <(PATH="$fb:$PATH" "$root/bin/canccu-status" 2>&1)
+dispatch --once
+ok "… once" eq "$(lines)" 1
+
+# a comment by USER_LOGIN posted while a run of unit 5 was alive (10:30-11:00, the spend log)
+env_new feed-live-comment
+{ issue 5 in-progress,needs-you; } | issues
+state 5 phase=needs-you "ny_at=$((NOW - 7200))"
+printf '%s\tweb\t5\t1.00\tbuild\t-\t-\tfresh\t0\t0\t0\t0\t-\t-\t-\t1800\n' "$((NOW - 3600))" > "$WORKERS_DIR/spend.log"
+json issue5.json "$(jq -n --argjson a "$(comment 2030-11-05T10:45:00Z 'Use port 8080.' | jq '. + {url: "https://github.com/example-org/web/issues/5#issuecomment-7"}')" '{comments: [$a]}')"
+route 'issue view 5 *' issue5.json
+dispatch --once
+ok "a dropped live comment → one marked comment on the lead issue" \
+  eq "$(grep -c '^issue comment 5 .*Your comment at 2030-11-05T10:45:00Z came while a run was alive under the same login and was not taken; post it again once the run ends.' "$FAKE/gh.log")" 1
+ok "… marked as the dispatcher's" grep -qF '<!-- canccu-dispatch -->' "$FAKE/comment-5"
+ok "… one feed line for the product owner, with the comment's URL" \
+  eq "$(grep -c 'live-comment' "$(EV)") $(awk -F '\t' '$5 == "live-comment" { print $3, $4, $6, $8 }' "$(EV)")" \
+  "1 po ask 5 https://github.com/example-org/web/issues/5#issuecomment-7"
+dispatch --once
+ok "… once per comment" eq "$(grep -c 'Your comment at' "$FAKE/gh.log") $(grep -c 'live-comment' "$(EV)")" "1 1"
+
 echo "canccu-feed tests: $npass passed, $nfail failed"
 (( nfail == 0 ))

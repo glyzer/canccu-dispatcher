@@ -99,6 +99,66 @@ merging_off rejected '{"state": "OPEN", "body": "Closes #5", "closingIssuesRefer
 dispatch --once
 ok "auto-merge off on an open PR → needs-you, as before" has gh.log "auto-merge was disabled or the merge queue rejected PR #50"
 
+# ---------------------------------------------------------------- a cancelled review-gate run on the armed head (#369)
+
+# gatenv <name> <gate conclusion> [pass sha] [gate status]: auto-merge armed on PR 50 at HA 10 min
+# ago; the gate's newest run (900) ended that way, after an older one that passed
+gatenv() {
+  env_new "$1"
+  { issue 5 in-progress; } | issues
+  pr 50 5 $HA green | jq --arg c "$2" --arg s "${4:-COMPLETED}" '.autoMergeRequest = {enabledAt: "2030-11-05T11:50:00Z"}
+    | .statusCheckRollup += [
+        {name: "review-gate", status: "COMPLETED", conclusion: "SUCCESS", completedAt: "2030-11-05T11:00:00Z",
+         detailsUrl: "https://github.com/example-org/web/actions/runs/800/job/81"},
+        {name: "review-gate", status: $s, conclusion: $c, completedAt: "2030-11-05T11:52:00Z",
+         detailsUrl: "https://github.com/example-org/web/actions/runs/900/job/91"}]' | prs
+  state 5 phase=merging pr=50 merge_sha=$HA "pass_sha=${3:-$HA}" how=auto "merge_at=$((NOW - 600))"
+  json ok.json '{}'; route 'run rerun *' ok.json
+}
+gatenv gate-cancelled CANCELLED
+dispatch --once
+ok "armed, passed head, its newest gate run cancelled → that run rerun once" eq "$(grep -c '^run rerun' "$FAKE/gh.log")" 1
+ok "… run 900" has gh.log "run rerun 900 -R example-org/web"
+ok "… logged" grep -qF "#5 PR #50: the review gate's run on ${HA:0:7} was cancelled; rerun once" "$CANCCU_HOME/dispatch.log"
+ok "… kept for the head" eq "$(st 5 gate_rerun)" "$HA"
+dispatch --once
+ok "… the same head, still cancelled → no second rerun, one log line" \
+  eq "$(grep -c '^run rerun' "$FAKE/gh.log") $(grep -c "review gate's run on" "$CANCCU_HOME/dispatch.log")" "1 1"
+gatenv gate-success SUCCESS
+dispatch --once
+ok "the newest gate run passed → no rerun" eq "$(grep -c '^run rerun' "$FAKE/gh.log")" 0
+gatenv gate-running "" "" IN_PROGRESS
+dispatch --once
+ok "a gate run still running → no rerun" eq "$(grep -c '^run rerun' "$FAKE/gh.log")" 0
+gatenv gate-not-passed CANCELLED "$HB"
+dispatch --once
+ok "the verdict passed another head → no rerun" eq "$(grep -c '^run rerun' "$FAKE/gh.log")" 0
+
+# ---------------------------------------------------------------- CHANGELOG.md merges as a union (#369)
+
+# a real merge of main whose only conflict would be CHANGELOG.md: the repo's .gitattributes (and the
+# template's) make git keep both lines, so main_merge pushes it and no worker merge run is needed
+for ga in .gitattributes templates/repo/.gitattributes; do
+  env_new "union-${ga//\//-}"
+  mkdir -p "$E/rg"; ln -s "$FAKE_REAL_GIT" "$E/rg/git"
+  _ug() { "$FAKE_REAL_GIT" -c user.name=octo -c user.email=octo@example.com -c init.defaultBranch=main "$@" >/dev/null 2>&1; }
+  o=$E/origin.git s=$E/seed w=$WORKERS_DIR/worktrees/web/issue-5
+  _ug init --bare "$o"; _ug clone "$o" "$s"
+  cp "$root/$ga" "$s/.gitattributes" 2>/dev/null
+  printf '# Changelog\n\n## Unreleased\n\n- an older line\n' > "$s/CHANGELOG.md"
+  _ug -C "$s" add -A; _ug -C "$s" commit -m root; _ug -C "$s" push origin HEAD:main
+  _ug clone "$o" "$w"; _ug -C "$w" checkout -b 5-thing
+  printf '# Changelog\n\n## Unreleased\n\n- the PR line\n- an older line\n' > "$w/CHANGELOG.md"
+  _ug -C "$w" commit -am "the PR"; _ug -C "$w" push origin HEAD:5-thing
+  printf '# Changelog\n\n## Unreleased\n\n- the main line\n- an older line\n' > "$s/CHANGELOG.md"
+  _ug -C "$s" commit -am "main"; _ug -C "$s" push origin HEAD:main
+  pr 50 5 $HA | prs
+  r=$( PATH="$E/rg:$fb:$PATH" GIT_AUTHOR_NAME=octo GIT_AUTHOR_EMAIL=octo@example.com GIT_COMMITTER_NAME=octo GIT_COMMITTER_EMAIL=octo@example.com
+       . "$root/lib/canccu-common.sh"; PRS=$(cat "$FAKE/prs.json"); main_merge 5 50; echo "$MERGED" ) 2>/dev/null
+  ok "$ga: a main merge conflicting only in CHANGELOG.md → merged by script" eq "$r" merged
+  ok "… both lines kept, pushed" eq "$("$FAKE_REAL_GIT" -C "$o" show 5-thing:CHANGELOG.md 2>/dev/null | grep -c -e '^- the PR line$' -e '^- the main line$')" 2
+done
+
 # ---------------------------------------------------------------- a merge group with no runs (#23)
 
 # GitHub sometimes never starts the merge_group runs of a queue entry: it sits in AWAITING_CHECKS
