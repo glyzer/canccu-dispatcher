@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 # Whole-product review before 1.0 (quality per token)
 
-Deep round: in progress. Areas done: engine and state.
+Deep round: in progress. Areas done: engine and state, review loop.
 
 This review reads the product at `6a2b055` against the goal in [README.md](README.md): every task
 done at the best possible quality with the fewest possible tokens. Each finding names a line at
