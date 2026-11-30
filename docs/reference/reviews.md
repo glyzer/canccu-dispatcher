@@ -34,6 +34,11 @@ A full review also answers a script-built acceptance checklist in a `Criteria:` 
 
 Every review and fix-check file ends with the finding block of `docs/plan/contracts.md` §8; its
 classes, its rules and how the dispatcher decides what blocks are in [`findings.md`](findings.md).
+Two of those rules decide most false blocks: a bug that happens at the base too, with the same
+input, is pre-existing and goes to the follow-ups (the dispatcher demotes a blocking one cited
+outside the diff with no `Reached by:` line in it,
+[`findings.md`](findings.md#pre-existing-findings)); and `data-loss` is data lost that the issue
+does not ask to remove: a behaviour an acceptance criterion asks for is no finding.
 
 **Non-blocking findings go to a follow-up ticket.** From every verdict comment (a review's or a
 fix-check's, `pass` or `changes`, once per verdict and head) the dispatcher files the items under

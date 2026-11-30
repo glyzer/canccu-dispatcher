@@ -50,7 +50,9 @@ changed lines; code and contracts agree; no TODO, stub, debug code or work outsi
 and two tripwires: a secret or a private name is a blocking `security` finding, a new dependency
 or risky code (`HIGH_RISK_TEXT`) makes its `Risk:` line high. The rest is the full review's: the
 security-review skill when the diff touches `SECURITY_REVIEW_WHEN`, `REVIEW_EXTRA`,
-`Decisions made:`, the risk and no-repeat sentences, the file and its block. `reviews.log` keeps
+`Decisions made:`, the risk and no-repeat sentences, and the identity and tail both prompts
+take from one function (`review_frame`): the file with its `Change:` lines, the block, the accept
+and verdict lines and the data rule. `reviews.log` keeps
 kind `full` for it (contracts §8 fixes the kinds).
 
 `reviews/<pr>.light` holds the head a light review runs on. A light review that passes with a
