@@ -43,6 +43,8 @@ reap_worker() {
       # a PR opened after this pass read the list: read it again before parking the run as blocked
       [ -n "$b" ] && fetch_prs && p=$(pr_for "$n") && [ -n "$p" ] && b=""
       [ -n "$p" ] || st_set "$n" no_pr=1
+      # the task this run carried is done with; a nudged stop keeps it for its resume
+      [ "$(st_get "$n" nudged)" = 1 ] && [ -z "$q" ] || (( CANCCU_DRY )) || rm -f "$(task_file "$n")"
       # a question goes to the answerer even after a nudge (it waits for the reset anyway)
       if [ "$(st_get "$n" nudged)" = 1 ] && [ -z "$q" ]; then
         # stopped at a safe point at the usage stop: continue after the 5-hour reset

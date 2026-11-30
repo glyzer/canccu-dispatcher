@@ -38,7 +38,7 @@ env WORKER_GH_TOKEN_FILE="$E/reviewer-token" REVIEWER_TOKEN_FILE="$E/reviewer-to
   PATH="$T/tmuxrec:$fb:$PATH" CODE_ROOT="$E/code" TMUX_SESSION=canccu-t \
   "$root/libexec/canccu-worker" --quiet --key review-60 --dir "$E/rwt" --untrusted web "review it" turns=5 cost=1 min=2 > /dev/null 2>&1
 ok "spawn: a reviewer window opens" grep -q 'new-window' "$FAKE/tmux.log"
-ok "spawn: … with the untrusted flag as an argument" grep -q 'review it .* user 0 0 $' "$FAKE/tmux.log"
+ok "spawn: … with the untrusted flag as an argument" grep -q "review-60 5 1 2  $WORKERS_DIR/web-review-60.prompt .* user 0 0 \$" "$FAKE/tmux.log"
 ok "spawn: … the token variables sent empty" grep -qF -- '-e GH_TOKEN= -e GITHUB_TOKEN= -e WORKER_GH_TOKEN_FILE= -e REVIEWER_TOKEN_FILE=' "$FAKE/tmux.log"
 ok "spawn: … never the token or its path" notoken "$FAKE/tmux.log"
 ok "spawn: the lock records the window's session and name" eq "$(sed -n 's/^session=//p; s/^wname=//p' "$WORKERS_DIR/web-review-60.lock" | tr '\n' ' ')" "canccu-t web#review-60 "
@@ -142,7 +142,7 @@ spawn "$root/libexec/canccu-worker" --plan --quiet --key k1 --dir "$E/wd" web "p
 ok "no plan mode: --plan is an unknown flag" eq "$rc $(grep -c 'unknown flag --plan' "$E/out")" "1 1"
 : > "$FAKE/tmux.log"
 spawn "$root/libexec/canccu-worker" --quiet --key k2 --dir "$E/wd" web "say opus" turns=5 cost=1 min=2
-ok "a trailing word is prompt text, never a model or budget override" grep -q 'k2 5 1 2  say opus ' "$FAKE/tmux.log"
+ok "a trailing word is prompt text, never a model or budget override" eq "$(cat "$WORKERS_DIR/web-k2.prompt")" "say opus"
 for f in --key --dir --name --model --untrusted --keep-session --quiet --unlock --kill; do
   ok "the engine still takes $f" grep -qF -- "$f" "$root/libexec/canccu-worker"
 done
@@ -170,14 +170,14 @@ erun 0 1
 ok "no effort: no --effort" not grep -q -- '--effort' <(tail -1 "$FAKE/claude.args")
 : > "$FAKE/tmux.log"
 spawn "$root/libexec/canccu-worker" --quiet --fresh --effort high --key k3 --dir "$E/wd" web "p" turns=5 cost=1 min=2
-ok "--fresh and --effort reach the run" grep -q 'k3 5 1 2  p .* 0 1 high$' "$FAKE/tmux.log"
+ok "--fresh and --effort reach the run" grep -q 'k3 5 1 2  [^ ]*/web-k3.prompt .* 0 1 high$' "$FAKE/tmux.log"
 # a prompt goes to the run as a file (R7): tmux refuses an argument over 16 KB
 big=$(printf 'review it %.0s' $(seq 2000))
 : > "$FAKE/tmux.log"
 spawn "$root/libexec/canccu-worker" --quiet --key review-70 --dir "$E/wd" web "$big" turns=5 cost=1 min=2
 pf="$WORKERS_DIR/web-review-70.prompt"
 ok "prompt file: a 20,000-character review prompt opens its window" grep -q 'new-window' "$FAKE/tmux.log"
-ok "… the prompt is in <repo>-<key>.prompt, whole, mode 600" eq "$(wc -c < "$pf") $(stat -c %a "$pf")" "$(printf '%s' "$big" | wc -c) 600"
+ok "… the prompt is in <repo>-<key>.prompt, whole, mode 600" eq "$(wc -c < "$pf") $(stat -c %a "$pf")" "$(printf '%s' "${big% }" | wc -c) 600"
 ok "… the window gets its path, not the text" eq "$(grep -c "review-70 5 1 2  $pf " "$FAKE/tmux.log") $(grep -c 'review it review it' "$FAKE/tmux.log")" "1 0"
 for k in answer-5 plan-6 pkg-x 61; do
   spawn "$root/libexec/canccu-worker" --quiet --key "$k" --dir "$E/wd" web "do $k" turns=5 cost=1 min=2
@@ -186,7 +186,7 @@ done
 printf 'repo=web\nkey=71\nkind=worker\npid=\nwindow=\n' > "$WORKERS_DIR/web-71.lock"
 printf 'line one\nline two' > "$WORKERS_DIR/web-71.prompt"; chmod 600 "$WORKERS_DIR/web-71.prompt"
 (cd "$E/wd" && PATH="$fb:$PATH" CODE_ROOT="$E/code" "$root/libexec/canccu-worker" __run web 71 5 1 2 "" "$WORKERS_DIR/web-71.prompt" "$E/wd" "" > /dev/null 2>&1)
-ok "the run reads its prompt from the file and passes it to claude" grep -q -- '-- line one' <(tail -1 "$FAKE/claude.args")
+ok "the run reads its prompt from the file and passes it to claude" grep -q -- '-- line one' <(tail -2 "$FAKE/claude.args")
 ok "… its .last names the prompt, not the path" eq "$(head -1 "$WORKERS_DIR/web-71.last" | grep -c 'line one') $(grep -c '\.prompt' "$WORKERS_DIR/web-71.last")" "1 0"
 ok "… and the file is gone after the run" test ! -e "$WORKERS_DIR/web-71.prompt"
 spawn "$root/libexec/canccu-worker" --quiet --effort huge --key k4 --dir "$E/wd" web "p" turns=5 cost=1 min=2; rc=$?
@@ -403,7 +403,7 @@ ok "… pause_holds is true (an upgrade), the paused file alone does not hold (t
 env_new rm-tree
 mkdir -p "$E/rb" "$E/tree"
 printf '#!/bin/sh\ni=0; while [ $i -lt 1000 ]; do echo "rm: cannot remove '"'"'f$i'"'"': Permission denied" >&2; i=$((i+1)); done; exit 1\n' > "$E/rb/rm"; chmod +x "$E/rb/rm"
-PATH="$E/rb:$PATH" lib rm_tree "$E/tree" > "$E/out" 2>&1; rc=$?
+PATH="$E/rb:$PATH" lib eval "rm_tree '$E/tree' 2>&1" > "$E/out"; rc=$?
 ok "rm_tree: 1000 errors → one line that counts them, names the tree and the first" \
   eq "$rc $(wc -l < "$E/out") $(grep -c "could not remove 1000 files under $E/tree (first: rm: cannot remove 'f0': Permission denied)" "$E/out")" "1 1 1"
 ok "the run rules ask containers to run as the host user (their files stay removable)" \

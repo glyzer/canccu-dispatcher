@@ -6,12 +6,15 @@
 # slot: the dispatcher's state machine sees one run, and the build starts the moment it ends.
 
 # pack_run <repo> <key> <dir> <log>: the pack, when the dispatcher asked for one (WORKER_PACK_MODEL,
-# WORKER_PACK_PROMPT, WORKER_PACK_BUDGET "turns usd min": only a package's first build gets them).
+# WORKER_PACK_PROMPT or the spawn's file of it WORKER_PACK_PROMPT_FILE, WORKER_PACK_BUDGET
+# "turns usd min": only a package's first build gets them).
 # Its own session, never the build's; its own spend.log line, type pack. However it ends, the
 # build starts: a failed or over-budget pack is logged and the build goes without the file.
 pack_run() {
-  local repo=$1 key=$2 dir=$3 log=$4 turns cost mins sum prc rc st ex
-  [ -n "${WORKER_PACK_MODEL:-}" ] && [ -n "${WORKER_PACK_PROMPT:-}" ] || return 0
+  local repo=$1 key=$2 dir=$3 log=$4 turns cost mins sum prc rc st ex pp=${WORKER_PACK_PROMPT:-}
+  # the spawn writes it to a file (tmux limits its -e values); read once, then gone
+  [ -z "${WORKER_PACK_PROMPT_FILE:-}" ] || { pp=$(cat "$WORKER_PACK_PROMPT_FILE" 2>/dev/null); rm -f "$WORKER_PACK_PROMPT_FILE"; }
+  [ -n "${WORKER_PACK_MODEL:-}" ] && [ -n "$pp" ] || return 0
   read -r turns cost mins <<<"${WORKER_PACK_BUDGET:-30 1 15}"
   [[ $turns =~ ^[0-9]+$ && $mins =~ ^[0-9]+$ && $cost =~ ^[0-9]+(\.[0-9]+)?$ ]] || { turns=30 cost=1 mins=15; }
   # the build must never commit it: excluded in the clone's info/exclude, which every worktree reads
@@ -24,7 +27,7 @@ pack_run() {
   printf '\n=== %s %s#%s context pack · budget %st/$%s/%sm · %s\n' "$(date -u '+%FT%TZ')" "$repo" "$key" "$turns" "$cost" "$mins" "$run_model" >> "$log"
   exec 5< <(cd "$dir" && timed_exec "${mins}m" claude -p --output-format stream-json --verbose --permission-mode auto \
     --permission-prompts none --max-budget-usd "$cost" -n "$repo#$key-pack" --session-id "$(new_uuid)" \
-    --append-system-prompt "$WORKER_RULES" --model "$run_model" -- "$WORKER_PACK_PROMPT" 2>>"$log")
+    --append-system-prompt "$WORKER_RULES" --model "$run_model" -- "$pp" 2>>"$log")
   cpid=$!   # the TERM trap stops it with the run
   guard "$((mins + 2))m" python3 -I "$LIB/canccu-stream.py" "$log" "$sum" "$turns" "$WORKERS_DIR/usage.json" "" <&5; prc=$?
   exec 5<&-

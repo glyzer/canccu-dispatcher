@@ -70,7 +70,7 @@ needs_you() {
 # user's own model line, model_line) over all of them. A PR armed for auto-merge is disarmed first
 # (armed), and `accepted` dropped: the worker is about to change it.
 resume() {
-  local n=$1 pr msg=$2 kind=${3:-user} q how=resume fl=() model=$MODEL effort="" type budget; pr=$(st_get "$n" pr)
+  local n=$1 pr msg=$2 kind=${3:-user} q how=resume fl=() model=$MODEL effort="" type budget mk; pr=$(st_get "$n" pr)
   blocked_held "$n" "the resumed worker" && return 1
   step_run_held "$n" "the resumed worker" && return 1
   if [ -n "$pr" ] && [ "$(st_get "$n" phase)" = merging ]; then
@@ -89,16 +89,18 @@ resume() {
     # carries its failure digest (up to 12000 characters)
     msg="$SAFETY_BLOCK $(oneline 14000 "$msg") $(handoff "$n" "$kind")" how=fresh fl=(--fresh)
   fi
-  # the run type spend.log names: a fix kind is a fix, a merge a merge, the rest build
-  type=build
-  if fix_kind "$kind"; then model=${FIX_MODEL:-$MODEL} effort=$(run_effort FIX_EFFORT) type=fix
-  elif [ "$kind" = merge ]; then model=${MERGE_MODEL:-${FIX_MODEL:-$MODEL}} type=merge
+  # the run type spend.log names: a fix kind is a fix, a merge a merge, the rest build. A run that
+  # goes on after a cut or a crash keeps the kind of the follow-up it continues (task_file)
+  type=build mk=$kind
+  case $kind in limited|crash|continue) mk=$(task_kind "$n"); mk=${mk:-$kind} ;; esac
+  if fix_kind "$mk"; then model=${FIX_MODEL:-$MODEL} effort=$(run_effort FIX_EFFORT) type=fix
+  elif [ "$mk" = merge ]; then model=${MERGE_MODEL:-${FIX_MODEL:-$MODEL}} type=merge
   # spend.log keeps it a build: the user asked for it, no fix round of the dispatcher's
-  elif [ "$kind" = user ] && lead_fix_followup "$n"; then model=${FIX_MODEL:-$MODEL} effort=$(run_effort FIX_EFFORT); fi
+  elif [ "$mk" = user ] && lead_fix_followup "$n"; then model=${FIX_MODEL:-$MODEL} effort=$(run_effort FIX_EFFORT); fi
   [ -n "${LEAD_MODEL:-}" ] && model=$LEAD_MODEL
   # a resumed fix round has its first prompt's rule, but TEST_TIER may have changed since (a fresh
   # one gets it in the handoff)
-  fix_kind "$kind" && [ "$how" = resume ] && msg+=" $(test_rule handoff)"
+  fix_kind "$mk" && [ "$how" = resume ] && msg+=" $(test_rule handoff)"
   # after the usage limit the run goes on with what is left of the work budget, never less than a
   # resume's (#127)
   case $kind in
@@ -108,6 +110,7 @@ resume() {
   esac
   # workers never review: a resumed worker is told so as well
   MODEL=$model RUN_EFFORT=$effort run_worker "$n" "$msg Do not review your own work; run the checks only." "$budget" "$type" "${fl[@]}" || return 1
+  case $kind in limited|crash|continue) ;; *) task_keep "$n" "$kind" "$2" ;; esac
   has_label "$n" needs-you && edit_issue "$n" --remove-label needs-you
   if [ "$how" = fresh ]; then log "#$n resumed (fresh session, $kind): $(oneline 100 "$2")"
   else log "#$n resumed: $(oneline 100 "$2")"; fi

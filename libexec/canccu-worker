@@ -17,8 +17,7 @@
 # reviewer's, a package's); any other run is in the main clone, one at a time per repo. Two issues
 # whose JSON (title, body, labels) matches WORKER_EXCLUSIVE_RE never run at once in a repo.
 # A run with no log output and no tool process spending CPU for WORKER_STALL_MIN minutes (default 10) is killed and reported as stalled.
-# --kill     stop a running run: kills its whole process tree and window, clears the lock
-# --unlock   clear a stale lock (no process, no window)
+# --kill     stop a running run (its process tree, window and lock); --unlock  clear a stale lock
 # --name N   tmux window name (default <repo>#<key>); --model M the model (default: none, the account's)
 # --untrusted  the checkout is not ours to trust (a PR under review, an answerer): claude runs with
 #          --setting-sources user --strict-mcp-config, so the checkout's .claude/ settings, hooks
@@ -30,16 +29,14 @@
 # --effort E  claude's --effort (low, medium, high, xhigh, max); default: none, the account's
 # --quiet    accepted for the callers' sake: a run's report only ever goes to <repo>-<key>.last
 # turns= / cost= / min=  the run's budget, required: turns, USD (claude reports cost in USD), minutes
-# WORKER_ADD_DIRS  space-separated dirs passed as --add-dir
-# WORKER_EFFORT    passed as --effort; empty: none, the account default
+# WORKER_ADD_DIRS  space-separated dirs passed as --add-dir; WORKER_EFFORT  --effort (empty: the account's)
 # WORKER_TMPDIR_MODE  disk (default): TMPDIR, TMP and TEMP are the run's own workers/tmp/<repo>-<key>.<pid>, removed when it ends; system: inherited
 # WORKER_PRE_PUSH_CMD/_MAX_SEC, WORKER_BASE_BRANCH: the pre-push hook and --no-verify guard; WORKER_PACK_*: a context pack first
 # WORKER_RUN_TYPE  the run's type for its spend.log line (build, fix, review, …); empty: -
 # WORKER_TEST_CMD  the project's test command (TEST_CMD): its calls' count and seconds go in the
 #          spend.log line's outcome (tests=, test_secs=); unset: tests/run; empty: not measured
-# WORKER_EFFORT_NOTE  the effort its spend.log line names when there is no WORKER_EFFORT (a
-#          review's code-review effort); WORKER_WINDOW_DELTA=1 and WORKER_WINDOW_BEFORE (the 5-hour
-#          window's % at the start): its line records the window before and after the run
+# WORKER_EFFORT_NOTE  its spend.log line's effort without WORKER_EFFORT (a review's code-review
+#          effort); WORKER_WINDOW_DELTA=1, WORKER_WINDOW_BEFORE: the 5-hour window before and after
 # No run gets a GitHub token: GH_TOKEN, GITHUB_TOKEN (and the token-path variables) are unset in
 # every run, so claude uses a gh login from a config dir: the project's own
 # (GH_CONFIG_DIR, passed into the window with git's credential helper for it), else the user's.
@@ -61,7 +58,7 @@ usage() { sed -n '7,10s/^# \{0,1\}//p' "$self" >&2; exit 2; }
 
 # Appended to every run's system prompt: the ways a headless run hangs itself, and where its
 # leftovers go so they get removed (#238).
-WORKER_RULES='Never match your own command line: pgrep -f / pkill -f with text that appears in the same command matches its own shell and waits forever; use a pid or a pidfile. Never wait in an unbounded until/while loop; bound it (timeout 120 ...) so a stuck wait ends the call. Never run a command or subagent in the background (run_in_background, a trailing &): this run is headless and ends with your turn, and work still running is lost. Put scratch files, venvs and repro folders under $TMPDIR, never /tmp: it is removed when the run ends. Start every container with --label canccu.run=$CANCCU_RUN, and run docker compose without -p (COMPOSE_PROJECT_NAME is set): the dispatcher removes them once the issue is done.'
+WORKER_RULES='Never match your own command line: pgrep -f / pkill -f with text that appears in the same command matches its own shell and waits forever; use a pid or a pidfile. Never wait in an unbounded until/while loop; bound it (timeout 120 ...) so a stuck wait ends the call. Never run a command or subagent in the background (run_in_background, a trailing &): this run is headless and ends with your turn, and work still running is lost. Put scratch files, venvs and repro folders under $TMPDIR, never /tmp: it is removed when the run ends. Start every container with --label canccu.run=$CANCCU_RUN and --user "$(id -u):$(id -g)" (its files must stay removable), and run docker compose without -p (COMPOSE_PROJECT_NAME is set): the dispatcher removes them once the issue is done.'
 
 # ---------------------------------------------------------------- inner run (in the tmux window)
 
@@ -107,8 +104,9 @@ spend_line() {
 
 # run <repo> <key> <turns> <cost> <mins> <model> <prompt> <dir> [sources] [keep] [fresh] [effort]
 run() {
-  local repo=$1 key=$2 turns=$3 cost=$4 mins=$5 model=$6 prompt=$7 dir=$8 sources=${9:-} keep=${10:-0}
+  local repo=$1 key=$2 turns=$3 cost=$4 mins=$5 model=$6 prompt dir=$8 sources=${9:-} keep=${10:-0}
   local fresh=${11:-0} effort=${12:-}
+  prompt=$(cat "$7" 2>/dev/null); rm -f "$7"   # the spawn's file: read once
   [ -n "$effort" ] && WORKER_EFFORT=$effort   # the flag wins over the environment
   local base="$WORKERS_DIR/$repo-$key" started=$SECONDS note="" sid stop="" rc=0 how=fresh
   lock="$base.lock" errf="$WORKERS_DIR/.$repo-$key.err" sumf="$WORKERS_DIR/.$repo-$key.sum"
@@ -388,13 +386,15 @@ elif (( numeric )); then
   dir=$wt
 fi
 
-printf 'repo=%s\nkey=%s\nkind=worker\npid=\nwindow=\nsession=%s\nwname=%s\nword=%s\nstarted=%s\n' \
-  "$repo" "$key" "$TMUX_SESSION" "$name" "$prompt" "$(date +%s)" > "$lock"
-printf 'exclusive=%s\nisolated=%s\n' "$exclusive" "$isolated" >> "$lock"
+printf 'repo=%s\nkey=%s\nkind=worker\npid=\nwindow=\nsession=%s\nwname=%s\nword=%s\nstarted=%s\nexclusive=%s\nisolated=%s\n' \
+  "$repo" "$key" "$TMUX_SESSION" "$name" "${prompt:0:200}" "$(date +%s)" "$exclusive" "$isolated" > "$lock"
+# the prompts reach the run as files: tmux refuses an argument (or -e value) over 16 KB
+pf="$WORKERS_DIR/$repo-$key.prompt"; (umask 077; printf '%s' "$prompt" > "$pf") || { rm -f "$lock"; die "cannot write $pf"; }
+[ -z "${WORKER_PACK_PROMPT:-}" ] || { (umask 077; printf '%s' "$WORKER_PACK_PROMPT" > "$pf.pack"); export WORKER_PACK_PROMPT_FILE=$pf.pack; }
 win=$(tmux_window "$name" "$dir" "$self" __run "$repo" "$key" "$turns" "$cost" "$mins" \
-        "$model" "$prompt" "$dir" "$sources" "$keep" "$fresh" "$o_effort") || { rm -f "$lock"; die "tmux failed to open a window"; }
+        "$model" "$pf" "$dir" "$sources" "$keep" "$fresh" "$o_effort") || { rm -f "$lock" "$pf" "$pf.pack"; die "tmux failed to open a window"; }
 sed -i "s/^window=.*/window=$win/" "$lock"
 flock -u 9
 
-echo "→ $name started: \"$prompt\" · budget ${turns} turns / \$$cost / ${mins}m${model:+ · $model} · tmux $TMUX_SESSION:$name"
+echo "→ $name started: \"${prompt:0:200}\" · budget ${turns} turns / \$$cost / ${mins}m${model:+ · $model} · tmux $TMUX_SESSION:$name"
 echo "  log ${WORKERS_DIR/#$HOME/\~}/$repo-$key.log"

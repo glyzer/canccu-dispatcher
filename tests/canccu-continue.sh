@@ -154,7 +154,7 @@ ok "a crash retry with no handoff: the task too, on its kind's model" \
   eq "$(grep -cF 'The task of the run that was cut off: Rename parse' <<<"$(wlast)") $(model)" "1 claude-sonnet-5-5"
 
 tenv task-nudged
-state 5 phase=work "started=$NOW" nudged=1; last 5 done 'Done: half. Left: the tests.'
+state 5 phase=work "started=$NOW" nudged=1 "nudge_reset=$((NOW + 3600))"; last 5 done 'Done: half. Left: the tests.'
 dispatch --once
 ok "a run nudged at the usage stop: its handoff and the task both kept" \
   eq "$(st 5 phase) $(test -e "$(lib handoff_file 5)" && echo h) $(test -e "$CANCCU_HOME/$tfile" && echo t)" "limited h t"

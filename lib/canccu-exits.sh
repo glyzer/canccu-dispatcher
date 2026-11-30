@@ -46,7 +46,8 @@ crash_retry() {
   log "#$n the worker stopped ($2); one fresh run with the handoff (try $t of ${CRASH_RETRY:-1})"
 }
 crash_task() {
-  echo "Your earlier run ended without finishing ($(st_get "$1" retry_status)). Continue the task from where the branch and this handoff leave it."
+  local t; [ -s "$(handoff_file "$1")" ] || t=$(task_of "$1")
+  echo "Your earlier run ended without finishing ($(st_get "$1" retry_status)). Continue the task from where the branch and this handoff leave it.${t:-}"
 }
 
 # wait_blocked <K> <what it waits on>: a worker stopped blocked or not started, with no PR: a quiet

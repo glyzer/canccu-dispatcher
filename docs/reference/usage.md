@@ -25,6 +25,9 @@ back-off below stays the fallback. No AI runs to probe the usage.
   health pass or fast-lane issue starts; work already started finishes its whole pipeline (the
   worker, the review, the fix, the fix-check, the merge) under the 5-hour caps. It ends when the
   weekly share drops below the threshold.
+- **Weekly share ≥ `USAGE_WEEKLY_STOP`** (97 %): each running worker is nudged as at `USAGE_STOP`,
+  so the hard weekly limit does not cut it off mid-step; a nudged worker that ends is `limited` and
+  continues after the weekly reset (plus `USAGE_MARGIN`).
 
 **A stale reading** counts as no reading: one older than `USAGE_MAX_AGE_MIN` (6 hours; `0`: no
 limit), or older than the dispatcher's start (the modification time of `dispatch.pid`). In drain
@@ -85,8 +88,8 @@ The dispatcher keeps it (the run's final message, from `.last`) in
 handoff of [`engine.md`](engine.md#follow-up-runs) with `git log origin/main..HEAD --oneline` and
 `git diff --stat origin/main...HEAD`. A run cut off by the hard limit before any nudge (an error
 saying the limit was hit) has no handoff: its fresh session gets the same commit log and diff stat
-and is told to check `git status` for uncommitted work. The handoff file goes once the fresh run
-has started.
+and is told to check `git status` for uncommitted work, with the task of the follow-up it was
+cut off in (`handoffs/<K>.task`). The handoff file goes once the fresh run has started.
 
 Its budget is what the unit's work budget (`BUDGET_WORK`, a package's scaled by size) has left
 after the runs so far (state `used`), each part at least `BUDGET_RESUME`: a long build cut off by

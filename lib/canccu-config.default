@@ -111,6 +111,7 @@ STEP_TAG='step-{n}'         # the checkpoint OK tags origin/$BASE_BRANCH ({n}: t
 USAGE_SLOW=60               # 5-hour share (%) from which one run at a time runs, over all projects
 USAGE_STOP=90               # … from which no run starts and running workers are nudged to stop
 USAGE_WEEKLY_DRAIN=90       # weekly share (%) from which nothing new starts; started work finishes
+USAGE_WEEKLY_STOP=97          # weekly share (%) from which running workers are nudged to stop, as at USAGE_STOP
 USAGE_WINDOW_DELTA=0        # 1: each run's spend.log line has the 5-hour share before and after it (one run at a time only)
 PACE=cap                    # weekly pacing against the time gone: off, notify, cap (at most PACE_CAP runs) or pause (nothing new starts)
 PACE_MARGIN=10              # points the weekly share may be ahead of the share of the week gone

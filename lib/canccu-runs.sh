@@ -200,7 +200,7 @@ dispatcher_running() {
 # all projects: the count and the start happen under one global lock (fd 7,
 # $CANCCU_ROOT/.engine.lock), which no run inherits. A start by hand yields too.
 engine() {
-  local o w rc
+  local o w rc r c
   # the backstop of the pause (#215), for every caller and canccu-run or canccu-review by hand. Not
   # SLOT_REFUSED: a paused project waits for no slot. Its text names the first refusal only: once
   # per pause (canccu-resume removes the marker).
@@ -215,8 +215,11 @@ engine() {
     if (( $(total_running) >= TOTAL_CAP )); then
       log "could not start $1: TOTAL_CAP ($TOTAL_CAP) runs over all projects are running"; exit "$SLOT_REFUSED"
     fi
-    if (( $(total_running) >= $(usage_cap) )); then
-      log "could not start $1: usage $(usage_text)"; exit "$SLOT_REFUSED"
+    # the numbers that refuse it: a usage text alone (low shares) hid a pace cap or a bad read (#324)
+    r=$(total_running) c=$(usage_cap)
+    [[ $c =~ ^[0-9]+$ ]] || { log "could not start $1: the usage cap could not be read ($(usage_text))"; exit "$SLOT_REFUSED"; }
+    if (( r >= c )); then
+      log "could not start $1: usage allows $c run(s) at once over all projects$(usage_cap_why) and $r are running: $(usage_text)"; exit "$SLOT_REFUSED"
     fi
     read -r o w <<<"$(owed)"
     if [ -n "$w" ] && (( $(total_running) + o >= $(total_cap) )); then
@@ -341,7 +344,9 @@ run_worker() {
   local prev="" prev_started="" was=0 rc
   if is_managed "$n"; then was=1 prev=$(st_get "$n" phase) prev_started=$(st_get "$n" started); fi
   st_set "$n" prev_phase="$prev" phase=starting started="$(now)"; run_mark "$n"
-  PRE_PUSH=$PRE_PUSH_CMD MODEL=$model RUN_EFFORT=$effort RUN_TYPE=$type engine "worker $w" "$n" "${args[@]}" "$REPO_NAME" "$n $(oneline 8000 "$2")" \
+  # one line, as the engine parses it; no cut of the parts (the engine passes it on as a file):
+  # 100,000 stays under the kernel's 128 KiB for one argument
+  PRE_PUSH=$PRE_PUSH_CMD MODEL=$model RUN_EFFORT=$effort RUN_TYPE=$type engine "worker $w" "$n" "${args[@]}" "$REPO_NAME" "$n $(oneline 100000 "$2")" \
     "turns=$turns" "cost=$cost" "min=$mins" || {
     rc=$?   # the engine's exit: SLOT_REFUSED is a wait
     if (( was )); then st_set "$n" phase="$prev" prev_phase= started="$prev_started"; else st_rm "$n"; fi
