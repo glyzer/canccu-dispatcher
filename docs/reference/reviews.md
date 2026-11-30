@@ -154,9 +154,11 @@ last line is a verdict for exactly that head; a file that fails the check is nev
 run that ended `done` without one is asked once per head, in its own session (`--keep-session`,
 10 turns, 2 USD, 10 minutes), to write the file from the review it already did; the log says
 `asked once to write the review file`. A retry that
-leaves no valid file either, or a run that ended any other way, goes to `needs-you`. A review that stopped at its turn or time budget with no verdict is not asked
-for its file: one full review of the head starts, once per head (`review_retry`); a second such stop
-goes to `needs-you`. A failed post is retried every pass; a run's first failed post, or its second
+leaves no valid file either, or a run that ended any other way, goes to `needs-you`. A fix-check that stopped at its turn or time budget with no verdict
+is first asked once, the same way, to write its verdict from what it read (`file_retry`, `fc_stop`;
+the log says `asked once to write it from what it read`). A full review that stopped there, or such
+a fix-check whose retry left no valid verdict either, gets one full review of the head, once per
+head (`review_retry`); a second such stop goes to `needs-you`. A failed post is retried every pass; a run's first failed post, or its second
 time-out in a row, labels the issue `needs-you` once, with a comment saying where the review file
 is, and the label goes again once the verdict is acted on, the run is void, or a new run starts.
 A posted review GitHub does not list yet is waited for `POST_WAIT` seconds before
