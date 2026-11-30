@@ -76,5 +76,63 @@ ok "a hand cancel (an annotation without the time limit) → rerun, named as can
 ok "… the result is false, kept for the job" \
   eq "$(lib eval 'PRS='"'"'[{"number": 50, "statusCheckRollup": [{"name": "CI", "status": "COMPLETED", "conclusion": "CANCELLED", "detailsUrl": "https://github.com/example-org/web/actions/runs/700/job/77"}]}]'"'"'; ci_timeouts_load 50; echo "${CI_TIMEDOUT[77]:-unset}"')" false
 
+# ---------------------------------------------------------------- a red that is not the PR's (#369)
+
+# reredenv <name>: rrenv after its first rerun: that rerun ended red too (ci_rerun_at 700 s ago), and
+# main's head has a green check named test
+reredenv() {
+  rrenv "$1"
+  state 5 phase=check pr=50 "check_at=$NOW" "ci_rerun=$HA" "ci_rerun_at=$((NOW - 700))"
+  json main.json '{"check_runs": [{"name": "test", "status": "completed", "conclusion": "success", "completed_at": "2030-11-05T09:00:00Z"}]}'
+  route 'api repos/example-org/web/commits/main/check-runs*' main.json
+}
+second() {   # second <name> <reason in the log>: one second rerun of run 700, logged, no fix run
+  ok "$1 → a second rerun of the failed jobs" eq "$(grep -c '^run rerun 700 --failed' "$FAKE/gh.log")" 1
+  ok "… no fix run" eq "$(wc -l < "$FAKE/worker.log")" 0
+  ok "… logged" grep -qF "#5 PR #50: CI red on ${HA:0:7} looks like no fault of the PR ($2" "$CANCCU_HOME/dispatch.log"
+  ok "… saying it reruns first" grep -qF "rerun again before any fix run" "$CANCCU_HOME/dispatch.log"
+  ok "… kept for the head" eq "$(st 5 ci_rerun2)" "$HA"
+}
+reredenv second-infra
+printf 'test\tRun tests\t2030-11-05T10:00:00Z Error: toomanyrequests: rate limit reached\n' > "$FAKE/joblog"
+dispatch --once
+second "an infra failure" "infra: "
+echo "ci_rerun_at=$((NOW - 700))" >> "$CANCCU_HOME/state/5"
+dispatch --once
+ok "… the second rerun red too → the fix run, as before; no third rerun" \
+  eq "$(wc -l < "$FAKE/worker.log") $(grep -c '^run rerun' "$FAKE/gh.log")" "1 1"
+
+reredenv second-timedout
+pr 50 5 $HA red | jq '.statusCheckRollup = [{name: "test", status: "COMPLETED", conclusion: "CANCELLED", completedAt: "2030-11-05T10:12:00Z",
+  detailsUrl: "https://github.com/example-org/web/actions/runs/700/job/77"}]' | prs
+json ann.json '[{"message": "The job running on runner x has exceeded the maximum execution time of 20 minutes."}]'
+route 'api repos/example-org/web/check-runs/77/annotations*' ann.json
+dispatch --once
+second "a TIMED_OUT-only red" "every failed job timed out or was cancelled"
+
+reredenv second-main-red
+json main.json '{"check_runs": [{"name": "test", "status": "completed", "conclusion": "success", "completed_at": "2030-11-05T08:00:00Z"},
+  {"name": "test", "status": "completed", "conclusion": "failure", "completed_at": "2030-11-05T09:00:00Z"}]}'
+dispatch --once
+second "the same job red on main" "test is red on main too"
+
+reredenv own-failure
+dispatch --once
+ok "a failure of the PR's own → the fix run, no second rerun" \
+  eq "$(wc -l < "$FAKE/worker.log") $(grep -c '^run rerun' "$FAKE/gh.log") [$(st 5 ci_rerun2)]" "1 0 []"
+
+# ---------------------------------------------------------------- a refused rerun of a run in progress (#369)
+
+rrenv refused-running; : > "$FAKE/routes"; route 'run rerun *' RERUN_REFUSED
+json run700.json '{"status": "in_progress"}'; route 'run view 700 *' run700.json
+echo "ci_wait_at=$HA:$((NOW - 700))" >> "$CANCCU_HOME/state/5"
+dispatch --once
+ok "refused as already running, the run in progress → it waits past 600 s: no needs-you, no fix run" \
+  eq "$(grep -c needs-you "$FAKE/gh.log") $(wc -l < "$FAKE/worker.log")" "0 0"
+ok "… logged as waiting on the run" grep -qF '#5 PR #50: CI red; run 700 still has jobs running: the rerun waits for them' "$CANCCU_HOME/dispatch.log"
+state 5 phase=check pr=50 "check_at=$((NOW - 91 * 60))" "ci_wait_at=$HA:$((NOW - 700))"
+dispatch --once
+ok "… still running after CI_WAIT_MIN → needs-you" eq "$(grep -c 'still has jobs running after 90 min' "$FAKE/gh.log")" 1
+
 echo "canccu-cirerun tests: $npass passed, $nfail failed"
 (( nfail == 0 ))

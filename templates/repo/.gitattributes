@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: 0BSD
+# Every PR adds its line at the top of CHANGELOG.md's Unreleased list, so any two PRs in flight
+# conflict there; a union merge keeps both lines (their order does not matter) and the
+# dispatcher's script merge of main needs no merge run.
+CHANGELOG.md merge=union

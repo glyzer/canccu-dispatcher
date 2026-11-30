@@ -89,11 +89,39 @@ ci_digest_jobs() {
   return 0
 }
 
+# ci_failed_jobs <pr>: ci_digest_jobs' input for the PR's failed GitHub Actions jobs
+ci_failed_jobs() { ci_failed "$1" | awk -F'\t' -v r="$REPO" '$4 != "" { print $2 "\t" $4 "\thttps://github.com/" r "/actions/runs/" $1 "/job/" $4 }'; }
+
+# ci_not_own <pr>: NOT_OWN (not run in $(…)) says why the head's red looks like no fault of the PR
+# (a log phrase); empty when the PR may have caused it. Checked from the cheapest: every failed
+# check timed out or was cancelled (a hung or lost runner); a failed check is red on main's head too
+# (its newest run there); a failed job's log has an infra line (DIGEST_INFRA). A main that cannot be
+# read counts as not red. The digest read for the infra line is left for ci_digest (DIGEST_OF).
+ci_not_own() {
+  local pr=$1 failed main name
+  NOT_OWN=""
+  failed=$(ci_failed "$pr"); [ -n "$failed" ] || return 0
+  if awk -F'\t' '$3 != "TIMED_OUT" && $3 != "CANCELLED" { exit 1 }' <<<"$failed"; then
+    NOT_OWN="every failed job timed out or was cancelled"; return 0
+  fi
+  main=$(ghj api "repos/$REPO/commits/$BASE_BRANCH/check-runs?per_page=100" -q '[.check_runs[]?
+      | {n: .name, c: (.conclusion // ""), t: (.completed_at // .started_at // "")}] | group_by(.n) | map(max_by(.t)) | .[]
+      | select(.c | IN("failure", "timed_out", "cancelled", "startup_failure")) | .n' 2>/dev/null)
+  while IFS=$'\t' read -r _ name _ _; do
+    [ -n "$main" ] && grep -qxF -- "$name" <<<"$main" && { NOT_OWN="$name is red on main too"; return 0; }
+  done <<<"$failed"
+  ci_digest_jobs < <(ci_failed_jobs "$pr"); DIGEST_OF=$pr
+  [ -z "$DIGEST_INFRA" ] || NOT_OWN="infra: $(oneline 160 "$DIGEST_INFRA")"
+  return 0
+}
+
 # ci_digest <pr>: what a CI fix run is given of the PR's red CI: the digest of every failing GitHub
-# Actions job, under its name (ci_digest_jobs); with no log read, how to read them
+# Actions job, under its name (ci_digest_jobs, or the one ci_not_own read this pass); with no log
+# read, how to read them
 ci_digest() {
   local pr=$1 what
-  ci_digest_jobs < <(ci_failed "$pr" | awk -F'\t' -v r="$REPO" '$4 != "" { print $2 "\t" $4 "\thttps://github.com/" r "/actions/runs/" $1 "/job/" $4 }')
+  [ "${DIGEST_OF:-}" = "$pr" ] || ci_digest_jobs < <(ci_failed_jobs "$pr")
+  DIGEST_OF=""
   if [ -z "$DIGEST" ]; then
     printf 'Read the failing checks with gh pr checks %s -R %s and their logs with gh run view --log-failed.' "$pr" "$REPO"; return
   fi

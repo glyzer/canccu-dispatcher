@@ -157,10 +157,10 @@ unit_runs() {
 # without the dispatcher's own (its marker), review verdicts, or the answerer's (it posts as the
 # user too). A verdict is what verdict_of reads: its last non-empty line matches VERDICT_RE; a
 # lead's quote-reply holds a verdict line too but ends in the lead's own words, and counts. A
-# comment posted while a run of the unit was alive is dropped (said once): the run holds the same
-# login and could have written it. A time jq cannot read is kept, as before this check.
+# comment posted while a run of the unit was alive is dropped (said once, in the log, on the lead
+# issue and in the feed): the run holds the same login and could have written it. A time jq cannot read is kept, as before this check.
 user_comments() {
-  local n=$1 pr=$2 since runs j t; since=$(iso "${3:-0}")
+  local n=$1 pr=$2 since runs j t u told; since=$(iso "${3:-0}")
   runs=$(unit_runs "$n" | jq -Rsc '[split("\n")[] | select(. != "") | split(" ") | map(tonumber)]') || return 1
   # a gh error on either read fails the call (pipefail), never a silently shorter list
   j=$({ ghj issue view "$(lead_of "$n")" -R "$REPO" --json comments || exit 1
@@ -175,10 +175,21 @@ user_comments() {
       | map(. + {live: ((try (.createdAt | fromdateiso8601) catch null) as $t
                         | $t != null and any($runs[]; $t >= .[0] and $t <= .[1]))})') || return 1
   # warn_once writes dispatch.log itself; its stdout would join the comments, and stderr is copied
-  # into dispatch.log a second time
-  while read -r t; do
-    [ -n "$t" ] && warn_once "live-comment-$n-$t" "#$n: a comment by $USER_LOGIN at $t was posted while a run was alive; not taken as the product owner's answer" >/dev/null
-  done < <(jqr '.[] | select(.live) | .createdAt' <<<"$j")
+  # into dispatch.log a second time. The product owner sees their comment on GitHub and would wait
+  # for a run that never comes: the first time, the lead issue and the feed say it was not taken.
+  while IFS=$'\t' read -r t u; do
+    [ -n "$t" ] || continue
+    told=$CANCCU_HOME/.warned-live-comment-$n-$t; [ -e "$told" ] && told=1 || told=0
+    warn_once "live-comment-$n-$t" "#$n: a comment by $USER_LOGIN at $t was posted while a run was alive; not taken as the product owner's answer" >/dev/null
+    (( told || ${CANCCU_DRY:-0} )) && continue
+    comment_issue "$n" "Your comment at $t came while a run was alive under the same login and was not taken; post it again once the run ends." >/dev/null
+    feed_open "live-$n-$t" po ask live-comment "$n" "${pr:--}" "$u" "#$n: your comment at $t came while a run was alive and was not taken; post it again"
+  done < <(jqr '.[] | select(.live) | [.createdAt, (.url // "")] | @tsv' <<<"$j")
+  # an ask no closed line settles stays open for ever (notify_unit_open): a comment taken after it settles it
+  t=$(jqr '[.[] | select(.live | not) | .createdAt] | max // ""' <<<"$j")
+  if [ -n "$t" ]; then
+    for u in $(feed_open_keys "live-$n-"); do [[ ${u#"live-$n-"} < "$t" ]] && feed_settle "$u" "a later comment was taken"; done
+  fi
   jqr 'map(select(.live | not) | .body) | join("\n\n---\n\n")' <<<"$j"
 }
 

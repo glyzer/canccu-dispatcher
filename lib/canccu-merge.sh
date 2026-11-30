@@ -63,8 +63,13 @@ merged_left() {
     mut gh issue comment "$m" -R "$REPO" --body "**Needs you** (canccu-dispatch): PR #$pr merged but did not close this issue. The dispatcher no longer manages it. If the work is done, close the issue. If work is left, remove \`needs-you\` and add \`ready\`: a new worker starts from main."$'\n\n'"$CANCCU_MARK"
   done
   step_unit_finished "$k" MERGED "$pr" "$(jqr '.body // ""' <<<"$j")"
+  # with the unit's state gone, no later pass writes this needs-you to the feed: it goes there now
+  for m in "${left[@]}"; do
+    feed "$(owner_of "$k" needs-you)" ask needs-you "$m" "$pr" "https://github.com/$REPO/issues/$m" \
+      "#$m needs-you: PR #$pr merged but did not close it; unit released" >/dev/null
+  done
   st_rm "$k"
-  (( ${#left[@]} )) && log "#$k PR #$pr merged but left $(printf '#%s, ' "${left[@]}" | sed 's/, $//') open: needs-you, unit released"
+  (( ${#left[@]} )) && log "#$k needs-you: PR #$pr merged but left $(printf '#%s, ' "${left[@]}" | sed 's/, $//') open; unit released"
   return 0
 }
 
@@ -206,7 +211,7 @@ conflict_merge() {
 # state or by GitHub) and reviews again; auto-merge switched off (by GitHub, or the queue rejected
 # the PR; a fresh conflict goes to conflict_merge first), or a merge that takes longer than MERGE_WAIT_MIN (direct: CI not green by then, no
 # checks after NO_CHECKS_MIN, or the PR still open after the direct merge) → needs-you, so no PR
-# waits here forever.
+# waits here forever. Armed, a cancelled review gate run reruns once per head (gate_rerun).
 merging_step() {
   local n=$1 pr head at mode j jh
   pr=$(st_get "$n" pr)
@@ -262,6 +267,7 @@ merging_step() {
       UNKNOWN/*) return 0 ;;
     esac
     queue_removed "$n" "$pr" "$head" "$at" || needs_you "$n" "auto-merge was disabled or the merge queue rejected PR #$pr"
+  elif gate_rerun "$n" "$pr" "$head"; then :
   elif [ "$(st_get "$n" queue_kick)" != "$head" ] && (( $(now) - at > ${NO_CHECKS_MIN:-10} * 60 )); then
     queue_kick "$n" "$pr" "$head"
   fi

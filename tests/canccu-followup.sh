@@ -402,7 +402,7 @@ dispatch --once
 ok "a rerun call that fails → logged, the fix run in the same pass" eq "$(grep -c 'rerun of run 700 failed' "$CANCCU_HOME/dispatch.log") $(grep -c 'CI is red on PR #50' "$FAKE/worker.log")" "1 1"
 
 rrenv rerun-cap
-state 5 phase=check pr=50 "check_at=$NOW" fixes=2 fixes_pr=50 ci_rerun=$HA
+state 5 phase=check pr=50 "check_at=$NOW" fixes=2 fixes_pr=50 ci_rerun=$HA ci_rerun2=$HA
 dispatch --once
 ok "the needs-you after FIX_ATTEMPTS names the failed check" has gh.log "CI is red on PR #50 after 2 automatic fix runs (FIX_ATTEMPTS); failed: test"
 
@@ -443,13 +443,14 @@ ok "CI cancelled by its timeout, review-gate red → the CI run reruns once, rev
   eq "$(grep -c '^run rerun 700 --failed' "$FAKE/gh.log") $(grep -c '^run rerun 701' "$FAKE/gh.log") $(wc -l < "$FAKE/worker.log")" "1 0 0"
 ok "… logged as timed out, review-gate not named" grep -qF "#5 PR #50: CI red on ${HA:0:7} (CI (timed out)); failed jobs rerun once" "$CANCCU_HOME/dispatch.log"
 toenv timeout-fix
-state 5 phase=check pr=50 "check_at=$NOW" ci_rerun=$HA
+# a timed-out-only red gets a second rerun (#369): both are spent here
+state 5 phase=check pr=50 "check_at=$NOW" ci_rerun=$HA ci_rerun2=$HA
 dispatch --once
-ok "still timed out after the rerun → the fix run says it timed out" \
+ok "still timed out after both reruns → the fix run says it timed out" \
   grep -qF 'CI was cancelled at its own time limit (timed out)' <<<"$(wline)"
 ok "… its log line too" grep -qF '#5 PR #50: CI red; fix run 1 of 2; failed: CI (timed out)' "$CANCCU_HOME/dispatch.log"
 toenv timeout-cap
-state 5 phase=check pr=50 "check_at=$NOW" fixes=2 fixes_pr=50 ci_rerun=$HA
+state 5 phase=check pr=50 "check_at=$NOW" fixes=2 fixes_pr=50 ci_rerun=$HA ci_rerun2=$HA
 dispatch --once
 ok "the needs-you names CI as timed out, never review-gate" has gh.log "CI is red on PR #50 after 2 automatic fix runs (FIX_ATTEMPTS); failed: CI (timed out)"
 ok "… review-gate is in no needs-you" eq "$(grep -c 'failed: .*review-gate' "$FAKE/gh.log")" 0
