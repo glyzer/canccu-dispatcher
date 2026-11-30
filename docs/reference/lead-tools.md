@@ -2,13 +2,16 @@
 # The leader's toolkit
 
 Part of the reference; the index is [`README.md`](README.md). Three commands for the leader's
-session ([`leader.md`](leader.md)): one waits for what the leader acts on, one names what is stuck, one
-shows the pace. They only read: none writes the log, the feed or GitHub.
+session ([`leader.md`](leader.md)) and the person beside it: one waits for what a person at a
+terminal acts on, one names what is stuck, one shows the pace. They only read: none writes the
+log, the feed or GitHub.
 
 ## watch
 
 `canccu-dispatcher watch [--project <name>] [--settle <sec>] [--match <regex>] [--file <path>]...`
-waits for the next event and exits 0 once it prints it:
+is for a person at a terminal: the leader blocks on `wait` alone, whose feed carries the same
+events as its own lines ([`leader.md`](leader.md#the-feed)). It waits for the next event and exits
+0 once it prints it:
 
 - the new lines of the project's `dispatch.log` that match `--match` (an extended regex). The
   default: `awaiting accept|needs-you:|checkpoint #[0-9]+ waits for checkpoint-ok|is done: |usage at stopping|waits \(no PR\)|stopped, needs-you|Z pace: `
@@ -39,7 +42,9 @@ read from its start.
 
 Each item prints at most once per 3 hours: `<project home>/stall.seen` holds its key (`pr-<n>`,
 `ci-<id>`, `log-<step>`) and when it last printed. The thresholds are fixed. A `gh` error skips
-that kind; the others still print.
+that kind; the others still print. With `LEADER=on` the pass runs the same check every 10 minutes
+and writes each item as a leader feed line of kind `stall`, keeping its own record in
+`stall.fed`: a person's `stall` or `watch` still prints what the leader was told.
 
 ## canccu-status --pace
 

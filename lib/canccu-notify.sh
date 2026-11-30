@@ -303,7 +303,7 @@ notify_poll() {
 # chain) is kept, as one inbox line: <time> <topic> <unit> <pr> <text>. Every other is dropped.
 # 1 when the read failed. The caller holds the listener's lock: two readers would share the offset.
 notify_read() {
-  local f off r u c fr th re mid tx key max=-1 kept=0 dropped=0 lines= fl=() i
+  local f off r u c fr th re mid tx key max=-1 kept=0 dropped=0 lines="" fl=() i
   f=$(notify_dir); mkdir -p "$f"
   off=$(cat "$f/offset" 2>/dev/null); [[ $off =~ ^[0-9]+$ ]] || off=0
   r=$(TG_MAX_TIME=$(( ${1:-0} + ${TG_MAX_TIME:-10} )) tg_updates "$off" "$1") ||
