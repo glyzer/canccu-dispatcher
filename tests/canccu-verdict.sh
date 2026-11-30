@@ -225,6 +225,14 @@ VH=$MB_PC venv_at "$(VH=$MB_PC review changes "1 0 0" "$(item correctness lib/ol
 dispatch --once
 ok "… one whose Reached by: is outside the diff too is demoted" eq "$(tail -1 "$FAKE/posted-50")" "Review verdict: pass $MB_PC"
 
+# a missing test or an unmet criterion is about the diff itself: never demoted for its placement
+env_new preexisting-test; mmrepo; VH=$MB_PC venv_at "$(VH=$MB_PC review changes "1 0 0" "$(item test tests/old.sh:18)")"
+dispatch --once
+ok "… a [test] finding outside the diff still blocks" eq "$(tail -1 "$FAKE/posted-50")" "Review verdict: changes $MB_PC"
+env_new preexisting-criterion; mmrepo; VH=$MB_PC venv_at "$(VH=$MB_PC review changes "1 0 0" "$(item criterion lib/old.sh:40)")"
+dispatch --once
+ok "… so does a [criterion] one" eq "$(tail -1 "$FAKE/posted-50")" "Review verdict: changes $MB_PC"
+
 # the history's outcomes
 env_new history
 H=$CANCCU_HOME/reviews/50/history; mkdir -p "${H%/*}"

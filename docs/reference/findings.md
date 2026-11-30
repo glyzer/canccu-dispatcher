@@ -41,7 +41,8 @@ Review verdict: <pass|changes> <sha>
   calls it, or sits next to it, does not make it new. It is new only when the diff adds a path to
   it, and then the finding names that line as `Reached by: <file:line>`. Such a finding never
   blocks; the dispatcher checks it too ([below](#pre-existing-findings)); it goes to the follow-up ticket, and a `security`
-  one also gets an issue of its own, labelled `security`, that the ticket's line links.
+  one also gets an issue of its own, labelled `security`, that the ticket's line links. `test`
+  and `criterion` findings are about the diff itself and are never pre-existing.
 - **The count line** counts the items as written under each heading, before any demotion. A file
   without it, or whose numbers do not match the items, has no valid verdict: like a file without
   one, the reviewer's session is asked once per head to write it again, with the reason `no finding
@@ -119,7 +120,9 @@ has no `Reached by: <file:line>` line on a changed line. It goes to the follow-u
 in `<demoted>`, and the log says
 `#<n> PR #<pr>: blocking finding <k> is pre-existing (no Reached by: in the diff); moved to the follow-ups`
 (`<k>`: its place under `Blocking:`). This holds for the full review, the light one and the
-fix-check; not for a `security` item, an item without `file:line`, or while the brake is on.
+fix-check, for the classes `correctness`, `data-loss` and `contract` only: never for a `test` or
+`criterion` item (a missing test or an unmet criterion cites a line the diff lacks, so it is the
+diff's own), a `security` item, an item without `file:line`, or while the brake is on.
 When that diff cannot be read, the rule is off for the review (logged).
 
 ## The follow-up ticket

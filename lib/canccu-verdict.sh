@@ -21,7 +21,7 @@ Findings: <b> blocking, <n> non-blocking, <p> pre-existing
 Review verdict: <pass|changes> <sha>'
 # single quotes: the backticks are the reviewer's markdown, not a command substitution. "a contract
 # of the repo" stands for §8's "this file": in a prompt that would read as the review file.
-REVIEW_RULES='Classes. Blocking: `correctness`, `security`, `criterion` (an acceptance criterion not met), `contract` (a name, default, text or format a contract of the repo fixes, not used as written), `data-loss` (data lost that the issue does not ask to remove), `test` (a behaviour change without a test that failed before it). Never blocking: `style`, `docs`, `simplify`, `test-gap` (a test that could be better), `other`. A finding under Blocking: with a never-blocking class, no class, or no Evidence: line counts as non-blocking; the verdict is changes only when at least one blocking finding is left (the dispatcher checks this and corrects the verdict line). Pre-existing: the bug happens at the base too, with the same input; a changed line that calls it, or sits next to it, does not make it new. It is new only when the diff adds a path to it, and then the finding names that line as `Reached by: <file:line>`. A `security` finding of that kind is still listed there; it goes to the follow-up issue with the label `security` and never blocks the PR. Count line: the three numbers count the items as written under each heading, before any demotion; a file whose numbers do not match has no valid verdict. A heading without findings gets none after it; keep every heading. Any wrong behaviour (a wrong result, a crash, a hang, a leak) is `correctness`: classed `other` or not at all, a real bug would not block. A behaviour an acceptance criterion asks for is no finding; a choice under Decisions made: blocks only with a written rule it breaks, quoted.'
+REVIEW_RULES='Classes. Blocking: `correctness`, `security`, `criterion` (an acceptance criterion not met), `contract` (a name, default, text or format a contract of the repo fixes, not used as written), `data-loss` (data lost that the issue does not ask to remove), `test` (a behaviour change without a test that failed before it). Never blocking: `style`, `docs`, `simplify`, `test-gap` (a test that could be better), `other`. A finding under Blocking: with a never-blocking class, no class, or no Evidence: line counts as non-blocking; the verdict is changes only when at least one blocking finding is left (the dispatcher checks this and corrects the verdict line). Pre-existing: the bug happens at the base too, with the same input; a changed line that calls it, or sits next to it, does not make it new. It is new only when the diff adds a path to it, and then the finding names that line as `Reached by: <file:line>`. `test` and `criterion` findings are about the diff itself and are never pre-existing. A `security` finding of that kind is still listed there; it goes to the follow-up issue with the label `security` and never blocks the PR. Count line: the three numbers count the items as written under each heading, before any demotion; a file whose numbers do not match has no valid verdict. A heading without findings gets none after it; keep every heading. Any wrong behaviour (a wrong result, a crash, a hang, a leak) is `correctness`: classed `other` or not at all, a real bug would not block. A behaviour an acceptance criterion asks for is no finding; a choice under Decisions made: blocks only with a written rule it breaks, quoted.'
 
 # review_format_text: the block and its rules on one line (a prompt must be one: oneline), ↵ for
 # each line break, so the reviewer can still write it line by line
@@ -44,7 +44,8 @@ review_format_text() {
 # RV_PASS 1: the pass rule is on, RV_CHANGED its "<file> <lo> <hi>" lines changed since the pass.
 # RV_PREEX 1: the pre-existing rule is on (#371), RV_DIFF the "<file> <lo> <hi>" lines the PR
 # changes against origin/<base>: a blocking item cited 3 lines or more away from them, with no
-# Reached by: on one of them, is the base's bug and goes to the follow-ups.
+# Reached by: on one of them, is the base's bug and goes to the follow-ups (correctness, data-loss
+# and contract only: security as the pass rule keeps it, test and criterion are the diff's own).
 # RV_BRAKE 1: the review brake is on (#195): reviews block as before Q1, so an item under Blocking:
 # or Pre-existing: with no class or a blocking one blocks, Evidence: or not, settled or not.
 _REVIEW_AWK='
@@ -78,8 +79,9 @@ _REVIEW_AWK='
     for (k = 1; k <= ndf; k++) if (df[k] == f && dlo[k] - m <= hi(l) && lo(l) <= dhi[k] + m) return 1
     return 0
   }
+  # only a bug can be the base'"'"'s: a missing test or an unmet criterion is the diff'"'"'s own
   function outside(i,   k, n, r, q) {
-    if (!preex || cl[i] == "security" || ln[i] == "-" || indiff(fl[i], ln[i], 3)) return 0
+    if (!preex || cl[i] !~ /^(correctness|data-loss|contract)$/ || ln[i] == "-" || indiff(fl[i], ln[i], 3)) return 0
     n = split(rb[i], r, "\n")
     for (k = 1; k <= n; k++) if (r[k] != "") { split(r[k], q, "\t"); if (indiff(q[1], q[2], 0)) return 0 }
     return 1

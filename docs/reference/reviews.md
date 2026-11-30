@@ -34,7 +34,8 @@ A full review also answers a script-built acceptance checklist in a `Criteria:` 
 
 Every review and fix-check file ends with the finding block of `docs/plan/contracts.md` §8; its
 classes, its rules (pre-existing, `data-loss`) and how the dispatcher decides what blocks are in
-[`findings.md`](findings.md).
+[`findings.md`](findings.md). A `test` or `criterion` finding is never pre-existing: it is about
+the diff itself, so the placement demotion never moves it to the follow-ups.
 
 **Non-blocking findings go to a follow-up ticket.** From every verdict comment (a review's or a
 fix-check's, `pass` or `changes`, once per verdict and head) the dispatcher files the items under

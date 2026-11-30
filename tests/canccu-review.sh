@@ -1008,7 +1008,7 @@ for kind in review fixcheck; do
   ok "… in that order" grep -qE 'Blocking:.*Evidence:.*Fix:.*Non-blocking:.*Pre-existing:.*Maintainer accept:.*Risk:.*Findings: <b> blocking, <n> non-blocking, <p> pre-existing.*Review verdict: <pass\|changes>' <<<"$out"
   ok "… the class lists" grep -qF 'Blocking: `correctness`, `security`, `criterion` (an acceptance criterion not met), `contract`' <<<"$out"
   ok "… and the never-blocking ones" grep -qF 'Never blocking: `style`, `docs`, `simplify`, `test-gap` (a test that could be better), `other`.' <<<"$out"
-  ok "… the Pre-existing: rule, quoted" grep -qF "It is new only when the diff adds a path to it, and then the finding names that line as \`Reached by: <file:line>\`. A \`security\` finding of that kind is still listed there; it goes to the follow-up issue with the label \`security\` and never blocks the PR." <<<"$out"
+  ok "… the Pre-existing: rule, quoted" grep -qF "It is new only when the diff adds a path to it, and then the finding names that line as \`Reached by: <file:line>\`. \`test\` and \`criterion\` findings are about the diff itself and are never pre-existing. A \`security\` finding of that kind is still listed there; it goes to the follow-up issue with the label \`security\` and never blocks the PR." <<<"$out"
   ok "… the count line counts the items as written" grep -qF 'the three numbers count the items as written under each heading' <<<"$out"
 done
 ok "the fix-check keeps its line per earlier finding above the block" grep -qF 'above that block, one line per earlier finding: fixed / not fixed / the fix broke something' <<<"$out"
