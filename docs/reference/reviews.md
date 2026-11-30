@@ -33,9 +33,8 @@ A full review also answers a script-built acceptance checklist in a `Criteria:` 
 ### The finding block
 
 Every review and fix-check file ends with the finding block of `docs/plan/contracts.md` §8; its
-classes, its rules (pre-existing, `data-loss`) and how the dispatcher decides what blocks are in
-[`findings.md`](findings.md). A `test` or `criterion` finding is never pre-existing: it is about
-the diff itself, so the placement demotion never moves it to the follow-ups.
+classes, its rules and how the dispatcher decides what blocks are in [`findings.md`](findings.md);
+a `test` or `criterion` finding is never pre-existing.
 
 **Non-blocking findings go to a follow-up ticket.** From every verdict comment (a review's or a
 fix-check's, `pass` or `changes`, once per verdict and head) the dispatcher files the items under
@@ -151,16 +150,17 @@ word, by any other account, or one already acted on does not count; the newest c
 wins. A `Maintainer accept:` line before the verdict makes the PR manual: the dispatcher enforces
 your accept, not `review-gate`.
 
-The dispatcher posts a review only when the file was written after the review started and its
-last line is a verdict for exactly that head; a file that fails the check is never posted. A
-run that ended `done` without one is asked once per head, in its own session (`--keep-session`,
-10 turns, 2 USD, 10 minutes), to write the file from the review it already did; the log says
-`asked once to write the review file`. A retry that
-leaves no valid file either, or a run that ended any other way, goes to `needs-you`. A fix-check stopped at its turn or time budget with no verdict is
-asked so too (`fc_stop`); a review stopped there, or such a fix-check after that retry, gets one
-full review of the head (`review_retry`); a second such stop goes to `needs-you`. A failed post is retried every pass; a run's first failed post, or its second
-time-out in a row, labels the issue `needs-you` once, with a comment saying where the review file
-is, and the label goes again once the verdict is acted on, the run is void, or a new run starts.
+The dispatcher posts a review only when the file was written after the review started and its last
+line is a verdict for exactly that head; a file that fails the check is never posted. A run that
+ended `done` without one is asked once per head, in its own session (`--keep-session`, 10 turns,
+2 USD, 10 minutes), to write the file from the review it already did; the log says
+`asked once to write the review file`. A retry that leaves no valid file either, or a run that
+ended any other way, goes to `needs-you`. A fix-check stopped at its turn or time budget with no verdict is asked so too
+(`fc_stop`); a review stopped there, or such a fix-check after that retry, gets one full review of
+the head (`review_retry`); a second such stop goes to `needs-you`. A failed post is retried every
+pass; a run's first failed post, or its second time-out in a row, labels the issue `needs-you` once,
+with a comment saying where the review file is, and the label goes again once the verdict is acted
+on, the run is void, or a new run starts.
 A posted review GitHub does not list yet is waited for `POST_WAIT` seconds before
 it counts as missing; a timed-out post waits too. Each
 review run ends with one outcome line in the log: `posted as …`, `post failed …`, `post timed out
