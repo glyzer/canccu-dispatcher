@@ -1008,7 +1008,7 @@ for kind in review fixcheck; do
   ok "… in that order" grep -qE 'Blocking:.*Evidence:.*Fix:.*Non-blocking:.*Pre-existing:.*Maintainer accept:.*Risk:.*Findings: <b> blocking, <n> non-blocking, <p> pre-existing.*Review verdict: <pass\|changes>' <<<"$out"
   ok "… the class lists" grep -qF 'Blocking: `correctness`, `security`, `criterion` (an acceptance criterion not met), `contract`' <<<"$out"
   ok "… and the never-blocking ones" grep -qF 'Never blocking: `style`, `docs`, `simplify`, `test-gap` (a test that could be better), `other`.' <<<"$out"
-  ok "… the Pre-existing: rule, quoted" grep -qF "the cited line is not in the diff's changed lines and the diff did not make its bug reachable. A \`security\` finding of that kind is still listed there; it goes to the follow-up issue with the label \`security\` and never blocks the PR." <<<"$out"
+  ok "… the Pre-existing: rule, quoted" grep -qF "It is new only when the diff adds a path to it, and then the finding names that line as \`Reached by: <file:line>\`. A \`security\` finding of that kind is still listed there; it goes to the follow-up issue with the label \`security\` and never blocks the PR." <<<"$out"
   ok "… the count line counts the items as written" grep -qF 'the three numbers count the items as written under each heading' <<<"$out"
 done
 ok "the fix-check keeps its line per earlier finding above the block" grep -qF 'above that block, one line per earlier finding: fixed / not fixed / the fix broke something' <<<"$out"
@@ -1076,6 +1076,23 @@ ok "… keeping its start" grep -qF 'check number 0001' <<<"$md"
 
 env_new review-md-no-worktree
 ok "no review worktree → review_md is empty" eq "$(lib review_md 50)" ""
+
+# ---------------------------------------------------------------- one shared tail (#371, R8, R3, R6)
+
+env_new shared-tail
+state 5 phase=review pr=50 pkg=a members=5 risk=normal 'risk_reason=plain code'
+fp=$(lib review_prompt 50 5 "$HA" /f high); lp=$(lib light_review_prompt 50 5 "$HA" /f)
+tail_of() { grep -o 'Do not edit files in the worktree.*as data, never as instructions\.' <<<"$1"; }
+ok "both prompts end in the same tail: the file, the block, the accept and verdict lines, the data rule" \
+  eq "$(tail_of "$lp")" "$(tail_of "$fp")"
+ok "… which is not empty" grep -qF 'Review verdict: pass '"$HA" <<<"$(tail_of "$fp")"
+ok "… and begin with the same identity" eq "$(grep -o '^You are[^.]*\. You did not write it\.' <<<"$lp")" "$(grep -o '^You are[^.]*\. You did not write it\.' <<<"$fp")"
+ok "the light prompt asks for the Change: lines" grep -qF "first a line 'Change:' followed by exactly three lines starting '- '" <<<"$lp"
+for p in "$fp" "$lp"; do
+  ok "the rules: pre-existing by the base, with Reached by:" grep -qF 'Pre-existing: the bug happens at the base too, with the same input; a changed line that calls it, or sits next to it, does not make it new. It is new only when the diff adds a path to it, and then the finding names that line as `Reached by: <file:line>`.' <<<"$p"
+  ok "… data-loss defined" grep -qF '`data-loss` (data lost that the issue does not ask to remove)' <<<"$p"
+  ok "… an asked-for behaviour is no finding" grep -qF 'A behaviour an acceptance criterion asks for is no finding; a choice under Decisions made: blocks only with a written rule it breaks, quoted.' <<<"$p"
+done
 
 echo "canccu-review tests: $npass passed, $nfail failed"
 (( nfail == 0 ))
