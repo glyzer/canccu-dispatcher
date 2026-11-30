@@ -71,9 +71,9 @@ done
 ok "… each to today's default" eq "${diff# }" ""
 env_new max-load
 ok "HOST_PROFILE=max loads" eq "$(CANCCU_HOST_PROFILE=max load '$HOST_PROFILE|$BUDGET_WORK')" "max|250 80 150"
-ok "HOST_PROFILE=max: Opus runs and every review and fix-check (v2), effort up to high" \
+ok "HOST_PROFILE=max: Opus runs and every review and fix-check (v2), the health pass on Sonnet (#372), effort up to high" \
   eq "$(CANCCU_HOST_PROFILE=max load "$models|\$REVIEW_EFFORT_MAX|\$DEEP_REVIEW_EFFORT")" \
-  "claude-opus-5-5||claude-opus-5-5|claude-opus-5-5||||high|high"
+  "claude-opus-5-5||claude-opus-5-5|claude-opus-5-5|||claude-sonnet-5-5|high|high"
 ok "… two runs at once" eq "$( (CANCCU_ROOT=/nonexistent; . "$root/hosts/max.conf"; echo "$CAP|$TOTAL_CAP") )" "2|2"
 printf 'HOST_PROFILE=max\nMODEL=x\n' > "$CANCCU_ROOT/config"
 ok "… MODEL in ~/.canccu/config overrides it" eq "$(load '$MODEL|$REVIEW_MODEL')" "x|claude-opus-5-5"

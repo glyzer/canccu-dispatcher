@@ -69,7 +69,7 @@ ok "the reload stamp sees a change in the same second" not eq "$(lib canccu_cfg_
 env_new plan-areas
 pvo() {
   printf '%s\n' "$1" > "$E/ov.json"
-  lib plan_validate "$E/ov.json" "$(jq -c '.carried = [{name: "r"}]' "$root/tests/fixtures/plans/input.json")" 12 2 "$2" | jq -c .errors
+  lib plan_validate "$E/ov.json" "$(jq -c '.carried = [{name: "r"}]' "$root/tests/fixtures/plans/input.json")" 12 2 "$2" | jq -c '.errors + [.overlaps[] | "\(.name) overlaps running \(.on) in \(.area)"]'
 }
 ovp() { jq -nc --argjson a "$1" '{schema: 1, step: 12, wave: 2, packages: [{name: "n", issues: [101], risk: "low", risk_reason: "x", areas: $a, depends_on: []}]}'; }
 for a in . ./ /; do

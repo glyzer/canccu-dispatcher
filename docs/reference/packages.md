@@ -61,10 +61,17 @@ also gives each package `"lines"`, its estimate of the changed lines (optional; 
 1 or more). The check: valid JSON and schema, the right step and wave,
 names `[a-z0-9-]` of at most 30 characters, unique, not `health`, not used earlier in the step;
 every issue at most once and only handed issues that are still eligible; a risk class with a
-reason; known dependencies, none on itself, no cycle; a new package whose `areas` overlap a
-running package's depends on it (below). Issues the plan leaves out join the next
-wave. An invalid plan, or none: the step goes to `needs-you` (its epic is labelled with the
-reason); removing the label plans again. The plan is shown in one comment on the epic, edited
+reason; known dependencies, none on itself, no cycle. A new package whose `areas` overlap a
+running package's and that does not depend on it is no error: the dispatcher adds the dependency
+and says so in the plan's `notes` and the log (`wave <w>: <x> overlaps running <r> in <area>;
+depends on it now`). A planned issue whose blockers cannot be read (a `gh` error) holds the plan:
+it is checked again next pass, never handed to the leader. Issues the plan leaves out join the
+next wave. The first invalid plan of a wave (or a final message that is not JSON) goes back to
+the planner once, with its plan and the errors (kept as `steps/<m>.plan-<w>.rejected.json`); a
+second, or none at all: the step goes to `needs-you` (its epic is labelled with the reason);
+removing the label plans again. With no epic or checkpoint to label, the product owner gets a
+feed ask (kind `needs-you`, the milestone's URL) naming `canccu-dispatcher plan --project <p> <m>`,
+which plans again ([`lead-tools.md`](lead-tools.md#plan)). The plan is shown in one comment on the epic, edited
 in place each wave, and in the snapshot and `canccu-status`.
 
 ### Package runs

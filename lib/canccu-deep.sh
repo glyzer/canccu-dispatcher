@@ -30,24 +30,29 @@ step_tag_re() {
   p=${p/$'\x01'/([0-9]+)}
   echo "^${p//$'\x01'/[0-9]+}\$"
 }
+# deep_base_tag <m>: deep_base's tag, or nothing
+deep_base_tag() {
+  local t="" tags re sn best=-1 tn x
+  [[ ${STEP_TAG:-} == *'{n}'* ]] || return 0
+  re=$(step_tag_re) sn=$(step_n "$1")
+  tags=$(guard 20 git -C "$CLONE" tag -l --sort=-creatordate 2>/dev/null | grep -E "$re")
+  if [[ $sn =~ ^[0-9]+$ ]]; then
+    while IFS= read -r x; do
+      [[ $x =~ $re ]] || continue
+      tn=$((10#${BASH_REMATCH[1]}))
+      (( tn < sn && tn > best )) && best=$tn t=$x
+    done <<<"$tags"
+  fi
+  printf '%s' "$t"
+}
 # deep_base <m>: what the deep review reads from: the tag of STEP_TAG's pattern with the highest
 # {n} below the step's own number (with parallel tracks a later step's tag can be the newest),
 # else the step's merged PRs (the base before its first merge): any other tag of the pattern is
 # the step's own or a later step's, and a diff from it would leave out the step's early work
 deep_base() {
-  local t="" tags re sn best=-1 tn x prs
-  if [[ ${STEP_TAG:-} == *'{n}'* ]]; then
-    re=$(step_tag_re) sn=$(step_n "$1")
-    tags=$(guard 20 git -C "$CLONE" tag -l --sort=-creatordate 2>/dev/null | grep -E "$re")
-    if [[ $sn =~ ^[0-9]+$ ]]; then
-      while IFS= read -r x; do
-        [[ $x =~ $re ]] || continue
-        tn=$((10#${BASH_REMATCH[1]}))
-        (( tn < sn && tn > best )) && best=$tn t=$x
-      done <<<"$tags"
-    fi
-    [ -n "$t" ] && { echo "the tag $t (git diff $t..<head>)"; return 0; }
-  fi
+  local t prs
+  t=$(deep_base_tag "$1")
+  [ -n "$t" ] && { echo "the tag $t (git diff $t..<head>)"; return 0; }
   prs=$(awk -F '\t' '$7 == "merged" && $6 != "" { printf "#%s, ", $6 }' "$CANCCU_HOME/steps/$1.packages" 2>/dev/null)
   echo "the step's merged PRs ${prs:+${prs%, } }(read them with gh pr view <n> -R $REPO and gh pr diff <n> -R $REPO)"
 }
@@ -149,6 +154,9 @@ deep_read() {
     log "step $t: the deep review found nothing blocking; the health pass follows"; return 0
   fi
   ms=$(jqr --argjson m "$m" '.[] | select(.number == $m) | .title' <<<"$MILESTONES")
+  # a create that errored after GitHub took it left the issue open: it is used, never filed twice
+  i=$(polish_lookup "Step $t: polish (deep review)")
+  if [ -n "$i" ]; then deep_polish_filed "$m" "$b" "$i" "${2:-}"; return 0; fi
   mut_out gh issue create -R "$REPO" --title "Step $t: polish (deep review)" --milestone "${ms:-$t}" --label ready \
     --body "The deep review of step $t (PR #$pr, \`$f\`) left $b blocking finding(s). Fix them in this issue:"$'\n\n'"$(home_tilde "$items")"$'\n\n'"$CANCCU_MARK" ||
     { log "step $t: filing the polish issue failed (gh); retrying next pass"; return 0; }
@@ -156,12 +164,18 @@ deep_read() {
   i=$(grep -oE '/issues/[0-9]+' <<<"$MUT_OUT" | grep -oE '[0-9]+$' | tail -1)
   [ -n "$i" ] || i=$(polish_lookup "Step $t: polish (deep review)")
   [ -n "$i" ] || log "step $t: the polish issue was filed but gh printed no link and the title finds no open issue; the summary names none"
-  if [ -n "${2:-}" ]; then step_set "$m" round_blocking="$b" round_polish="$i" round_phase=polish round_from="$(step_get "$m" round_head)"
+  deep_polish_filed "$m" "$b" "$i" "${2:-}"
+}
+# deep_polish_filed <m> <blocking> <polish issue or empty> [round]: the step goes on with its polish issue
+deep_polish_filed() {
+  local m=$1 b=$2 i=$3 t; t=$(step_title "$m")
+  if [ -n "${4:-}" ]; then step_set "$m" round_blocking="$b" round_polish="$i" round_phase=polish round_from="$(step_get "$m" round_head)"
   else step_set "$m" deep=merged deep_blocking="$b" polish="$i" phase=idle; fi
   log "step $t: the deep review found $b blocking finding(s); polish issue #${i:-?} filed"
   [ -z "$i" ] || feed - info polish - - "https://github.com/$REPO/issues/$i" "step $t: the deep review found $b blocking finding(s); polish issue #$i filed" >/dev/null
 }
-# polish_lookup <title>: the newest open issue with exactly this title (a create that printed no link)
+# polish_lookup <title>: the newest open issue with exactly this title (before the create, and after
+# one that printed no link)
 polish_lookup() {
   ghj issue list -R "$REPO" -s open -L 20 --search "\"$1\" in:title" --json number,title 2>/dev/null |
     jqr --arg t "$1" '[.[] | select(.title == $t) | .number] | max // empty' 2>/dev/null

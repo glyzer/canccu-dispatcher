@@ -23,8 +23,9 @@ later step would stall it: the step's epic gets `needs-you` with one comment per
 ## Health pass
 
 When every work issue of the step is closed and some work was done, one health package
-(`pkg-<m>-health`, `BUDGET_HEALTH`) works through a fixed checklist on the files the step's PRs
-touched: files over the size limit split up; dead code for dropped features and old names
+(`pkg-<m>-health`, `BUDGET_HEALTH`) works through a fixed checklist on the files the step changed (the dispatcher
+lists them in its prompt: the diff from the step's start tag to main, else the files of the step's
+merged PRs): files over the size limit split up; dead code for dropped features and old names
 removed; comments follow the comment rule; duplicated logic merged; no behaviour change; no
 `Closes` line. Its rules come from the target repo's `AGENTS.md` ([`../repo-contract.md`](../repo-contract.md)).
 It is `normal` risk, `high` when its diff touches `HIGH_RISK_PATHS`. Nothing to change: no PR

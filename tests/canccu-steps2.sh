@@ -253,6 +253,8 @@ senv waves-rejected-kept 0
 { issue 90 epic "" "3 Events"; issue 105 ready "" "3 Events"; } | issues
 dispatch --once
 planned 1 '{"schema":1,"step":12,"wave":1,"packages":[{"name":"d","issues":[105],"risk":"low","risk_reason":"z","areas":[],"depends_on":["nope"]}]}'
+dispatch --once   # its fix run (#372) brings the same plan
+planned 1 '{"schema":1,"step":12,"wave":1,"packages":[{"name":"d","issues":[105],"risk":"low","risk_reason":"z","areas":[],"depends_on":["nope"]}]}'
 dispatch --once
 ok "waves (review 3): an invalid plan → needs-you, the plan kept as plan-1.rejected.json, no plan-1.json" \
   eq "$(grep -c 'the plan of wave 1 is invalid: d depends on unknown package nope' "$FAKE/gh.log") $(jq -c '.packages[0].depends_on' "$CANCCU_HOME/steps/12.plan-1.rejected.json" 2>/dev/null) $(test -e "$CANCCU_HOME/steps/12.plan-1.json" && echo file)" '1 ["nope"] '
@@ -618,9 +620,11 @@ echo '[]' > "$FAKE/cps.json"
 { issue 101 ready "" "3 Events"; } | issues
 dispatch --once
 rm -f "$WORKERS_DIR/web-plan-12.lock"; last plan-12 done '{"schema":1,"step":12,"wave":1,"packages":[]}'
+dispatch --once   # its fix run (#372) brings the same plan
+rm -f "$WORKERS_DIR/web-plan-12.lock"; last plan-12 done '{"schema":1,"step":12,"wave":1,"packages":[]}'
 dispatch --once; dispatch --once; dispatch --once
 ok "planner (finding 7): no epic or checkpoint → it stays needs-you, no new planner" \
-  eq "$(sed -n 's/^phase=//p' "$CANCCU_HOME/steps/12") $(grep -c -- '--key plan-12' "$FAKE/worker.log")" "needs-you 1"
+  eq "$(sed -n 's/^phase=//p' "$CANCCU_HOME/steps/12") $(grep -c -- '--key plan-12' "$FAKE/worker.log")" "needs-you 2"
 ok "… the lead is told the step needs an epic or a checkpoint, once" eq "$(grep -c 'has no epic or checkpoint to answer on' "$CANCCU_HOME/dispatch.log")" 1
 
 # finding 8: the health pass's PR closed without merging ends the health pass; the checkpoint follows
@@ -634,6 +638,5 @@ ok "health (finding 8): a health PR closed without merging → health closed, th
   eq "$(sed -n 's/^health=//p' "$CANCCU_HOME/steps/12") $(grep -c '^issue comment 95 .*PR #60 closed without merging' "$FAKE/gh.log")" "closed 1"
 dispatch --once
 ok "… the health unit is finished" test ! -e "$CANCCU_HOME/state/pkg-12-health"
-
 echo "canccu-steps2 tests: $npass passed, $nfail failed"
 (( nfail == 0 ))
