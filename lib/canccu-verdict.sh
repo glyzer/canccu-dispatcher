@@ -42,6 +42,9 @@ review_format_text() {
 # The no-repeat context (review_ctx) comes in the environment, never by -v: awk would read the
 # backslashes of a path as escapes. RV_SETTLED: "<class> <file> <line>" lines that are settled;
 # RV_PASS 1: the pass rule is on, RV_CHANGED its "<file> <lo> <hi>" lines changed since the pass.
+# RV_PREEX 1: the pre-existing rule is on (#371), RV_DIFF the "<file> <lo> <hi>" lines the PR
+# changes against origin/<base>: a blocking item cited 3 lines or more away from them, with no
+# Reached by: on one of them, is the base's bug and goes to the follow-ups.
 # RV_BRAKE 1: the review brake is on (#195): reviews block as before Q1, so an item under Blocking:
 # or Pre-existing: with no class or a blocking one blocks, Evidence: or not, settled or not.
 _REVIEW_AWK='
@@ -51,6 +54,9 @@ _REVIEW_AWK='
     pass = ENVIRON["RV_PASS"] == 1; brake = ENVIRON["RV_BRAKE"] == 1
     nc = split(ENVIRON["RV_CHANGED"], L, "\n")
     for (k = 1; k <= nc; k++) { split(L[k], q, "\t"); cf[k] = q[1]; clo[k] = q[2] + 0; chi[k] = q[3] + 0 }
+    preex = ENVIRON["RV_PREEX"] == 1
+    ndf = split(ENVIRON["RV_DIFF"], L, "\n")
+    for (k = 1; k <= ndf; k++) { split(L[k], q, "\t"); df[k] = q[1]; dlo[k] = q[2] + 0; dhi[k] = q[3] + 0 }
   }
   function lo(r,   q) { split(r, q, "-"); return q[1] + 0 }
   function hi(r,   q, m) { m = split(r, q, "-"); return (q[m] + 0 < q[1] + 0) ? q[1] + 0 : q[m] + 0 }
@@ -67,6 +73,17 @@ _REVIEW_AWK='
     for (k = 1; k <= nc; k++) if (cf[k] == fl[i] && clo[k] <= hi(ln[i]) && lo(ln[i]) <= chi[k]) return 0
     return 1
   }
+  # in the PR'"'"'s own lines, m lines of margin; a security item is kept as the pass rule keeps it
+  function indiff(f, l, m,   k) {
+    for (k = 1; k <= ndf; k++) if (df[k] == f && dlo[k] - m <= hi(l) && lo(l) <= dhi[k] + m) return 1
+    return 0
+  }
+  function outside(i,   k, n, r, q) {
+    if (!preex || cl[i] == "security" || ln[i] == "-" || indiff(fl[i], ln[i], 3)) return 0
+    n = split(rb[i], r, "\n")
+    for (k = 1; k <= n; k++) if (r[k] != "") { split(r[k], q, "\t"); if (indiff(q[1], q[2], 0)) return 0 }
+    return 1
+  }
   # none, n/a, nothing, also in brackets or bold and with a full stop: a heading without findings
   function isnone(s) {
     s = tolower(s); sub(/^([0-9]+[.)]|[-*+])[[:space:]]+/, "", s); gsub(/[][()*_`[:space:].!]/, "", s)
@@ -80,10 +97,10 @@ _REVIEW_AWK='
   }
   function flush() {
     if (!open) return
-    sub(/\n+$/, "", txt); ni++; sec[ni] = isec; cl[ni] = icl; fl[ni] = ifl; ln[ni] = iln; ev[ni] = iev; tx[ni] = txt; open = 0
+    sub(/\n+$/, "", txt); ni++; sec[ni] = isec; cl[ni] = icl; fl[ni] = ifl; ln[ni] = iln; ev[ni] = iev; tx[ni] = txt; rb[ni] = irb; open = 0
   }
   function start(l, s,   c) {
-    flush(); open = 1; isec = cur; txt = l; iev = 0; evp = 0; icl = "-"; ifl = "-"; iln = "-"
+    flush(); open = 1; isec = cur; txt = l; iev = 0; evp = 0; irb = ""; icl = "-"; ifl = "-"; iln = "-"
     sub(/^([0-9]+[.)]|[-*+])[[:space:]]+/, "", s); sub(/^[*_`[:space:]]+/, "", s)
     if (match(s, /^\[[^]]*\]/)) {
       c = tolower(substr(s, 2, RLENGTH - 2)); gsub(/[[:space:]*_`]/, "", c); if (c != "") icl = c
@@ -97,8 +114,8 @@ _REVIEW_AWK='
     if (brake) return (sec[i] == "blocking" || sec[i] == "preexisting") && (cl[i] == "-" || index(blk, " " cl[i] " "))
     return sec[i] == "blocking" && ev[i] && index(blk, " " cl[i] " ")
   }
-  # 0 not blocking, 1 kept, 2 settled, 3 unchanged since the pass
-  function why(i) { if (!plain(i)) return 0; if (brake) return 1; if (settled(i)) return 2; if (unchanged(i)) return 3; return 1 }
+  # 0 not blocking, 1 kept, 2 settled, 3 unchanged since the pass, 4 pre-existing
+  function why(i) { if (!plain(i)) return 0; if (brake) return 1; if (settled(i)) return 2; if (unchanged(i)) return 3; if (outside(i)) return 4; return 1 }
   {
     sub(/\r$/, ""); t = tolower($0); c = t; gsub(/[*_`]/, "", c)
     if (c ~ /^[[:space:]>]*findings:[[:space:]]*[0-9]+ blocking,[[:space:]]*[0-9]+ non-blocking,[[:space:]]*[0-9]+ pre-existing[[:space:].]*$/) {
@@ -121,6 +138,9 @@ _REVIEW_AWK='
     if (t ~ /^[[:space:]>*_-]*$/) next
     # an empty Evidence: has its evidence on the next indented line, often a sub-list (#359)
     if (evp) { evp = 0; if (t ~ /^[[:space:]>]/ && t !~ /^[[:space:]>*_-]*(fix|suggested fix|suggestion|impact|why)[*_]*:/) iev = 1 }
+    if (t ~ /^[[:space:]>*_-]*reached by[*_`]*:/ && match($0, /[[:alnum:]_.\/-]+:[0-9]+(-[0-9]+)?/)) {
+      rf = substr($0, RSTART, RLENGTH); rl = rf; sub(/.*:/, "", rl); sub(/:[0-9-]+$/, "", rf); sub(/^\.\//, "", rf); irb = irb rf "\t" rl "\n"
+    }
     if (t ~ /^[[:space:]>*_-]*evidence[*_]*:[*_[:space:]]*[^*_[:space:]]/) iev = 1
     else if (t ~ /^[[:space:]>*_-]*evidence[*_]*:[*_[:space:]]*$/) evp = 1
   }
@@ -137,7 +157,7 @@ _REVIEW_AWK='
     }
     for (i = 1; i <= ni; i++) {
       y = why(i); k = y == 1; w[sec[i]]++
-      if (sec[i] == "blocking" && !k) dw[y]++
+      if (sec[i] == "blocking") { nb++; if (!k) dw[y]++; if (mode == "preex" && y == 4) print nb }
       if (mode == "keys" && k) printf "%s\t%s\t%s\n", cl[i], fl[i], ln[i]
       c = cl[i] == "-" ? "unclassed" : cl[i]
       if (k) { nk++; if (!(c in seen)) { seen[c] = 1; cls = cls (cls == "" ? "" : ",") c } }
@@ -153,14 +173,15 @@ _REVIEW_AWK='
     if (mode == "keptpre") { print kp + 0; exit }
     if (mode == "kept" || mode == "keptn" || mode == "moved") { if (out != "") print out; exit }
     if (mode == "presec") { if (psec != "") print psec; exit }
-    if (mode == "keys") exit
-    if (mode == "why") { printf "%d %d %d\n", dw[0], dw[2], dw[3]; exit }
+    if (mode == "keys" || mode == "preex") exit
+    if (mode == "why") { printf "%d %d %d %d\n", dw[0], dw[2], dw[3], dw[4]; exit }
     if (hasc && w["blocking"] + 0 == cb && w["nonblocking"] + 0 == cn && w["preexisting"] + 0 == cp)
       printf "%d %d %d %d %s\n", nk, cn, cp, nd, (cls == "" ? "-" : cls)
   }'
 # _review_awk <mode>: the parser on stdin
 _review_awk() {
-  RV_SETTLED=${REVIEW_SETTLED:-} RV_PASS=${REVIEW_PASSRULE:-0} RV_CHANGED=${REVIEW_CHANGED:-} RV_BRAKE=$(brake_on && echo 1) \
+  RV_SETTLED=${REVIEW_SETTLED:-} RV_PASS=${REVIEW_PASSRULE:-0} RV_CHANGED=${REVIEW_CHANGED:-} \
+    RV_PREEX=${REVIEW_PREEX:-0} RV_DIFF=${REVIEW_DIFF:-} RV_BRAKE=$(brake_on && echo 1) \
     awk -v mode="$1" -v blk=" $REVIEW_BLOCKING_CLASSES " "$_REVIEW_AWK"
 }
 
@@ -224,14 +245,15 @@ review_settle() {
 
 # demoted_why <body>: why the items left Blocking:; the plain reason alone keeps its words of #190
 demoted_why() {
-  local p s u out=""
-  read -r p s u <<<"$(_review_awk why <<<"$1")"
+  local p s u o out=""
+  read -r p s u o <<<"$(_review_awk why <<<"$1")"
   local why="never-blocking class, no class or no Evidence:"
   brake_on && why="never-blocking class or no class"   # the brake keeps the items with no Evidence:
-  (( s || u )) || { echo "$why"; return; }
+  (( s || u || o )) || { echo "$why"; return; }
   (( p )) && out="$p $why"
   (( s )) && out+="${out:+; }$s already settled"
   (( u )) && out+="${out:+; }$u unchanged since the pass"
+  (( o )) && out+="${out:+; }$o pre-existing, outside the diff"
   echo "$out"
 }
 
@@ -239,8 +261,12 @@ demoted_why() {
 # that leaves an acceptance criterion out is changes: criteria_settle), and
 # on a post that landed appends its line to reviews.log; returns post_review's status
 review_post() {
-  local rc
-  criteria_settle "$1" "$2" "$3" "$4"; review_settle "$3" "$4"
+  local rc k
+  criteria_settle "$1" "$2" "$3" "$4"
+  for k in $(_review_awk preex < "$3"); do
+    log "#$1 PR #$2: blocking finding $k is pre-existing (no Reached by: in the diff); moved to the follow-ups"
+  done
+  review_settle "$3" "$4"
   post_review "$1" "$2" "$3" "$4"; rc=$?
   (( rc == 0 )) && reviews_log "$1" "$2" "$4" "$3"
   return "$rc"

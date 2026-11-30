@@ -95,14 +95,17 @@ changed_lines() {
 }
 
 # review_ctx <n> <pr> <sha>: the no-repeat context of the verdict on that head, in the caller's
-# REVIEW_SETTLED, REVIEW_PASSRULE and REVIEW_CHANGED (the caller declares them local: they hold
-# for this unit's verdict only). The pass rule holds for a full review of a later head than
-# pass_sha; a git error turns it off, so those findings still block.
+# REVIEW_SETTLED, REVIEW_PASSRULE, REVIEW_CHANGED, REVIEW_PREEX and REVIEW_DIFF (the caller
+# declares them local: they hold for this unit's verdict only). The pass rule holds for a full
+# review of a later head than pass_sha; a git error turns it, or the pre-existing rule (#371: the
+# PR's own lines against origin/<base>), off, so those findings still block.
 review_ctx() {
   local n=$1 pr=$2 sha=$3 psha
-  REVIEW_SETTLED="" REVIEW_PASSRULE=0 REVIEW_CHANGED=""
+  REVIEW_SETTLED="" REVIEW_PASSRULE=0 REVIEW_CHANGED="" REVIEW_PREEX=0 REVIEW_DIFF=""
   brake_on && return 0   # the brake takes the no-repeat rules back (#195)
   REVIEW_SETTLED=$(history_settled "$pr")
+  if REVIEW_DIFF=$(changed_lines "origin/$BASE_BRANCH" "$sha"); then REVIEW_PREEX=1
+  else REVIEW_DIFF=""; log "#$n PR #$pr: git diff origin/$BASE_BRANCH..${sha:0:7} failed; no pre-existing rule for this review"; fi
   is_fixcheck_mode "$(st_get "$n" review_mode)" && return 0
   psha=$(st_get "$n" pass_sha)
   [ -n "$psha" ] && [ "$psha" != "$sha" ] || return 0

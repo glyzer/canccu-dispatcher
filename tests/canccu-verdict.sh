@@ -63,7 +63,7 @@ ok "an Evidence: line with its evidence as a sub-list below is evidence (#359)" 
 ok "… blocking_numbered keeps the sub-list items, the [security] one too" \
   eq "$(lib blocking_numbered "$(cat "$F")" | grep -oE '^Finding [0-9]+: \[[a-z]+\] src/[a-z]\.ts' | tr '\n' ' ')" \
   "Finding 1: [correctness] src/a.ts Finding 2: [security] src/s.ts Finding 3: [correctness] src/d.ts "
-ok "… demoted_why counts only the empty Evidence: followed by Fix:" eq "$(lib _review_awk why < "$F")" "1 0 0"
+ok "… demoted_why counts only the empty Evidence: followed by Fix:" eq "$(lib _review_awk why < "$F")" "1 0 0 0"
 
 review pass "0 0 1" "" "" "$PRE" > "$F"
 ok "a Pre-existing: [security] item → pass" eq "$(lib review_effective "$F" "$HA")" "pass 0 0 1 0 -"
@@ -200,6 +200,30 @@ env_new unchanged-fixcheck; mmrepo; VH=$MB_PC venv_at "$(VH=$MB_PC review change
 printf 'pass_sha=%s\nreview_mode=postpass\nstage=fixcheck\n' "$MB_B" >> "$CANCCU_HOME/state/5"
 dispatch --once
 ok "… a fix-check is not under the pass rule" eq "$(tail -1 "$FAKE/posted-50")" "Review verdict: changes $MB_PC"
+
+# a pre-existing bug (#371, R3): against origin/main, MB_PC changes a.txt:4-5 (and m.txt); a
+# blocking item cited outside those lines (margin 3) with no Reached by: inside them is demoted
+env_new preexisting; mmrepo; VH=$MB_PC venv_at "$(VH=$MB_PC review changes "1 0 0" "$(item correctness lib/old.sh:40)")"
+dispatch --once
+ok "a blocking finding outside the diff with no Reached by: is posted as pass" eq "$(tail -1 "$FAKE/posted-50")" "Review verdict: pass $MB_PC"
+ok "… the dispatcher line names it pre-existing" \
+  eq "$(tail -2 "$FAKE/posted-50" | head -1)" "Dispatcher: no blocking finding left (1 moved out of Blocking: 1 pre-existing, outside the diff); verdict pass."
+ok "… and logs it" grep -qF 'PR #50: blocking finding 1 is pre-existing (no Reached by: in the diff); moved to the follow-ups' "$CANCCU_HOME/dispatch.log"
+
+env_new preexisting-margin; mmrepo; VH=$MB_PC venv_at "$(VH=$MB_PC review changes "1 0 0" "$(item correctness a.txt:1)")"
+dispatch --once
+ok "… a finding 3 lines from a changed line still blocks" eq "$(tail -1 "$FAKE/posted-50")" "Review verdict: changes $MB_PC"
+
+RB=$'\n   Reached by: a.txt:5'
+env_new preexisting-reached; mmrepo; VH=$MB_PC venv_at "$(VH=$MB_PC review changes "1 0 0" "$(item correctness lib/old.sh:40)$RB")"
+dispatch --once
+ok "… one with Reached by: on a changed line still blocks" eq "$(tail -1 "$FAKE/posted-50")" "Review verdict: changes $MB_PC"
+ok "… with no pre-existing log line" not grep -qF 'is pre-existing (no Reached by:' "$CANCCU_HOME/dispatch.log"
+
+env_new preexisting-reached-outside; mmrepo
+VH=$MB_PC venv_at "$(VH=$MB_PC review changes "1 0 0" "$(item correctness lib/old.sh:40)"$'\n   Reached by: lib/old.sh:12')"
+dispatch --once
+ok "… one whose Reached by: is outside the diff too is demoted" eq "$(tail -1 "$FAKE/posted-50")" "Review verdict: pass $MB_PC"
 
 # the history's outcomes
 env_new history

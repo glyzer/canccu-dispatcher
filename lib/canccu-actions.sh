@@ -262,7 +262,7 @@ findings_word() { if [[ $1 == *' '* ]]; then echo "findings ${1// /, }"; else ec
 # verdict counts as acted on (verdict_at) only once the merge, the accept request or the resume has
 # happened: a failed step sees it again next pass.
 act_verdict() {
-  local n=$1 pr=$2 j=$3 v head at stage what body="" b ff ma mo mode rc REVIEW_SETTLED REVIEW_PASSRULE REVIEW_CHANGED
+  local n=$1 pr=$2 j=$3 v head at stage what body="" b ff ma mo mode rc REVIEW_SETTLED REVIEW_PASSRULE REVIEW_CHANGED REVIEW_PREEX REVIEW_DIFF
   v=$(verdict_of "$j" "$(st_get "$n" verdict_at)"); head=$(jqr .headRefOid <<<"$j"); at=$(verdict_at "$j")
   stage=$(st_get "$n" stage) mode=$(st_get "$n" review_mode)
   # before pass_sha moves: the posted verdict was decided in the same context (reap_review)
