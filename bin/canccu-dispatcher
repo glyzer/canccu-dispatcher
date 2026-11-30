@@ -6,7 +6,7 @@
 #   canccu-dispatcher config show [--project <name>] [--global] [--origin] [KEY…]   every setting, its default and where it comes from
 #   canccu-dispatcher config set [--project <name> | --global] KEY=VALUE [--why <text>]   checks and writes one setting
 #   canccu-dispatcher config unset [--project <name> | --global] KEY [--why <text>]       removes one setting's line
-#   canccu-dispatcher wait [--project <name>] [--owner po|leader] [--ack <id>]   the next feed line; exit 3: a stale heartbeat
+#   canccu-dispatcher wait [--project <name>] [--owner po|leader] [--ack <id>] [--timeout <s>]   the next feed line; exit 3: a stale heartbeat, or nothing within <s>
 #   canccu-dispatcher leader brief [--project <name>]   what a fresh leader session needs; read only
 #   canccu-dispatcher brake [release] [--project <name>]   the review brake's state; release: the product owner's only
 #   canccu-dispatcher watch [--project <name>] [--settle <sec>] [--match <regex>] [--file <path>]...   the next event the leader acts on; exit 3: a stale heartbeat
@@ -99,13 +99,14 @@ case $cmd in
       *) usage ;;
     esac ;;
   wait)
-    only="" owner="" ack=""
+    only="" owner="" ack="" tmo=0
     while [ $# -gt 0 ]; do
       [ $# -ge 2 ] && [ -n "$2" ] || usage
       case $1 in
         --project) only=$2 ;;
         --owner) case $2 in po|leader) owner=$2 ;; *) usage ;; esac ;;
         --ack) [[ $2 =~ ^[0-9]+$ ]] || usage; ack=$2 ;;
+        --timeout) [[ $2 =~ ^[1-9][0-9]*$ ]] || usage; tmo=$2 ;;
         *) usage ;;
       esac
       shift 2
@@ -113,7 +114,7 @@ case $cmd in
     [ -n "$only" ] || only=$(canccu_default_profile)
     [ -n "$only" ] && canccu_profiles | grep -qxF -- "$only" ||
       _cmd_die "no project '${only}'. Projects: $(canccu_profiles | tr '\n' ' ' | sed 's/ $//')"
-    CANCCU_HOME=$CANCCU_ROOT/projects/$only feed_wait "$owner" "$ack" ;;
+    CANCCU_HOME=$CANCCU_ROOT/projects/$only feed_wait "$owner" "$ack" "$tmo" ;;
   brake)
     only="" op=""
     while [ $# -gt 0 ]; do

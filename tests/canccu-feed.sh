@@ -317,7 +317,7 @@ ok "… checked every 10 minutes at most" eq "$(lines)" 1
 env_new feed-stall-off
 json prs.json '[{"number":50,"author":{"login":"octo"},"mergeable":"CONFLICTING"}]'
 dispatch --once
-ok "… LEADER=off: the pass writes no stall line" eq "$(grep -c "	stall	" "$(EV)" 2>/dev/null || true)" 0
+ok "… LEADER=off: the pass writes no stall line" eq "$(cat "$(EV)" 2>/dev/null | grep -c "	stall	")" 0
 
 # ---------------------------------------------------------------- merged but left open (#319), a dropped live comment (#369)
 
