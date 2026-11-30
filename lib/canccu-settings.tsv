@@ -97,6 +97,7 @@ STEP_TAG	text	project	locked
 USAGE_SLOW	int:1:100	project	open
 USAGE_STOP	int:1:100	project	open
 USAGE_WEEKLY_DRAIN	int:1:100	project	open
+USAGE_WEEKLY_STOP	int:1:100	project	open
 USAGE_WINDOW_DELTA	enum:0|1	project	open
 PACE	enum:off|notify|cap|pause	project	open
 PACE_MARGIN	int:0:100	project	open

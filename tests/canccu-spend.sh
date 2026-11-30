@@ -56,11 +56,11 @@ ok "health: the prompt asks for a short report for the lead" grep -q 'Keep that 
 # the real engine passes the effort to claude as --effort, and none without one
 mkdir -p "$E/code/web/.git" "$E/wd"
 printf 'repo=web\nkey=9\nkind=worker\npid=\nwindow=\n' > "$WORKERS_DIR/web-9.lock"
-(cd "$E/wd" && PATH="$fb:$PATH" CODE_ROOT="$E/code" WORKER_EFFORT=low "$root/libexec/canccu-worker" __run web 9 5 1 2 "" "a prompt" "$E/wd" "" >/dev/null 2>&1)
+(cd "$E/wd" && PATH="$fb:$PATH" CODE_ROOT="$E/code" WORKER_EFFORT=low "$root/libexec/canccu-worker" __run web 9 5 1 2 "" "$(pfile)" "$E/wd" "" >/dev/null 2>&1)
 ok "engine: WORKER_EFFORT → claude --effort" grep -qF -- '--effort low' "$FAKE/claude.args"
 : > "$FAKE/claude.args"
 printf 'repo=web\nkey=9\nkind=worker\npid=\nwindow=\n' > "$WORKERS_DIR/web-9.lock"
-(cd "$E/wd" && PATH="$fb:$PATH" CODE_ROOT="$E/code" "$root/libexec/canccu-worker" __run web 9 5 1 2 "" "a prompt" "$E/wd" "" >/dev/null 2>&1)
+(cd "$E/wd" && PATH="$fb:$PATH" CODE_ROOT="$E/code" "$root/libexec/canccu-worker" __run web 9 5 1 2 "" "$(pfile)" "$E/wd" "" >/dev/null 2>&1)
 ok "engine: no WORKER_EFFORT → no --effort" not grep -qF -- '--effort' "$FAKE/claude.args"
 
 # ---------------------------------------------------------------- the spend log's columns (#72)
@@ -80,7 +80,7 @@ echo '{"type":"result","subtype":"success","is_error":false,"num_turns":1,"total
 EOF2
 chmod +x "$E/cb/claude"
 run11() { printf 'repo=web\nkey=11\nkind=worker\npid=\nwindow=\n' > "$WORKERS_DIR/web-11.lock"
-          (cd "$E/wd" && PATH="$E/cb:$fb:$PATH" CODE_ROOT="$E/code" "$@" "$root/libexec/canccu-worker" __run web 11 5 1 2 claude-x "a prompt" "$E/wd" "" >/dev/null 2>&1); }
+          (cd "$E/wd" && PATH="$E/cb:$fb:$PATH" CODE_ROOT="$E/code" "$@" "$root/libexec/canccu-worker" __run web 11 5 1 2 claude-x "$(pfile)" "$E/wd" "" >/dev/null 2>&1); }
 run11 env WORKER_RUN_TYPE=build WORKER_EFFORT=low
 ok "engine: the old columns first, then type, model, effort, session, the tokens; no window, no outcome yet" \
   grep -qP '^[0-9]+\tweb\t11\t0.42\tbuild\tclaude-x\tlow\tfresh\t100\t20\t300\t40\t-\t-\t-\t[0-9]+$' "$WORKERS_DIR/spend.log"

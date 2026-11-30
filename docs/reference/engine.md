@@ -107,8 +107,19 @@ The fresh session's prompt is the safety block (`SAFETY_BLOCK`: stop on a questi
 background commands, the 5-line report), then the task, then a short handoff: the PR's link and
 body (`Decisions made:`, `Follow-up:`), `git log origin/main..HEAD --oneline`, uncommitted files,
 the worker's last report (`.last`), and the unit and its branch, with the repo's AGENTS.md and
-CLAUDE.md named as the full rules. The block comes first, so the prompt limit can only cut the end
-of the handoff.
+CLAUDE.md named as the full rules. Only the task is cut, at 14,000 characters; the rest goes whole.
+A red CI's failure digest over 3,000 characters goes to `workers/<repo>-<K>.ci.md`, with its start
+in the task and the file named.
+
+Each follow-up but a continuation (`limited`, `crash`, `continue`) saves its task beside the handoff
+(`handoffs/<K>.task`, `kind: <kind>` on its first line). A run cut off by the usage limit or a crash
+with no handoff gets it again ("The task of the run that was cut off: …"), and its kind picks the
+model, the effort and the run type: a cut fix goes on as a fix. The next follow-up overwrites the
+file; a run that ends `done` removes it.
+
+**The prompt as a file.** The engine writes every run's prompt to `workers/<repo>-<K>.prompt` (mode
+600) and hands the run that path, not the text: tmux refuses an argument over 16 KB. The run reads
+the file and removes it; a context pack's prompt goes the same way (`<repo>-<K>.prompt.pack`).
 
 - **Merge of main**: by script, never an AI run, when git merges cleanly: `git merge --no-edit
   origin/main` in the worktree and a normal push to the PR's branch (never a rebase or a

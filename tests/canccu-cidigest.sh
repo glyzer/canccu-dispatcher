@@ -89,5 +89,17 @@ route 'run view --job 77 *' FAIL
 dispatch --once
 ok "no log read → how to read the failing checks" grep -qF 'Read the failing checks with gh pr checks 50 -R example-org/web' <<<"$(wline)"
 
+# a digest longer than the prompt takes: 3,000 characters inline, the whole of it in a file (R7)
+red bigdigest "[$(check test 700 77)]" CI_DIGEST_LINES=300
+for i in $(seq 100 299); do printf 'FAIL tests/case%s.spec.ts > the parser reads every field of record %s and keeps its order\n' "$i" "$i"; done > "$FAKE/log77"
+route 'run view --job 77 *' log77
+dispatch --once
+l=$(wline); cf="$WORKERS_DIR/web-5.ci.md"
+ok "a long digest: the whole of it in <repo>-<K>.ci.md" eq "$(grep -c 'FAIL tests/case' "$cf" 2>/dev/null) $(grep -c 'record 299 ' "$cf" 2>/dev/null)" "200 1"
+ok "… the task inlines its first 3,000 characters and names the file" \
+  eq "$(grep -c 'record 100 ' <<<"$l") $(grep -c 'record 299 ' <<<"$l") $(grep -cF "read all of it in $cf" <<<"$l")" "1 0 1"
+ok "… and the handoff after the cut digest reaches the run whole" \
+  eq "$(grep -cF "read all of it in $cf. This run is a fresh session" <<<"$l") $(grep -cF "The repo's AGENTS.md and CLAUDE.md hold the full rules." <<<"$l")" "1 1"
+
 echo "canccu-cidigest tests: $npass passed, $nfail failed"
 (( nfail == 0 ))

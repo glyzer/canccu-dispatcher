@@ -30,7 +30,7 @@ wrun() {
   : > "$FAKE/claude.args"
   printf 'repo=web\nkey=%s\nkind=worker\npid=\nwindow=\n' "$1" > "$WORKERS_DIR/web-$1.lock"
   (cd "$2" && env PATH="$E/rg:$fb:$E/bin:$PATH" CODE_ROOT="$E/code" WORKER_BASE_BRANCH=main "${@:3}" \
-    "$root/libexec/canccu-worker" __run web "$1" 5 1 2 "" "build it" "$2" "" 1 > /dev/null 2>&1)
+    "$root/libexec/canccu-worker" __run web "$1" 5 1 2 "" "$(pfile "build it")" "$2" "" 1 > /dev/null 2>&1)
 }
 wt=$E/wt/pkg-3-pages
 G -C "$cl" worktree add -q --detach "$wt" origin/main

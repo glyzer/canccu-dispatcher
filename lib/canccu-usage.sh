@@ -52,6 +52,8 @@ usage_cap() {
   [ "$(pace_mode)" = cap ] && pace_ahead && (( $(pace_cap) < c )) && c=$(pace_cap)
   echo "$c"
 }
+# usage_cap_why: " (PACE=cap, ahead of the week)" when the pace lowered usage_cap; the shares say the rest
+usage_cap_why() { [ "$(pace_mode)" = cap ] && pace_ahead && echo " (PACE=cap, ahead of the week)"; return 0; }
 # draining: weekly drain mode, or PACE=pause ahead of the week: nothing new starts (packages,
 # planner waves, health, the fast lane); started work finishes its whole pipeline
 draining() { [ "$(usage_state)" = drain ] || pace_holds; }
@@ -68,20 +70,24 @@ usage_text() {
     *) [ "$f" = - ] && echo "usage unknown (last reading $age)" || echo "5-hour $f% · weekly $w% ($age)" ;;
   esac
 }
-# usage_tick: at the stop, each running worker gets the nudge (its .nudge file), once per run
+# usage_tick: at the stop, each running worker gets the nudge (its .nudge file), once per run;
+# from USAGE_WEEKLY_STOP too: the hard weekly limit would cut it mid-step for days (E5)
 usage_tick() {
-  local k s
-  [ "$(usage_state)" = stop ] || return 0
+  local k s w reset why="the reset"
+  read -r _ w _ <<<"${USAGE_NOW:-$(usage_read)}"
+  if [ "$(usage_state)" = stop ]; then reset=$(usage_reset_at)
+  elif [[ $w =~ ^[0-9]+$ ]] && (( w >= ${USAGE_WEEKLY_STOP:-97} )); then reset=$(usage_reset_at weekly) why="the weekly reset"
+  else return 0; fi
   while read -r k s; do
     case $k in ''|review-*|answer-*|plan-*) continue ;; esac
     is_managed "$k" && [ -z "$(st_get "$k" nudged)" ] || continue
     (( CANCCU_DRY )) || touch "$WORKERS_DIR/$REPO_NAME-$k.nudge"
-    st_set "$k" nudged=1 nudge_reset="$(usage_reset_at)"
-    log "#$k: usage at $(usage_text): asked to stop at a safe point; it resumes after the reset"
+    st_set "$k" nudged=1 nudge_reset="$reset"
+    log "#$k: usage at $(usage_text): asked to stop at a safe point; it resumes after $why"
   done < <(live_runs)
 }
-# usage_reset_at: when the 5-hour window resets (plus USAGE_MARGIN), else in 30 min
+# usage_reset_at [weekly]: when the 5-hour (or weekly) window resets (plus USAGE_MARGIN), else in 30 min
 usage_reset_at() {
-  local r; read -r _ _ r _ <<<"${USAGE_NOW:-$(usage_read)}"
+  local r f; read -r _ _ r f _ <<<"${USAGE_NOW:-$(usage_read)}"; [ "${1:-}" = weekly ] && r=$f
   if [[ $r =~ ^[0-9]+$ ]] && (( r > $(now) )); then echo $(( r + ${USAGE_MARGIN:-120} )); else echo $(( $(now) + 1800 )); fi
 }

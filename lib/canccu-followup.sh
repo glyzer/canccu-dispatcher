@@ -82,6 +82,20 @@ handoff_keep() {
   mkdir -p "$CANCCU_HOME/handoffs" && printf '%s\n' "$2" | head -n 60 > "$(handoff_file "$1")" ||
     log "#$1: cannot save the handoff"
 }
+# task_file <K>: the task of the unit's last follow-up, "kind: <kind>" on its first line (resume):
+# its prompt is lost when a hard stop or a crash leaves no handoff (E3); the kind keeps a cut fix
+# on the fix model (E6). Overwritten by the next follow-up, dropped once a run is done (reap_worker).
+task_file() { echo "$CANCCU_HOME/handoffs/$1.task"; }
+task_keep() {
+  (( CANCCU_DRY )) && return 0
+  mkdir -p "$CANCCU_HOME/handoffs" && printf 'kind: %s\n%s\n' "$2" "$3" > "$(task_file "$1")" || log "#$1: cannot save the task"
+}
+task_kind() { sed -n '1s/^kind: //p' "$(task_file "$1")" 2>/dev/null; }
+# task_of <K>: the saved task as a prompt sentence, or nothing
+task_of() {
+  local t; t=$(tail -n +2 "$(task_file "$1")" 2>/dev/null)
+  [ -z "$t" ] || printf ' The task of the run that was cut off: %s' "$(oneline 14000 "$t")"
+}
 # limited_task <K>: the task of the run after the usage reset. Fresh (resume adds the commits and
 # their diff stat), from the stored handoff, or, cut off by the hard limit, from git status; with
 # RESUME_ON naming limited the old resumed session's "continue".
@@ -92,7 +106,7 @@ limited_task() {
   if [ -n "$h" ]; then
     echo "The usage limit has reset. Your earlier run stopped at the usage limit and ended with this handoff (done, left, next step, decisions made, test state, head): $(oneline 3000 "$h") Continue from its next step."
   else
-    echo "The usage limit has reset. Your earlier run was cut off by the usage limit before it could write a handoff: check git status for uncommitted work and the commits below, then continue the task."
+    echo "The usage limit has reset. Your earlier run was cut off by the usage limit before it could write a handoff: check git status for uncommitted work and the commits below, then continue the task.$(task_of "$1")"
   fi
 }
 
@@ -350,7 +364,7 @@ ci_red() {
     [[ $to == *,* ]] && to="$to were cancelled at their own time limit (timed out)" || to="$to was cancelled at its own time limit (timed out)"
     task="$task knowing that $to, so look for what runs too long or hangs,"
   fi
-  resume "$k" "$task rerun the checks, push once and stop: the dispatcher watches CI. $(ci_digest "$pr")" ci || return 0
+  resume "$k" "$task rerun the checks, push once and stop: the dispatcher watches CI. $(ci_digest "$pr" "$k")" ci || return 0
   fix_count "$k" "$pr"
   log "#$k PR #$pr: CI red; fix run $(fixes_used "$k" "$pr") of $(fix_max)$f"
 }

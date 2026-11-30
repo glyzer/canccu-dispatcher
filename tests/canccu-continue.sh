@@ -119,6 +119,51 @@ state 5 phase=limited pr=50 branch=5-thing "used=250 79 9000" "started=$NOW"
 dispatch --once
 ok "… never less than BUDGET_RESUME" grep -qE ' turns=80 cost=20(\.0+)? min=45$' <<<"$(wlast)"
 
+# ---------------------------------------------------------------- a cut-off follow-up keeps its task (E3, E6)
+
+# tenv <name>: cenv with the fix model set; a needs-work follow-up started, its task saved
+tenv() {
+  env_new "$1" FIX_MODEL=claude-sonnet-5-5 FIX_EFFORT=medium MODEL=claude-opus-5-5
+  { issue 5 in-progress; } | issues
+  pr 50 5 "$HB" | prs
+  state 5 phase=work "started=$NOW" pr=50 branch=5-thing
+  lib eval 'resume 5 "Rename parse to read_all, as the user asked." needs-work' > /dev/null
+  : > "$FAKE/worker.log"; rm -f "$WORKERS_DIR/web-5.lock"
+}
+tfile="handoffs/5.task"
+model() { grep -oE -- '^--quiet --model [^ ]+' "$FAKE/worker.log" | awk '{ print $3 }' | tail -1; }
+effort() { sed -n 's/^WORKER_EFFORT=//p' "$FAKE/worker.envdump" | tail -1; }
+rtype() { sed -n 's/^WORKER_RUN_TYPE=//p' "$FAKE/worker.envdump" | tail -1; }
+tenv task-saved
+ok "a needs-work follow-up's task is saved beside the handoff, its kind on the first line" \
+  eq "$(head -1 "$CANCCU_HOME/$tfile") $(grep -c 'Rename parse to read_all' "$CANCCU_HOME/$tfile")" "kind: needs-work 1"
+state 5 phase=limited
+dispatch --once
+ok "cut off by the usage limit with no handoff: the resume carries the task" \
+  grep -qF 'The task of the run that was cut off: Rename parse to read_all, as the user asked.' <<<"$(wlast)"
+ok "… on the fix model, effort and run type of its kind (needs-work)" eq "$(model) $(effort) $(rtype)" "claude-sonnet-5-5 medium fix"
+ok "… the task kept until a run is done" test -e "$CANCCU_HOME/$tfile"
+state 5 phase=work "started=$NOW"; rm -f "$WORKERS_DIR/web-5.lock"; last 5 done 'Renamed it.'
+dispatch --once
+ok "… dropped once the next run is done" test ! -e "$CANCCU_HOME/$tfile"
+
+tenv task-crash
+state 5 phase=retry retry_status=killed
+dispatch --once
+ok "a crash retry with no handoff: the task too, on its kind's model" \
+  eq "$(grep -cF 'The task of the run that was cut off: Rename parse' <<<"$(wlast)") $(model)" "1 claude-sonnet-5-5"
+
+tenv task-nudged
+state 5 phase=work "started=$NOW" nudged=1 "nudge_reset=$((NOW + 3600))"; last 5 done 'Done: half. Left: the tests.'
+dispatch --once
+ok "a run nudged at the usage stop: its handoff and the task both kept" \
+  eq "$(st 5 phase) $(test -e "$(lib handoff_file 5)" && echo h) $(test -e "$CANCCU_HOME/$tfile" && echo t)" "limited h t"
+tenv task-user
+lib eval 'resume 5 "The user answered: use port 8080." answer' > /dev/null
+ok "the next follow-up overwrites the task" eq "$(head -1 "$CANCCU_HOME/$tfile")" "kind: answer"
+lib eval 'resume 5 "$(limited_task 5)" limited' > /dev/null
+ok "… a limited resume never saves its own text as the task" eq "$(head -1 "$CANCCU_HOME/$tfile")" "kind: answer"
+
 # ---------------------------------------------------------------- a one-issue package keeps its scaled budget
 
 env_new cont-onepkg

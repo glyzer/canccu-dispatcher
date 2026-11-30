@@ -61,7 +61,7 @@ env_new units-engine
 mkdir -p "$E/wt"
 ek() {   # ek <key> <keep 0|1>: one inner run of the engine
   printf 'repo=web\nkey=%s\nkind=worker\npid=\nwindow=\n' "$1" > "$WORKERS_DIR/web-$1.lock"
-  PATH="$fb:$PATH" CODE_ROOT="$E/code" "$root/libexec/canccu-worker" __run web "$1" 5 1 2 "" "a prompt" "$E/wt" "" "$2" > /dev/null 2>&1
+  PATH="$fb:$PATH" CODE_ROOT="$E/code" "$root/libexec/canccu-worker" __run web "$1" 5 1 2 "" "$(pfile)" "$E/wt" "" "$2" > /dev/null 2>&1
 }
 ek pkg-12-auth 1; ek pkg-12-auth 1
 ok "engine: --keep-session resumes the package's session" grep -q -- '--resume ' <<<"$(tail -1 "$FAKE/claude.args")"

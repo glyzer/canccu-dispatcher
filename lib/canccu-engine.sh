@@ -128,10 +128,15 @@ kill_tree() {
 
 # rm_tree <dir>: a run's temp dir, whole. A Go module cache leaves its dirs read-only, which
 # rm -rf alone cannot empty; --one-file-system keeps a mount a tool made inside it out of reach.
+# Files a container wrote as root fail one by one: one line per tree, not tens of thousands (#320).
 rm_tree() {
+  local err n
   [ -e "$1" ] || return 0
   chmod -R u+w "$1" 2>/dev/null
-  rm -rf --one-file-system "$1"
+  err=$(rm -rf --one-file-system "$1" 2>&1) && return 0
+  n=$(grep -c . <<<"$err")
+  echo "could not remove $n files under $1 (first: $(head -1 <<<"$err"))" >&2
+  return 1
 }
 
 # --- the run's own tmux server (#344)
@@ -283,7 +288,7 @@ tmux_token_blanks() { local v; for v in GH_TOKEN GITHUB_TOKEN WORKER_GH_TOKEN_FI
 tmux_env() {
   local v
   for v in PATH CANCCU_HOME CODE_ROOT WORKERS_DIR TMUX_SESSION GUARD_VMEM_KB $(compgen -v WORKER_); do
-    case $v in WORKER_RULES|WORKER_GH_TOKEN_FILE) continue ;; esac
+    case $v in WORKER_RULES|WORKER_GH_TOKEN_FILE|WORKER_PACK_PROMPT) continue ;; esac
     [ -n "${!v+x}" ] && printf '%s\0' -e "$v=${!v}"
   done
   tmux_gh_env

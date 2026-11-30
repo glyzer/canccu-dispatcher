@@ -117,9 +117,10 @@ ci_not_own() {
 
 # ci_digest <pr>: what a CI fix run is given of the PR's red CI: the digest of every failing GitHub
 # Actions job, under its name (ci_digest_jobs, or the one ci_not_own read this pass); with no log
-# read, how to read them
+# read, how to read them. With <K>, a digest over 3,000 characters goes whole to
+# workers/<repo>-<K>.ci.md, its start inline: cut inside the prompt, it took the handoff with it (E4)
 ci_digest() {
-  local pr=$1 what
+  local pr=$1 what d f
   [ "${DIGEST_OF:-}" = "$pr" ] || ci_digest_jobs < <(ci_failed_jobs "$pr")
   DIGEST_OF=""
   if [ -z "$DIGEST" ]; then
@@ -128,5 +129,11 @@ ci_digest() {
   if (( DIGEST_MATCHED )); then what="CI gave this failure digest of the failing jobs (built by script: the lines matching CI_DIGEST_PATTERN with the lines after them, a log's tail where none matched)"
   else what="No line of the failing jobs' logs matched CI_DIGEST_PATTERN; the tail of each"; fi
   # the lines stay apart: the task is one line, and a failure block read as one run-on line is lost
-  printf '%s, lines separated by ⏎: %s' "$what" "$(oneline 12000 "${DIGEST//$'\n'/ ⏎ }")"
+  d=$(oneline 100000 "${DIGEST//$'\n'/ ⏎ }")
+  if [ -n "${2:-}" ] && (( ${#d} > 3000 )); then
+    f="$WORKERS_DIR/$REPO_NAME-$2.ci.md"
+    (( CANCCU_DRY )) || printf '%s\n' "$DIGEST" > "$f" || log "#$2: cannot write $f"
+    d="${d:0:3000} The digest is cut here; read all of it in $f."
+  else d=$(oneline 12000 "$d"); fi
+  printf '%s, lines separated by ⏎: %s' "$what" "$d"
 }

@@ -15,7 +15,7 @@ printf '{ echo "=== hook"; env; } >> "$FAKE/hook.ran"\n' > "$E/rwt/.claude/hook.
 eng() {   # eng <key> <dir> <sources> [env...]: one inner run of the engine with the fake claude
   printf 'repo=web\nkey=%s\nkind=worker\npid=\nwindow=\n' "$1" > "$WORKERS_DIR/web-$1.lock"
   env "${@:4}" PATH="$fb:$PATH" CODE_ROOT="$E/code" GH_TOKEN=user-token-from-env GITHUB_TOKEN=user-token-from-env \
-    "$root/libexec/canccu-worker" __run web "$1" 5 1 2 "" "a prompt" "$2" "$3" > /dev/null 2>&1
+    "$root/libexec/canccu-worker" __run web "$1" 5 1 2 "" "$(pfile)" "$2" "$3" > /dev/null 2>&1
   tail -1 "$FAKE/claude.env" 2>/dev/null
 }
 ok "engine: a reviewer run gets no token, even with the old file variable set" \
@@ -38,7 +38,7 @@ env WORKER_GH_TOKEN_FILE="$E/reviewer-token" REVIEWER_TOKEN_FILE="$E/reviewer-to
   PATH="$T/tmuxrec:$fb:$PATH" CODE_ROOT="$E/code" TMUX_SESSION=canccu-t \
   "$root/libexec/canccu-worker" --quiet --key review-60 --dir "$E/rwt" --untrusted web "review it" turns=5 cost=1 min=2 > /dev/null 2>&1
 ok "spawn: a reviewer window opens" grep -q 'new-window' "$FAKE/tmux.log"
-ok "spawn: … with the untrusted flag as an argument" grep -q 'review it .* user 0 0 $' "$FAKE/tmux.log"
+ok "spawn: … with the untrusted flag as an argument" grep -q "review-60 5 1 2  $WORKERS_DIR/web-review-60.prompt .* user 0 0 \$" "$FAKE/tmux.log"
 ok "spawn: … the token variables sent empty" grep -qF -- '-e GH_TOKEN= -e GITHUB_TOKEN= -e WORKER_GH_TOKEN_FILE= -e REVIEWER_TOKEN_FILE=' "$FAKE/tmux.log"
 ok "spawn: … never the token or its path" notoken "$FAKE/tmux.log"
 ok "spawn: the lock records the window's session and name" eq "$(sed -n 's/^session=//p; s/^wname=//p' "$WORKERS_DIR/web-review-60.lock" | tr '\n' ' ')" "canccu-t web#review-60 "
@@ -142,18 +142,18 @@ spawn "$root/libexec/canccu-worker" --plan --quiet --key k1 --dir "$E/wd" web "p
 ok "no plan mode: --plan is an unknown flag" eq "$rc $(grep -c 'unknown flag --plan' "$E/out")" "1 1"
 : > "$FAKE/tmux.log"
 spawn "$root/libexec/canccu-worker" --quiet --key k2 --dir "$E/wd" web "say opus" turns=5 cost=1 min=2
-ok "a trailing word is prompt text, never a model or budget override" grep -q 'k2 5 1 2  say opus ' "$FAKE/tmux.log"
+ok "a trailing word is prompt text, never a model or budget override" eq "$(cat "$WORKERS_DIR/web-k2.prompt")" "say opus"
 for f in --key --dir --name --model --untrusted --keep-session --quiet --unlock --kill; do
   ok "the engine still takes $f" grep -qF -- "$f" "$root/libexec/canccu-worker"
 done
 # no webhook: a report writes .last and spend.log, and nothing leaves the host
 mkdir -p "$E/cb"; printf '#!/bin/sh\necho "$*" >> "$FAKE/curl.log"\n' > "$E/cb/curl"; chmod +x "$E/cb/curl"
 (cd "$E/wd" && PATH="$E/cb:$fb:$PATH" CODE_ROOT="$E/code" \
-  "$root/libexec/canccu-worker" __run web 9 5 1 2 "" "a prompt" "$E/wd" "" > /dev/null 2>&1)
+  "$root/libexec/canccu-worker" __run web 9 5 1 2 "" "$(pfile)" "$E/wd" "" > /dev/null 2>&1)
 ok "a finished run writes its .last" test -s "$WORKERS_DIR/web-9.last"
 ok "… and posts nowhere (no webhook)" test ! -e "$FAKE/curl.log"
 # fresh or resume: the session mark in .last (before the status) and spend.log (its session column, the 8th: fresh or resumed)
-erun() { (cd "$E/wd" && PATH="$fb:$PATH" CODE_ROOT="$E/code" "$root/libexec/canccu-worker" __run web 9 5 1 2 "" "a prompt" "$E/wd" "" "$@" > /dev/null 2>&1); }
+erun() { (cd "$E/wd" && PATH="$fb:$PATH" CODE_ROOT="$E/code" "$root/libexec/canccu-worker" __run web 9 5 1 2 "" "$(pfile)" "$E/wd" "" "$@" > /dev/null 2>&1); }
 ok "a first run is fresh: --session-id" grep -q -- '--session-id' <(tail -1 "$FAKE/claude.args")
 ok "… marked fresh in .last, the status still 4th from the end" eq "$(head -1 "$WORKERS_DIR/web-9.last" | awk -F ' · ' '{ print $(NF - 4) "|" $(NF - 3) }')" "fresh|done"
 ok "… and in spend.log" eq "$(tail -1 "$WORKERS_DIR/spend.log" | cut -f3,8)" "9${TAB:=	}fresh"
@@ -170,7 +170,25 @@ erun 0 1
 ok "no effort: no --effort" not grep -q -- '--effort' <(tail -1 "$FAKE/claude.args")
 : > "$FAKE/tmux.log"
 spawn "$root/libexec/canccu-worker" --quiet --fresh --effort high --key k3 --dir "$E/wd" web "p" turns=5 cost=1 min=2
-ok "--fresh and --effort reach the run" grep -q 'k3 5 1 2  p .* 0 1 high$' "$FAKE/tmux.log"
+ok "--fresh and --effort reach the run" grep -q 'k3 5 1 2  [^ ]*/web-k3.prompt .* 0 1 high$' "$FAKE/tmux.log"
+# a prompt goes to the run as a file (R7): tmux refuses an argument over 16 KB
+big=$(printf 'review it %.0s' $(seq 2000))
+: > "$FAKE/tmux.log"
+spawn "$root/libexec/canccu-worker" --quiet --key review-70 --dir "$E/wd" web "$big" turns=5 cost=1 min=2
+pf="$WORKERS_DIR/web-review-70.prompt"
+ok "prompt file: a 20,000-character review prompt opens its window" grep -q 'new-window' "$FAKE/tmux.log"
+ok "… the prompt is in <repo>-<key>.prompt, whole, mode 600" eq "$(wc -c < "$pf") $(stat -c %a "$pf")" "$(printf '%s' "${big% }" | wc -c) 600"
+ok "… the window gets its path, not the text" eq "$(grep -c "review-70 5 1 2  $pf " "$FAKE/tmux.log") $(grep -c 'review it review it' "$FAKE/tmux.log")" "1 0"
+for k in answer-5 plan-6 pkg-x 61; do
+  spawn "$root/libexec/canccu-worker" --quiet --key "$k" --dir "$E/wd" web "do $k" turns=5 cost=1 min=2
+  ok "… a $k run's prompt as a file too" eq "$(cat "$WORKERS_DIR/web-$k.prompt" 2>/dev/null)" "do $k"
+done
+printf 'repo=web\nkey=71\nkind=worker\npid=\nwindow=\n' > "$WORKERS_DIR/web-71.lock"
+printf 'line one\nline two' > "$WORKERS_DIR/web-71.prompt"; chmod 600 "$WORKERS_DIR/web-71.prompt"
+(cd "$E/wd" && PATH="$fb:$PATH" CODE_ROOT="$E/code" "$root/libexec/canccu-worker" __run web 71 5 1 2 "" "$WORKERS_DIR/web-71.prompt" "$E/wd" "" > /dev/null 2>&1)
+ok "the run reads its prompt from the file and passes it to claude" grep -q -- '-- line one' <(tail -2 "$FAKE/claude.args")
+ok "… its .last names the prompt, not the path" eq "$(head -1 "$WORKERS_DIR/web-71.last" | grep -c 'line one') $(grep -c '\.prompt' "$WORKERS_DIR/web-71.last")" "1 0"
+ok "… and the file is gone after the run" test ! -e "$WORKERS_DIR/web-71.prompt"
 spawn "$root/libexec/canccu-worker" --quiet --effort huge --key k4 --dir "$E/wd" web "p" turns=5 cost=1 min=2; rc=$?
 ok "an unknown effort is refused" eq "$rc $(grep -c 'bad --effort' "$E/out")" "1 1"
 # no interactive-session lock kind: a kind=cc lock left by an old install is not the engine's to kill
@@ -240,7 +258,7 @@ ok "… and the dir is gone after it" eq "$(test -e "$td" && echo left)$(ls "$WO
 # module cache)
 printf 'mkdir -p "$TMPDIR/ro/d"; echo x > "$TMPDIR/ro/d/f"; chmod 555 "$TMPDIR/ro/d" "$TMPDIR/ro"; echo "$TMPDIR" > "$FAKE/tmp.seen"; sleep 30\n' > "$FAKE/claude.do"
 printf 'repo=web\nkey=52\nkind=worker\npid=\nwindow=\n' > "$WORKERS_DIR/web-52.lock"
-(PATH="$fb:$PATH" CODE_ROOT="$E/code" exec "$root/libexec/canccu-worker" __run web 52 5 1 2 "" "a prompt" "$E" "" >/dev/null 2>&1) &
+(PATH="$fb:$PATH" CODE_ROOT="$E/code" exec "$root/libexec/canccu-worker" __run web 52 5 1 2 "" "$(pfile)" "$E" "" >/dev/null 2>&1) &
 wk=$!
 for _ in $(seq 100); do [ -s "$FAKE/tmp.seen" ] && grep -q web-52 "$FAKE/tmp.seen" && break; sleep 0.1; done
 td=$(cat "$FAKE/tmp.seen")
@@ -249,7 +267,7 @@ ok "tmp: a killed run's temp dir is gone too" eq "$(test -d "$td" && echo left)|
 # a HUP: claude is stopped before its temp dir goes, which the EXIT trap removes
 printf 'trap '\''test -d "$TMPDIR" && echo had > "$FAKE/tmp.term"; exit 0'\'' TERM; echo "$TMPDIR" > "$FAKE/tmp.seen"; sleep 30 & wait\n' > "$FAKE/claude.do"
 printf 'repo=web\nkey=54\nkind=worker\npid=\nwindow=\n' > "$WORKERS_DIR/web-54.lock"
-(PATH="$fb:$PATH" CODE_ROOT="$E/code" exec "$root/libexec/canccu-worker" __run web 54 5 1 2 "" "a prompt" "$E" "" >/dev/null 2>&1) &
+(PATH="$fb:$PATH" CODE_ROOT="$E/code" exec "$root/libexec/canccu-worker" __run web 54 5 1 2 "" "$(pfile)" "$E" "" >/dev/null 2>&1) &
 wk=$!
 for _ in $(seq 100); do [ -s "$FAKE/tmp.seen" ] && grep -q web-54 "$FAKE/tmp.seen" && break; sleep 0.1; done
 td=$(cat "$FAKE/tmp.seen")
@@ -380,6 +398,16 @@ lib engine "worker #9" 9 --key 9 web z
 ok "paused with --finish and an upgrade pending: a start by hand still goes (the dispatcher holds its own)" eq "$(grep -c -- '--key 9' "$FAKE/worker.log")" 2
 ok "… pause_holds is true (an upgrade), the paused file alone does not hold (the status header's PAUSED line)" \
   eq "$(lib eval 'pause_holds && echo holds; pause_file_holds && echo file; true')" "holds"
+
+# a cleanup that fails logs one line per tree, not one per file (#320)
+env_new rm-tree
+mkdir -p "$E/rb" "$E/tree"
+printf '#!/bin/sh\ni=0; while [ $i -lt 1000 ]; do echo "rm: cannot remove '"'"'f$i'"'"': Permission denied" >&2; i=$((i+1)); done; exit 1\n' > "$E/rb/rm"; chmod +x "$E/rb/rm"
+PATH="$E/rb:$PATH" lib eval "rm_tree '$E/tree' 2>&1" > "$E/out"; rc=$?
+ok "rm_tree: 1000 errors → one line that counts them, names the tree and the first" \
+  eq "$rc $(wc -l < "$E/out") $(grep -c "could not remove 1000 files under $E/tree (first: rm: cannot remove 'f0': Permission denied)" "$E/out")" "1 1 1"
+ok "the run rules ask containers to run as the host user (their files stay removable)" \
+  grep -q -- '--user "$(id -u):$(id -g)"' "$root/libexec/canccu-worker"
 
 echo "canccu-engine tests: $npass passed, $nfail failed"
 (( nfail == 0 ))

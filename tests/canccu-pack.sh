@@ -17,7 +17,7 @@ prun() {
   : > "$FAKE/claude.args"
   printf 'repo=web\nkey=pkg-3-pages\nkind=worker\npid=\nwindow=\n' > "$WORKERS_DIR/web-pkg-3-pages.lock"
   (cd "$wd" && env WORKER_RUN_TYPE=build PATH="$fb:$PATH" CODE_ROOT="$E/code" "$@" \
-    "$root/libexec/canccu-worker" __run web pkg-3-pages 5 1 2 "" "build it" "$wd" "" 1 > /dev/null 2>&1)
+    "$root/libexec/canccu-worker" __run web pkg-3-pages 5 1 2 "" "$(pfile "build it")" "$wd" "" 1 > /dev/null 2>&1)
 }
 types() { awk -F'\t' '$3 == "pkg-3-pages" { printf "%s%s", s, $5; s = " " }' "$WORKERS_DIR/spend.log"; }
 prun WORKER_PACK_MODEL=cheap-model "WORKER_PACK_PROMPT=pack it" "WORKER_PACK_BUDGET=30 1 15"

@@ -419,6 +419,8 @@ comment() { jq -n --arg t "$1" --arg b "$2" --arg u "${3:-octo}" '{author: {logi
 vcomment() { comment "$1" "$2" "$BOT"; }   # a comment by the reviewer bot
 state() { local n=$1; shift; printf '%s\n' "$@" > "$CANCCU_HOME/state/$n"; }
 st() { sed -n "s/^$2=//p" "$CANCCU_HOME/state/$1" 2>/dev/null | tail -1; }
+# pfile [text]: a prompt file as the engine's spawn writes it for its run (__run's 7th argument)
+pfile() { local f; f=$(mktemp "$T/prompt.XXXXXX"); printf '%s' "${1:-a prompt}" > "$f"; echo "$f"; }
 live_lock() { printf 'repo=web\nkey=%s\nkind=worker\npid=%s\nwindow=\nstarted=%s\n' "$1" "$$" "$NOW" > "$WORKERS_DIR/web-$1.lock"; }
 # last <key> <status> [message]: an engine exit report written after the run started
 last() {
