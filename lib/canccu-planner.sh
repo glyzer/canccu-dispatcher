@@ -242,3 +242,7 @@ post_plan() {
   if [ -n "$id" ]; then mut gh api -X PATCH "repos/$REPO/issues/comments/$id" -f body="$body"$'\n\n'"$CANCCU_MARK" >/dev/null
   else comment_issue "$i" "$body"; fi
 }
+
+# the end of a planner's run and the step's needs-you
+# shellcheck source=canccu-planreap.sh
+. "$_canccu_lib/canccu-planreap.sh"

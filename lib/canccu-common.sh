@@ -396,7 +396,5 @@ for _canccu_f in claim upgrade repocheck; do . "$_canccu_lib/canccu-$_canccu_f.s
 . "$_canccu_lib/canccu-steps.sh"
 # shellcheck source=canccu-planner.sh
 . "$_canccu_lib/canccu-planner.sh"
-# shellcheck source=canccu-planreap.sh
-. "$_canccu_lib/canccu-planreap.sh"
 # shellcheck source=canccu-packages.sh
 . "$_canccu_lib/canccu-packages.sh"

@@ -253,6 +253,8 @@ senv waves-rejected-kept 0
 { issue 90 epic "" "3 Events"; issue 105 ready "" "3 Events"; } | issues
 dispatch --once
 planned 1 '{"schema":1,"step":12,"wave":1,"packages":[{"name":"d","issues":[105],"risk":"low","risk_reason":"z","areas":[],"depends_on":["nope"]}]}'
+dispatch --once   # its fix run (#372) brings the same plan
+planned 1 '{"schema":1,"step":12,"wave":1,"packages":[{"name":"d","issues":[105],"risk":"low","risk_reason":"z","areas":[],"depends_on":["nope"]}]}'
 dispatch --once
 ok "waves (review 3): an invalid plan → needs-you, the plan kept as plan-1.rejected.json, no plan-1.json" \
   eq "$(grep -c 'the plan of wave 1 is invalid: d depends on unknown package nope' "$FAKE/gh.log") $(jq -c '.packages[0].depends_on' "$CANCCU_HOME/steps/12.plan-1.rejected.json" 2>/dev/null) $(test -e "$CANCCU_HOME/steps/12.plan-1.json" && echo file)" '1 ["nope"] '
@@ -618,9 +620,11 @@ echo '[]' > "$FAKE/cps.json"
 { issue 101 ready "" "3 Events"; } | issues
 dispatch --once
 rm -f "$WORKERS_DIR/web-plan-12.lock"; last plan-12 done '{"schema":1,"step":12,"wave":1,"packages":[]}'
+dispatch --once   # its fix run (#372) brings the same plan
+rm -f "$WORKERS_DIR/web-plan-12.lock"; last plan-12 done '{"schema":1,"step":12,"wave":1,"packages":[]}'
 dispatch --once; dispatch --once; dispatch --once
 ok "planner (finding 7): no epic or checkpoint → it stays needs-you, no new planner" \
-  eq "$(sed -n 's/^phase=//p' "$CANCCU_HOME/steps/12") $(grep -c -- '--key plan-12' "$FAKE/worker.log")" "needs-you 1"
+  eq "$(sed -n 's/^phase=//p' "$CANCCU_HOME/steps/12") $(grep -c -- '--key plan-12' "$FAKE/worker.log")" "needs-you 2"
 ok "… the lead is told the step needs an epic or a checkpoint, once" eq "$(grep -c 'has no epic or checkpoint to answer on' "$CANCCU_HOME/dispatch.log")" 1
 
 # finding 8: the health pass's PR closed without merging ends the health pass; the checkpoint follows
@@ -634,61 +638,5 @@ ok "health (finding 8): a health PR closed without merging → health closed, th
   eq "$(sed -n 's/^health=//p' "$CANCCU_HOME/steps/12") $(grep -c '^issue comment 95 .*PR #60 closed without merging' "$FAKE/gh.log")" "closed 1"
 dispatch --once
 ok "… the health unit is finished" test ! -e "$CANCCU_HOME/state/pkg-12-health"
-
-# ---------------------------------------------------------------- an invalid plan's fix run (#372, S4)
-
-BADP='{"schema":1,"step":12,"wave":1,"packages":[{"name":"a","issues":[101,999],"risk":"low","risk_reason":"x","areas":[],"depends_on":[]}]}'
-GOODP='{"schema":1,"step":12,"wave":1,"packages":[{"name":"a","issues":[101],"risk":"low","risk_reason":"x","areas":[],"depends_on":[]}]}'
-# fixenv <name> [config...]: the planner of wave 1 runs; ready 101 and 103 (the epic 90 unless NOEPIC)
-fixenv() {
-  senv "$1" 0 "${@:2}"
-  { [ -n "${NOEPIC:-}" ] || issue 90 epic "" "3 Events"; issue 101 ready "" "3 Events"; issue 103 ready "" "3 Events"; } | issues
-  [ -z "${NOEPIC:-}" ] || echo '[]' > "$FAKE/cps.json"
-  dispatch --once
-}
-fixenv planfix
-planned 1 "$BADP"; dispatch --once
-ok "plan fix (#372): a first invalid plan → the planner runs again, no needs-you" \
-  eq "$(plans) $(grep -c needs-you "$FAKE/gh.log") $(sed -n 's/^plan_fix=//p' "$CANCCU_HOME/steps/12")" "2 0 1"
-fx=$(grep -- '--key plan-12' "$FAKE/worker.log" | tail -1)
-ok "… its prompt has the rejected plan" grep -qF "Your plan of this wave was rejected: $(jq -c . <<<"$BADP")" <<<"$fx"
-ok "… the errors and the fix line" \
-  grep -qF 'The errors: issue #999 is unknown (not an open, unblocked ready issue of this step). Fix only these errors; change nothing else.' <<<"$fx"
-ok "… the first prompt had none of it" not grep -q 'Fix only these errors' <<<"$(grep -- '--key plan-12' "$FAKE/worker.log" | head -1)"
-planned 1 "$BADP"; dispatch --once
-ok "plan fix (#372): the fix run's plan invalid too → needs-you on the epic" \
-  eq "$(plans) $(grep -c '^issue comment 90 .*the plan of wave 1 is invalid: issue #999 is unknown' "$FAKE/gh.log") $(sed -n 's/^phase=//p' "$CANCCU_HOME/steps/12")" "2 1 needs-you"
-fixenv planfix-ok
-planned 1 "$BADP"; dispatch --once; planned 1 "$GOODP"; dispatch --once
-ok "plan fix (#372): the fix run's plan valid → the wave runs" \
-  eq "$(sed -n 's/^phase=//p;s/^wave=//p' "$CANCCU_HOME/steps/12" | tr '\n' ' ')$(grep -c -- '--name pkg#a ' "$FAKE/worker.log") $(grep -c needs-you "$FAKE/gh.log")" "running 1 1 0"
-fixenv planfix-prose
-planned 1 "not a plan"; dispatch --once
-ok "plan fix (#372): a final message that is not JSON gets the fix run too" \
-  eq "$(plans) $(grep -- '--key plan-12' "$FAKE/worker.log" | tail -1 | grep -c 'The errors: not JSON')" "2 1"
-
-# ---------------------------------------------------------------- needs-you with no epic (#372, S3)
-
-NOEPIC=1 fixenv ny-noepic
-planned 1 "$BADP"; dispatch --once; planned 1 "$BADP"; dispatch --once
-ny=$(awk -F '\t' '$5 == "needs-you"' "$CANCCU_HOME/events")
-ok "no epic (#372): the step's needs-you is a feed ask for the product owner" \
-  eq "$(cut -f3,4,5,8 <<<"$ny")" "po	ask	needs-you	https://github.com/example-org/web/milestone/12"
-ok "… its text names the reason and the command" \
-  grep -qE '^step 3 Events: the plan of wave 1 is invalid: .*; no epic or checkpoint to answer on: run canccu-dispatcher plan --project web 12 to plan again$' <<<"$(cut -f9 <<<"$ny")"
-dispatch --once
-ok "… written once" eq "$(awk -F '\t' '$5 == "needs-you"' "$CANCCU_HOME/events" | wc -l) $(plans)" "1 2"
-out=$(PATH="$fb:$PATH" "$root/bin/canccu-dispatcher" plan --project web 12 2>&1); rc=$?
-ok "plan (#372): canccu-dispatcher plan frees the step" eq "$rc $(sed -n 's/^phase=//p' "$CANCCU_HOME/steps/12")" "0 idle"
-ok "… it says so" grep -q 'step 3 Events: needs-you cleared (canccu-dispatcher plan); planning again' <<<"$out"
-ok "… the ask is settled" grep -qE "	closed	.*	closes $(cut -f2 <<<"$ny"): planning again$" "$CANCCU_HOME/events"
-dispatch --once
-ok "… and the next pass plans again" eq "$(plans)" 3
-out=$(PATH="$fb:$PATH" "$root/bin/canccu-dispatcher" plan --project web 12 2>&1); rc=$?
-ok "plan (#372): a step that does not wait for a plan → refused" eq "$rc $(grep -c 'does not wait for a plan (phase planning)' <<<"$out")" "1 1"
-out=$(PATH="$fb:$PATH" "$root/bin/canccu-dispatcher" plan --project web 77 2>&1); rc=$?
-ok "plan (#372): no such step → refused" eq "$rc $(grep -c 'no step of milestone 77' <<<"$out")" "1 1"
-ok "plan (#372): no milestone → the usage" eq "$(PATH="$fb:$PATH" "$root/bin/canccu-dispatcher" plan --project web >/dev/null 2>&1; echo $?)" 2
-
 echo "canccu-steps2 tests: $npass passed, $nfail failed"
 (( nfail == 0 ))

@@ -1,10 +1,11 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 # The leader's toolkit
 
-Part of the reference; the index is [`README.md`](README.md). Three commands for the leader's
+Part of the reference; the index is [`README.md`](README.md). Four commands for the leader's
 session ([`leader.md`](leader.md)) and the person beside it: one waits for what a person at a
-terminal acts on, one names what is stuck, one shows the pace. They only read: none writes the
-log, the feed or GitHub.
+terminal acts on, one names what is stuck, one shows the pace, one frees a step waiting for a
+plan. The first three only read: none writes the log, the feed or GitHub; `plan` writes the
+step's state, one log line and the feed line that settles its ask.
 
 ## watch
 
@@ -45,6 +46,16 @@ Each item prints at most once per 3 hours: `<project home>/stall.seen` holds its
 that kind; the others still print. With `LEADER=on` the pass runs the same check every 10 minutes
 and writes each item as a leader feed line of kind `stall`, keeping its own record in
 `stall.fed`: a person's `stall` or `watch` still prints what the leader was told.
+
+## plan
+
+`canccu-dispatcher plan [--project <name>] <milestone>` frees a step that waits for a plan
+(`needs-you` after its planner failed) when it has no epic or checkpoint whose label could be
+removed: the step goes to `idle` and the next pass plans again (without the leader's comments:
+there is no issue to read them from). The step's feed ask settles (`planning again`). A stopped
+step that also waits for its plan keeps its stop and plans once the stop is resolved. Exit 1 with
+one line when the milestone has no step or the step does not wait for a plan; 2 without a
+milestone.
 
 ## canccu-status --pace
 

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # shellcheck shell=bash disable=SC2034,SC2154  # globals are shared with the other lib/canccu-*.sh parts
-# Part of lib/canccu-planner.sh (sourced after it by lib/canccu-common.sh, never run): the end of a
+# Part of lib/canccu-planner.sh (sourced at its end, never run): the end of a
 # planner's run (its plan checked, fixed once, or the lead's) and the step's needs-you.
 
 # reap_planner <m>: the planner ended. Its plan is its final message (the engine's exit report),
@@ -117,11 +117,12 @@ Remove \`needs-you\` from this issue to plan again; your comments here go to the
 }
 
 # step_ny_ask <m> <reason>: a step's needs-you with no epic or checkpoint to say it on: a feed ask
-# (the lead's only sign of it) naming the command that frees it (lead_plan). A feed line holds
-# 200 characters: the reason is cut so the command stays whole.
+# (the lead's only sign of it) naming the command that frees it (lead_plan). A feed line's text
+# is cut at 200 (bytes, under LC_ALL=C): the reason is cut so the command stays whole, its "…"
+# counted as 3.
 step_ny_ask() {
   local pre="step $(step_title "$1"): " post="; no epic or checkpoint to answer on: run canccu-dispatcher plan --project $CANCCU_PROJECT $1 to plan again" n
-  n=$(( 199 - ${#pre} - ${#post} )); (( n > 20 )) || n=20
+  n=$(LC_ALL=C; echo $(( 197 - ${#pre} - ${#post} ))); (( n > 20 )) || n=20
   feed_open "step-ny-$1" po ask needs-you - - "https://github.com/$REPO/milestone/$1" "$pre$(oneline "$n" "$2")$post"
 }
 
