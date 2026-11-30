@@ -153,7 +153,7 @@ for ga in .gitattributes templates/repo/.gitattributes; do
   printf '# Changelog\n\n## Unreleased\n\n- the main line\n- an older line\n' > "$s/CHANGELOG.md"
   _ug -C "$s" commit -am "main"; _ug -C "$s" push origin HEAD:main
   pr 50 5 $HA | prs
-  r=$( PATH="$E/rg:$fb:$PATH" GIT_AUTHOR_NAME=octo GIT_AUTHOR_EMAIL=octo@example.com GIT_COMMITTER_NAME=octo GIT_COMMITTER_EMAIL=octo@example.com
+  r=$( export PATH="$E/rg:$fb:$PATH" GIT_AUTHOR_NAME=octo GIT_AUTHOR_EMAIL=octo@example.com GIT_COMMITTER_NAME=octo GIT_COMMITTER_EMAIL=octo@example.com
        . "$root/lib/canccu-common.sh"; PRS=$(cat "$FAKE/prs.json"); main_merge 5 50 >/dev/null; echo "$MERGED" ) 2>/dev/null
   ok "$ga: a main merge conflicting only in CHANGELOG.md → merged by script" eq "$r" merged
   ok "… both lines kept, pushed" eq "$("$FAKE_REAL_GIT" -C "$o" show 5-thing:CHANGELOG.md 2>/dev/null | grep -c -e '^- the PR line$' -e '^- the main line$')" 2
