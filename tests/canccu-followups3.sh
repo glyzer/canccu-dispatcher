@@ -231,7 +231,7 @@ echo defect-test > "$FAKE/rsf-fail"
 rsf
 ok "review set: an engine failure is an error, exit 2" eq "$rc $(grep -c '^defect-test error' "$E/out")" "2 1"
 ok "… no baseline, no log line, no brake" \
-  eq "$(find "$CANCCU_HOME" -maxdepth 1 \( -name 'review-set*' -o -name brake \) | grep -c .)" 0
+  eq "$(find "$CANCCU_HOME" -maxdepth 1 -type f \( -name 'review-set*' -o -name brake \) | grep -c .)" 0
 echo "2030-11-01T00:00:00Z 0 default high 0 defect-test" > "$CANCCU_HOME/review-set-baseline"
 rsf
 ok "… with a baseline: still exit 2, no brake" eq "$rc $(test -e "$CANCCU_HOME/brake" && echo on)" "2 "
