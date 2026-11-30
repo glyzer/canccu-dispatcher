@@ -271,7 +271,9 @@ ok "… the log counts it as clean-blocked" eq "$(tail -n 1 "$CANCCU_HOME/review
 # wrong are kept
 env_new review-set-block-base
 echo clean-help > "$FAKE/rs-block"; rs
-ok "a baseline written with a clean case blocked" eq "$rc $(cut -d' ' -f5 "$CANCCU_HOME/review-set-baseline")" "0 1"
+ok "no baseline, a clean case blocked: the baseline written, and red all the same" \
+  eq "$rc $(cut -d' ' -f5 "$CANCCU_HOME/review-set-baseline") $(grep -c '^red: clean-help$' "$E/out") $(cut -d' ' -f2- "$CANCCU_HOME/brake" 2>/dev/null)" \
+  "1 1 1 review set missed clean-help"
 echo defect-test > "$FAKE/rs-miss"; rs
 ok "… the next run blocking it again is red all the same" eq "$rc $(grep -c '^red: .*clean-help' "$E/out")" "1 1"
 kept=$(sed -n 's/^review files of the blocked and missed cases: //p' "$E/out")

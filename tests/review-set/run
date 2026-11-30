@@ -143,11 +143,13 @@ base=$home/review-set-baseline; (( light )) && base+=-light
     echo "review-set: cannot append to $home/review-set.log" >&2
   if [ ! -s "$base" ]; then
     echo "$t $sha ${model:-default} ${effort:-high} ${#blocked[@]} $(list "${found[@]}")" > "$base" || exit 2
-    echo "baseline written: ${base/#$HOME/\~}"; exit 0
+    echo "baseline written: ${base/#$HOME/\~}"; (( ${#blocked[@]} )) || exit 0
+  else
+    # the baseline's blocked count is not read: a clean case is blocked falsely on every run (#371)
+    read -r _ _ _ _ _ bfound < "$base"
+    for c in "${missed[@]}"; do [[ ,$bfound, == *,$c,* ]] && red+=("$c"); done
   fi
-  # the baseline's blocked count is not read: a clean case is blocked falsely on every run (#371)
-  read -r _ _ _ _ _ bfound < "$base"
-  for c in "${missed[@]}"; do [[ ,$bfound, == *,$c,* ]] && red+=("$c"); done
+  # a blocked clean case is red on the run that writes the baseline too (#371, R5)
   red+=("${blocked[@]}")
   (( ${#red[@]} )) || { echo "green against the baseline of $(cut -d' ' -f1-2 "$base")"; exit 0; }
   echo "red: $(list "${red[@]}")"

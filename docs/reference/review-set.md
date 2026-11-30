@@ -62,7 +62,8 @@ tests/review-set/run [--model <m>] [--effort low|medium|high|xhigh|max] [--light
   `review-set/<time>/<case>.md` in the project's home (`<time>` as `20301105T120000Z`), and the
   run prints `review files of the blocked and missed cases: <dir>`, so the cause of a block is
   read, not guessed.
-- Exit 0 green (or the baseline written), 1 red, 2 a usage error or an engine error.
+- Exit 0 green (or the baseline written with no clean case blocked), 1 red, 2 a usage error or
+  an engine error.
 
 ## The log and the baseline
 
@@ -76,7 +77,8 @@ Both are in the project's home (`CANCCU_PROJECT`, as for every command).
   `<time> <short sha> <model> <effort> <clean-blocked> <found cases>`. To take a new baseline,
   delete the file. `<clean-blocked>` is kept for the record; no run reads it.
 - **Red**: a case the baseline found is missed, or any clean case is blocked, whatever the
-  baseline had: a false block is what the set exists to catch. The run prints `red: <cases>`. With `REVIEW_BRAKE=auto`, a red run engages the review
+  baseline had, on the run that writes it too: a false block is what the set exists to catch.
+  The run prints `red: <cases>`. With `REVIEW_BRAKE=auto`, a red run engages the review
   brake with the trigger `review set missed <cases>`
   ([`review-depth.md`](review-depth.md#the-review-brake)). A brake already on keeps its trigger.
 
