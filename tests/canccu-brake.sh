@@ -208,7 +208,7 @@ f=$1 sha=$2 d=${3%/}; c=${d##*/}
 cat > "$FAKE/rs-prompt-$c"
 items=$(sed -n 's/^defect //p' "$d/expect")
 grep -qx "$c" "$FAKE/rs-miss" 2>/dev/null && items=""
-grep -qx "$c" "$FAKE/rs-block" 2>/dev/null && items="correctness bin/tally:3"
+grep -qx "$c" "$FAKE/rs-block" 2>/dev/null && items="correctness bin/tally:7"
 [ -f "$d/history" ] && items=$(awk -F '\t' '{ print $2 " " $3 ":" $4 }' "$d/history")
 n=0
 # every item of the acceptance checklist the prompt carries is answered met
@@ -266,6 +266,21 @@ rs; echo clean-help > "$FAKE/rs-block"; rs
 ok "a clean case blocked, more than at the baseline: red, and the brake names it" \
   eq "$rc $(grep -c '^clean-help blocked$' "$E/out") $(cut -d' ' -f2- "$CANCCU_HOME/brake" 2>/dev/null)" "1 1 review set missed clean-help"
 ok "… the log counts it as clean-blocked" eq "$(tail -n 1 "$CANCCU_HOME/review-set.log" | cut -d' ' -f5-)" "6 0 1 clean-help"
+
+# #371 (R5): a blocked clean case is red whatever the baseline; the files of the cases that went
+# wrong are kept
+env_new review-set-block-base
+echo clean-help > "$FAKE/rs-block"; rs
+ok "a baseline written with a clean case blocked" eq "$rc $(cut -d' ' -f5 "$CANCCU_HOME/review-set-baseline")" "0 1"
+echo defect-test > "$FAKE/rs-miss"; rs
+ok "… the next run blocking it again is red all the same" eq "$rc $(grep -c '^red: .*clean-help' "$E/out")" "1 1"
+kept=$(sed -n 's/^review files of the blocked and missed cases: //p' "$E/out")
+ok "… the output names where the review files are kept" grep -qE '^(~|/).*/review-set/[0-9]{8}T[0-9]{6}Z$' <<<"$kept"
+kd=${kept/#\~/$HOME}
+ok "… the blocked and the missed case's files, and no other" eq "$(ls "$kd" 2>/dev/null | tr '\n' ' ')" "clean-help.md defect-test.md "
+ok "… each the review the case got" grep -qF '[correctness] bin/tally:7 — planted' "$kd/clean-help.md"
+rm -rf "$FAKE/rs-block" "$FAKE/rs-miss" "$kd"; rs
+ok "a run with nothing wrong keeps no files and names none" eq "$rc $(grep -c 'review files' "$E/out")" "0 0"
 
 env_new review-set-off REVIEW_BRAKE=off
 rs; echo defect-test > "$FAKE/rs-miss"; rs
