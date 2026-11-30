@@ -613,6 +613,8 @@ for a in 'Bash(canccu-dispatcher leader brief*)' 'Bash(canccu-dispatcher wait *)
   'Bash(gh issue comment *)' 'Bash(gh issue create *)'; do
   ok "… they allow $a" jqt --arg a "$a" '.permissions.allow | index($a) != null' "$k/.claude/settings.json"
 done
+ok "… its Bash time limits let the wait --timeout 3300 run (#373)" \
+  eq "$(jq -r '.env | "\(.BASH_DEFAULT_TIMEOUT_MS) \(.BASH_MAX_TIMEOUT_MS)"' "$k/.claude/settings.json")" "600000 3600000"
 ok "… no allow rule is a config set with a leading *" \
   jqt '[.permissions.allow[] | select(test("config set \\*"))] | length == 0' "$k/.claude/settings.json"
 for t in LEADER_ACCEPTS_HIGH_RISK=1 STEP_DEEP_REVIEW 'polish (deep review)' 'canccu-status --pace' PACE_MARGIN lead-tools.md; do

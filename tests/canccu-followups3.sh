@@ -67,8 +67,10 @@ for t in one two three; do lib feed leader ask idle 6 - - "$t" >/dev/null; done
 lib kv_set "$CANCCU_HOME/feed.open" feed leader_ack=1
 ok "wait --owner leader with no --ack: the first line after the stored ack, not a replay or a skip" \
   eq "$(PATH="$fb:$PATH" timeout 20 "$root/bin/canccu-dispatcher" wait --owner leader | cut -f2,9)" $'2\ttwo'
-ok "the leader kit's loop starts with no --ack" \
-  grep -qF 'ack=""; while l=$(canccu-dispatcher wait --owner leader ${ack:+--ack "$ack"})' "$root/templates/leader/CLAUDE.leader.md"
+ok "the leader kit's wait starts with no --ack" \
+  grep -qF 'canccu-dispatcher wait --owner leader --timeout 3300 ${ack:+--ack "$ack"}' "$root/templates/leader/CLAUDE.leader.md"
+ok "… and restarts on its timeout, telling it from a stale heartbeat (#373)" \
+  eq "$(grep -cE '^- exit 3 and `(wait: nothing within 3300s|heartbeat stale: …)`' "$root/templates/leader/CLAUDE.leader.md")" 2
 
 # ---------------------------------------------------------------- #212: REVIEW.md as the review reads it
 

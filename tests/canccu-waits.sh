@@ -271,5 +271,22 @@ for l in plan-ok needs-work; do
   ok "paused: $l resumes no worker" eq "$(wc -l < "$FAKE/worker.log")" 0
 done
 
+# ---------------------------------------------------------------- wait --timeout (#373)
+
+waitcmd() { PATH="$fb:$PATH" CANCCU_WAIT_EVERY=1 timeout 20 "$root/bin/canccu-dispatcher" wait "$@"; }
+env_new wait-timeout
+touch -d "@$NOW" "$CANCCU_HOME/heartbeat"
+SECONDS=0; out=$(waitcmd --owner leader --timeout 2); rc=$?
+ok "wait --timeout 2, no line → exit 3, saying so" eq "$rc|$out" "3|wait: nothing within 2s"
+ok "… after about 2 seconds" eq "$(( SECONDS >= 2 && SECONDS < 10 ))" 1
+( sleep 1; lib feed leader ask idle 6 - - first >/dev/null ) &
+out=$(waitcmd --owner leader --timeout 5); rc=$?
+wait
+ok "wait --timeout 5, a line within it → exit 0 with the line" eq "$rc $(cut -f2,9 <<<"$out")" "0 1"$'\t'first
+waitcmd --timeout 0 2>/dev/null; rc=$?
+ok "wait --timeout 0 → usage, exit 2" eq "$rc" 2
+waitcmd --timeout x 2>/dev/null; rc=$?
+ok "wait --timeout x → usage, exit 2" eq "$rc" 2
+
 echo "canccu-waits tests: $npass passed, $nfail failed"
 (( nfail == 0 ))

@@ -162,8 +162,8 @@ you, or a `canccu-ship` record of the accepted head (`ship`, or `leader` for the
 
 `canccu-ship` never arms a head the dispatcher has not let through (the head the accept was asked
 on, the armed one, the last pass, or clean merges of main since it). On any other head it writes
-its record, arms nothing, and says `` <head> has no review pass yet; sent to the fix-check first,
-and the accept carries over once it passes ``; that head's pass merges it.
+its record, arms nothing, and says `` <head> has no review pass yet; checked (review or fix-check)
+first, and the accept carries over once it passes ``; that head's pass merges it.
 
 A comment by `USER_LOGIN` posted while a run of the unit was alive (from the run's start to its
 end: the state's `started` for the live run, the spend log's end and `secs` for finished ones) is
