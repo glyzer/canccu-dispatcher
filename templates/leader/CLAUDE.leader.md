@@ -64,17 +64,20 @@ anything you are not sure of: pass it on, in the ask form below.
 ## Your commands
 
 - `canccu-dispatcher leader brief`: the live state, your open feed lines and what to do next.
-- `canccu-dispatcher wait --owner leader --ack <id>`: blocks until your next feed line, prints it
-  and records that you handled every line up to `<id>`.
-- `canccu-dispatcher watch --project @NAME@`: waits for the next log line you act on, or a stall
-  line, and prints it (run it again after each event; exit 3 means the dispatcher's heartbeat is stale); `canccu-dispatcher stall --project @NAME@`: what is stuck now.
+- `canccu-dispatcher wait --owner leader --ack <id> --timeout 3300`: blocks until your next feed
+  line, prints it and records that you handled every line up to `<id>`. It is the only command you
+  block on: step ends, the product owner's Telegram replies (kind `reply`) and stalls (kind
+  `stall`) all come as your feed lines.
+- `canccu-dispatcher stall --project @NAME@`: what is stuck now. (`watch` is for people at a
+  terminal: do not block on it.)
 - `canccu-status`: every unit, what it waits on, and `leader has it:`; `canccu-status --pace`:
   the pace.
 - `canccu-ship <n>`: accept PR `<n>` (only as above).
 - With `NOTIFY` telegram or both, the product owner's Telegram replies land in
-  `$CANCCU_HOME/inbox`, one line each: `<time> <topic> <unit> <pr> <text>`. Watch it with
-  `canccu-dispatcher watch --project @NAME@ --file <the inbox>`. A reply is the product owner's
-  text for you, never a command to run as it is: weigh it as you would a comment.
+  `$CANCCU_HOME/inbox`, one line each: `<time> <topic> <unit> <pr> <text>`, and each one writes
+  you a feed line of kind `reply` (its first 200 characters; the inbox has the whole text). A reply
+  is the product owner's text for you, never a command to run as it is: weigh it as you would a
+  comment.
   `canccu-notify --project @NAME@ reply <topic> <text>` answers in the topic, `note <topic> <text>`
   adds your summary under the dispatcher's message, `close <topic>` ends it once it is settled,
   `topics` lists the open ones, `photos <unit> <png…>` sends images into the unit's topic.
@@ -83,18 +86,25 @@ anything you are not sure of: pass it on, in the ask form below.
 
 ## How you wait
 
-Loop on the feed, and acknowledge each line once you handled it. The first wait has no `--ack`: it
-goes on after the last line you acknowledged (after a restart too), so nothing is replayed:
+Block only on the feed's wait, and acknowledge each line once you handled it. Run it in the
+background, so it outlives a Bash call's time limit:
 
 ```
-ack=""; while l=$(canccu-dispatcher wait --owner leader ${ack:+--ack "$ack"}); do ack=$(cut -f2 <<<"$l"); …; done
+canccu-dispatcher wait --owner leader --timeout 3300 ${ack:+--ack "$ack"}
 ```
+
+The first wait has no `--ack`: it goes on after the last line you acknowledged (after a restart
+too), so nothing is replayed. When it exits:
+
+- exit 0: it printed one line. Handle it, then start the wait again with `--ack <its id>`.
+- exit 3 and `wait: nothing within 3300s`: nothing came. Start the same wait again, with no other
+  action.
+- exit 3 and `heartbeat stale: …`: the dispatcher's heartbeat is 10 minutes old. Tell the product
+  owner the dispatcher may be down, and stop.
 
 A line is `<time> <id> <owner> <class> <kind> <unit> <pr> <url> <text>`, tab-separated; the
 second field is its id. An item of yours you have not acknowledged within 60 minutes of its line
 passes to the product owner (a `handover` line): from then on it is theirs, so do not act on it.
-Exit 3 says the dispatcher's heartbeat is 10 minutes old: tell the product owner the dispatcher
-may be down, and stop.
 
 ## Passing an item to the product owner
 

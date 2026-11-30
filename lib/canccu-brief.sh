@@ -45,12 +45,13 @@ status_step_waiting() {
 }
 
 # brief_open <owner>: the feed's open lines of that owner, oldest first, as "<id> · <kind> · <unit>
-# · PR <pr> · <text>". Open: no later closed line's text starts with "closes <id>:" (§3).
+# · PR <pr> · <text>". Open: no later closed line's text starts with "closes <id>:" (§3). Class
+# info is left out: a leader's step-done, reply or stall line asks nothing and is never closed.
 brief_open() {
   local out
   out=$(awk -F '\t' -v o="$1" '
     $5 == "closed" { if (match($9, /^closes [0-9]+:/)) shut[substr($9, 8, RLENGTH - 8)] = 1; next }
-    $3 == o { id[++n] = $2; l[n] = sprintf("  %s · %s · %s · %s · %s", $2, $5, $6, ($7 == "-" ? "no PR" : "PR " $7), $9) }
+    $3 == o && $4 != "info" { id[++n] = $2; l[n] = sprintf("  %s · %s · %s · %s · %s", $2, $5, $6, ($7 == "-" ? "no PR" : "PR " $7), $9) }
     END { for (i = 1; i <= n; i++) if (!(id[i] in shut)) print l[i] }' "$(feed_file)" 2>/dev/null)
   echo "${out:-  none}"
 }

@@ -93,8 +93,8 @@ profiles"), and `~/.canccu/config` overrides any of them. It also sets the run m
 for the workers, Opus for the planner and the reviews); a model line in `~/.canccu/config`
 overrides them ([`reference/hosts.md`](reference/hosts.md)).
 
-**Known limits.** Keep a test repo's full suite well under 10 minutes for now (#26), and never
-run two dispatchers on one repo (#15).
+One dispatcher acts on a repo at a time, across hosts: [the dispatcher
+claim](hosts.md#the-dispatcher-claim).
 
 ## 4. Prepare the repo
 

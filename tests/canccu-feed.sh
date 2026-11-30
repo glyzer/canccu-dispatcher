@@ -276,6 +276,49 @@ rm -f "$CANCCU_HOME/stall.seen"; route 'run list*' FAIL
 out=$(stallcmd 2>/dev/null); rc=$?
 ok "stall: a gh error skips that kind only" eq "$rc|$(grep -c '^stall: ' <<<"$out")|$(grep -c 'CI run [0-9]' <<<"$out")" "0|2|0"
 
+# ---------------------------------------------------------------- the leader's one wait (#373)
+
+env_new feed-step-done LEADER=on
+touch -d "@$NOW" "$CANCCU_HOME/heartbeat"
+mkdir -p "$CANCCU_HOME/steps"; printf 'phase=running\ntitle=4 Search\n' > "$CANCCU_HOME/steps/12"
+lib step_done 12 "all closed"
+ok "step_done with LEADER=on: the step-done line is the leader's" \
+  eq "$(awk -F '\t' '$5 == "step-done" { print $3, $4 }' "$(EV)")" "leader info"
+ok "… wait --owner leader wakes on it" eq "$(waitcmd --owner leader | cut -f5)" step-done
+ok "… the leader's open lines in the brief leave it out (class info)" eq "$(lib eval '. "$root/lib/canccu-brief.sh"; brief_open leader')" "  none"
+env_new feed-step-done-off
+mkdir -p "$CANCCU_HOME/steps"; printf 'phase=running\ntitle=4 Search\n' > "$CANCCU_HOME/steps/12"
+lib step_done 12 "all closed"
+ok "… LEADER=off: owner - as before" eq "$(awk -F '\t' '$5 == "step-done" { print $3 }' "$(EV)")" -
+
+env_new feed-reply LEADER=on TELEGRAM_CHAT_ID=-1009876 TELEGRAM_USER_ID=777
+mkdir -p "$CANCCU_HOME/notify"; printf 't101\t-\t5\t50\topen\n' > "$CANCCU_HOME/notify/topics"
+json upd.json '[{"update_id": 1, "message": {"message_id": 201, "chat": {"id": -1009876}, "from": {"id": 777}, "is_topic_message": true, "message_thread_id": 101, "text": "yes, but rename it"}},
+  {"update_id": 2, "message": {"message_id": 202, "chat": {"id": -1009876}, "from": {"id": 888}, "is_topic_message": true, "message_thread_id": 101, "text": "someone else"}}]'
+lib eval 'tg_updates() { cat "$FAKE/upd.json"; }; notify_read 0' >/dev/null
+ok "a kept Telegram reply → one leader feed line, kind reply; a dropped message none" \
+  eq "$(lines) $(field 1 3) $(field 1 4) $(field 1 5) $(field 1 6) $(field 1 7)" "1 leader info reply 5 50"
+ok "… with the topic and the text" eq "$(field 1 9)" "reply in t101: yes, but rename it"
+ok "… the inbox keeps its line" eq "$(cut -f2,5 "$CANCCU_HOME/inbox")" "t101"$'\t'"yes, but rename it"
+
+env_new feed-stall-line LEADER=on
+json prs.json '[{"number":50,"author":{"login":"octo"},"mergeable":"CONFLICTING"}]'
+json runs.json '[]'
+lib feed_stalls
+ok "a stall → one leader feed line, kind stall" \
+  eq "$(lines) $(field 1 3) $(field 1 4) $(field 1 5)|$(field 1 9)" "1 leader info stall|PR #50 conflicts with main (no CI runs until it merges main)"
+CANCCU_NOW=$((NOW + 3600)) lib feed_stalls
+ok "… the same stall an hour later: no second line" eq "$(lines)" 1
+ok "… a person's watch still reports it (its own record)" grep -q '^stall: PR #50' <(PATH="$fb:$PATH" timeout 30 "$root/bin/canccu-dispatcher" stall)
+rm -f "$(EV)" "$CANCCU_HOME/feed.open"
+CANCCU_NOW=$((NOW + 4 * 3600)) lib feed_stalls
+CANCCU_NOW=$((NOW + 4 * 3600 + 60)) lib eval 'lead_stall() { echo "stall: x"; }; feed_stalls'
+ok "… checked every 10 minutes at most" eq "$(lines)" 1
+env_new feed-stall-off
+json prs.json '[{"number":50,"author":{"login":"octo"},"mergeable":"CONFLICTING"}]'
+dispatch --once
+ok "… LEADER=off: the pass writes no stall line" eq "$(cat "$(EV)" 2>/dev/null | grep -c "	stall	")" 0
+
 # ---------------------------------------------------------------- merged but left open (#319), a dropped live comment (#369)
 
 env_new feed-merged-left LEADER=on

@@ -100,8 +100,23 @@ feed_tick() {
     feed_open "pr-$pr" "$(need_owner "$k" pr-needs-you)" ask pr-needs-you "$k" "$pr" "$(pr_url "$pr")" "PR #$pr needs-you"
   done
   [ -e "$(feed_open_file)" ] && for k in $(feed_open_keys pr-); do [[ $open == *" $k "* ]] || feed_settle "$k" "no needs-you"; done
-  [ "${LEADER:-off}" != on ] || feed_handover
+  [ "${LEADER:-off}" != on ] || { feed_handover; feed_stalls; }
   feed_idle "$@"
+}
+
+# feed_stalls: each stall `watch` reports (lead_stall) as one leader line, so the leader blocks on
+# one wait only. Checked every 10 minutes as watch does, with its own record of what it reported:
+# a person's watch or stall still prints the same stall.
+feed_stalls() {
+  local at l
+  (( ${CANCCU_DRY:-0} )) && return 0
+  at=$(kv_get "$(feed_open_file)" feed stall_at); [[ $at =~ ^[0-9]+$ ]] || at=0
+  (( $(now) - at >= 600 )) || return 0
+  kv_set "$(feed_open_file)" feed "stall_at=$(now)"
+  while IFS= read -r l; do
+    [ -n "$l" ] && feed leader info stall - - - "${l#stall: }" >/dev/null
+  done < <(STALL_SEEN=$CANCCU_HOME/stall.fed lead_stall)
+  return 0
 }
 
 # feed_ack: the leader's acknowledged line id (leader_ack), 0 when none. One above the last line
@@ -186,12 +201,14 @@ heartbeat_stale() {
   (( age < 10 )) || echo "heartbeat stale: $age min; the dispatcher may be down"
 }
 
-# feed_wait <owner or empty> <ack or empty>: blocks until a line with an id above ack (default: the
-# leader's stored leader_ack for owner leader, else the last id now) for that owner (lines of owner - only without one), prints it, returns 0; returns
-# 3 when the heartbeat is older than 10 minutes. It polls: no inotify dependency. The leader's
-# --ack is recorded first (leader_ack, never lowered but capped at the last id): feed_handover reads it.
+# feed_wait <owner or empty> <ack or empty> [timeout s]: blocks until a line with an id above ack
+# (default: the leader's stored leader_ack for owner leader, else the last id now) for that owner
+# (lines of owner - only without one), prints it, returns 0; returns 3 when the heartbeat is older
+# than 10 minutes, or when the timeout passed with no line (each says which). It polls: no inotify
+# dependency. The leader's --ack is recorded first (leader_ack, never lowered but capped at the
+# last id): feed_handover reads it.
 feed_wait() {
-  local owner=$1 ack=$2 f hb l old last
+  local owner=$1 ack=$2 t=${3:-0} f hb l old last end s
   f=$(feed_file)
   if [ "$owner" = leader ] && [[ $ack =~ ^[0-9]+$ ]]; then
     # at most the last id: a mistyped --ack 99999 would ack every item still to come
@@ -204,10 +221,17 @@ feed_wait() {
   # one that never acked starts from 0, or the lines queued before its first start would be skipped
   [ -z "$ack" ] && [ "$owner" = leader ] && ack=$(feed_ack)
   [ -n "$ack" ] || { ack=$(tail -n 1 "$f" 2>/dev/null | cut -f2); [[ $ack =~ ^[0-9]+$ ]] || ack=0; }
+  # SECONDS, not now(): the timeout is wall time, and CANCCU_NOW pins now() in the tests
+  end=$((SECONDS + t))
   while :; do
     l=$(awk -F '\t' -v a="$ack" -v o="$owner" '$2 + 0 > a + 0 && (o == "" || $3 == o) { print; exit }' "$f" 2>/dev/null)
     [ -n "$l" ] && { printf '%s\n' "$l"; return 0; }
     hb=$(heartbeat_stale); [ -z "$hb" ] || { echo "$hb"; return 3; }
-    sleep "${CANCCU_WAIT_EVERY:-5}"
+    s=${CANCCU_WAIT_EVERY:-5}
+    if (( t )); then
+      (( SECONDS < end )) || { echo "wait: nothing within ${t}s"; return 3; }
+      (( end - SECONDS >= s )) || s=$((end - SECONDS))
+    fi
+    sleep "$s"
   done
 }

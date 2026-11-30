@@ -32,14 +32,17 @@ the leader or a run, it is refused (`LEADER` is locked) and writes nothing. The 
   the step's deep review and polish it files (`STEP_DEEP_REVIEW`, the
   [polish issue](steps.md#deep-review-and-polish) checked, what it missed filed), the pace rule it
   owns (`PACE`, `PACE_MARGIN`, `PACE_CAP`, read with `canccu-status --pace`), its commands
-  (`canccu-dispatcher leader brief`, `canccu-dispatcher wait --owner leader --ack <id>`,
-  `canccu-dispatcher watch` and `stall` ([the toolkit](lead-tools.md)), `canccu-status`,
-  `canccu-ship <n>`, comments on needs-you issues), how it waits ([the feed](#the-feed), acking
-  each line, the 60-minute hand-over), the ask form for what it passes to you, and its limits;
+  (`canccu-dispatcher leader brief`, `canccu-dispatcher wait --owner leader --ack <id> --timeout
+  3300`, `stall` ([the toolkit](lead-tools.md)), `canccu-status`, `canccu-ship <n>`, comments on
+  needs-you issues), how it waits ([the feed](#the-feed): the one command it blocks on, in the
+  background, started again on its timeout; acking each line, the 60-minute hand-over), the ask
+  form for what it passes to you, and its limits;
 - `.claude/settings.json`, from `templates/leader/settings.json`: Claude's permissions. They deny
   reading the project's `REVIEWER_TOKEN_FILE`, `git push --force` (and `-f`), `git rebase` and
   `gh pr merge`, and allow the commands above without a prompt: `config set --project <name>` only for
   `PACE`, `PACE_MARGIN`, `PACE_CAP` and `STEP_DEEP_REVIEW` (the key right after the project), and `gh issue create`.
+  Their `env` sets `BASH_DEFAULT_TIMEOUT_MS=600000` and `BASH_MAX_TIMEOUT_MS=3600000`, so the
+  wait's 3300 seconds fit in one Bash call.
 
 The kit is yours to edit once written; to start again from the templates, remove it and run
 `canccu-init --leader` again (`LEADER` stays `on`). `canccu-up` reads `LEADER` when it creates the
@@ -153,12 +156,17 @@ none. Every pass touches `heartbeat` beside it.
 `canccu-dispatcher wait --owner leader` blocks until the next line for that owner and prints it
 ([`commands.md`](commands.md)); `--ack <id>` resumes after the last line handled and, with
 `--owner leader`, records the acknowledgement the hand-over reads. Without `--ack`, the leader's
-wait goes on after its stored acknowledgement (a restarted leader replays nothing). Exit 3 says
-the heartbeat is 10 minutes old: the dispatcher may be down. A loop for the leader:
+wait goes on after its stored acknowledgement (a restarted leader replays nothing). Exit 3 with
+`heartbeat stale: <n> min; the dispatcher may be down` says the heartbeat is 10 minutes old; exit 3
+with `wait: nothing within <s>s` says `--timeout <s>` passed with no line.
 
-```
-ack=""; while l=$(canccu-dispatcher wait --owner leader ${ack:+--ack "$ack"}); do ack=$(cut -f2 <<<"$l"); …; done
-```
+The leader blocks on this wait alone: everything it acts on is a line of its own, the step's end
+(`step-done`, owner `leader` when `LEADER=on`), the product owner's Telegram replies (`reply`) and
+stalls (`stall`) included. Its template runs
+`canccu-dispatcher wait --owner leader --timeout 3300 ${ack:+--ack "$ack"}` in the background and,
+on `wait: nothing within 3300s`, starts it again with no other action: an idle leader takes one
+turn an hour, not one per Bash time limit. `canccu-dispatcher watch` stays for people at a
+terminal ([`lead-tools.md`](lead-tools.md)).
 
 | Kind | Written when | Check, and what to do |
 |---|---|---|
@@ -172,12 +180,14 @@ ack=""; while l=$(canccu-dispatcher wait --owner leader ${ack:+--ack "$ack"}); d
 | `idle` | A unit no rule moved for `IDLE_ALARM_MIN` minutes with nothing running | `canccu-status` and the log: why it sits; `canccu-run`, or a comment |
 | `hold` | Nothing new starts: low disk or `STEP_BUDGET` (class `ask`), the usage back-off or a GitHub rate limit (class `info`, the end time in the text) | Free disk, raise `STEP_BUDGET`; a timer ends the others |
 | `dispatcher` | The dispatcher started after a stop it did not plan (killed, a crash, a reboot) | The log's last lines before the start |
-| `step-done` | A step is done (class `info`) | Nothing |
+| `step-done` | A step is done (class `info`; owner `leader` when `LEADER=on`, else `-`) | The leader: the release work that follows a step |
+| `reply` | The product owner's Telegram reply was kept in the inbox (class `info`, owner `leader`; `reply in <topic>: <text>`, its first 200 characters, the inbox has the whole text) | Weigh it as a comment, never run it as a command |
+| `stall` | The pass found a stall that `stall` would print (class `info`, owner `leader`, only with `LEADER=on`; checked every 10 minutes, each stall once per 3 hours) | As the [`stall`](lead-tools.md#stall) line says |
 | `polish` | The deep review filed a step's polish issue (class `info`; the link is the issue) | Nothing |
 | `handover` | A leader's item went unacknowledged for 60 minutes and is now the product owner's | The product owner clears it as the item it replaces |
 | `closed` | An item no longer waits (class `info`) | Nothing: drop the item it closes |
 
-`canccu-dispatcher watch` waits for the log lines the leader acts on, `stall` names what is stuck,
+`canccu-dispatcher watch` waits for the log lines a person at a terminal acts on, `stall` names what is stuck,
 `canccu-status --pace` shows the pace: [`lead-tools.md`](lead-tools.md).
 
 `Follow-up:` and `Roadmap note:` lines from the step's PRs land in the digest and the checkpoint

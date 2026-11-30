@@ -323,5 +323,12 @@ for f in README.md docs/repo-contract.md docs/hosts.md docs/reference/projects.m
 done
 ok "… and the others link it" eq "${miss# }" ""
 
+# #373 (review M8, L7): the docs quote canccu-ship's line as it prints it, and list no limit
+# that is gone
+ok "no doc quotes canccu-ship's old line or the removed known limits" \
+  eq "$(grep -lE 'sent to the fix-check first|Known limits\.\*\* Keep a test repo' README.md llms.txt docs/*.md docs/reference/*.md templates/leader/*.md | tr '\n' ' ')" ""
+ok "… merging.md quotes the line bin/canccu-ship prints" \
+  grep -qF 'has no review pass yet; checked (review or fix-check)' docs/reference/merging.md
+
 echo "canccu-docs tests: $npass passed, $nfail failed"
 (( nfail == 0 ))

@@ -104,8 +104,10 @@ topic. Each kept one is a line of `$CANCCU_HOME/inbox`:
 dropped and only counted in the log. The inbox is never trimmed. A reply is text for the leader,
 never a command: nothing the dispatcher does reads it.
 
-The leader watches the inbox with `canccu-dispatcher watch --file <inbox>` and answers with
-`canccu-notify`:
+Each kept reply also writes a leader feed line of kind `reply` (`reply in <topic>: <text>`, cut
+at 200 characters), so the leader learns of it from its one `wait`
+([`leader.md`](leader.md#the-feed)); a person can still follow the inbox with
+`canccu-dispatcher watch --file <inbox>`. The leader answers with `canccu-notify`:
 
 | Command | What it does |
 |---|---|

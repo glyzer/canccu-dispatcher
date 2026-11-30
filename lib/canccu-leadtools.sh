@@ -10,9 +10,10 @@ STALL_CI_MIN=60 STALL_LOG_S=10800 STALL_EVERY_S=10800
 
 # ---------------------------------------------------------------- stall
 
-# stall_seen_ok <key>: the key was not printed in the last 3 hours; records it now
+# stall_seen_ok <key>: the key was not printed in the last 3 hours; records it now. STALL_SEEN:
+# another record (the pass's feed_stalls keeps its own, so the two never hide each other's)
 stall_seen_ok() {
-  local f="$CANCCU_HOME/stall.seen" t
+  local f=${STALL_SEEN:-$CANCCU_HOME/stall.seen} t
   t=$(awk -F '\t' -v k="$1" '$1 == k { t = $2 } END { print t + 0 }' "$f" 2>/dev/null)
   (( t > 0 && $(now) - t < STALL_EVERY_S )) && return 1
   { grep -v -P "^\Q$1\E\t" "$f" 2>/dev/null; printf '%s\t%s\n' "$1" "$(now)"; } > "$f.tmp" && mv -f "$f.tmp" "$f"

@@ -303,7 +303,7 @@ notify_poll() {
 # chain) is kept, as one inbox line: <time> <topic> <unit> <pr> <text>. Every other is dropped.
 # 1 when the read failed. The caller holds the listener's lock: two readers would share the offset.
 notify_read() {
-  local f off r u c fr th re mid tx key max=-1 kept=0 dropped=0 lines=
+  local f off r u c fr th re mid tx key max=-1 kept=0 dropped=0 lines="" fl=() i
   f=$(notify_dir); mkdir -p "$f"
   off=$(cat "$f/offset" 2>/dev/null); [[ $off =~ ^[0-9]+$ ]] || off=0
   r=$(TG_MAX_TIME=$(( ${1:-0} + ${TG_MAX_TIME:-10} )) tg_updates "$off" "$1") ||
@@ -319,6 +319,7 @@ notify_read() {
     fi
     if [ -n "$key" ] && [ "$(nt_get topics "$key" 5)" = open ]; then
       lines+=$(printf '%s\t%s\t%s\t%s\t%s' "$(iso "$(now)")" "$key" "$(nt_get topics "$key" 3)" "$(nt_get topics "$key" 4)" "${tx:0:2000}")$'\n'
+      fl+=("$(nt_get topics "$key" 3)" "$(nt_get topics "$key" 4)" "reply in $key: $tx")
       [ "$mid" = - ] || nt_add msgs "$mid	$key"
       kept=$((kept + 1))
     else dropped=$((dropped + 1)); fi
@@ -331,6 +332,8 @@ notify_read() {
   # loop's worth of half-appended lines
   [ -z "$lines" ] || printf '%s' "$lines" >> "$CANCCU_HOME/inbox"
   (( max < 0 )) || echo $((max + 1)) > "$f/offset"
+  # each kept reply is also a leader line: the leader blocks on the feed's wait alone
+  for ((i = 0; i < ${#fl[@]}; i += 3)); do feed leader info reply "${fl[i]}" "${fl[i+1]}" - "${fl[i+2]}" >/dev/null || true; done
   (( kept + dropped == 0 )) || log "telegram: $kept replies kept, $dropped other messages dropped"
 }
 
