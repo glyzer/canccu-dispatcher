@@ -24,7 +24,7 @@ running host.
 | `REVIEW_MODEL` | `claude-opus-5-5` | `claude-opus-5-5` |
 | `REVIEW_MODEL_LIGHT` | empty: `REVIEW_MODEL` | empty: `REVIEW_MODEL` |
 | `FIXCHECK_MODEL` | empty: `MODEL` | `claude-opus-5-5` |
-| `HEALTH_MODEL` | empty: `MODEL` | `claude-sonnet-5-5` |
+| `HEALTH_MODEL` | `claude-sonnet-5-5` | `claude-sonnet-5-5` |
 | `REVIEW_EFFORT_MAX`, `DEEP_REVIEW_EFFORT` | `high`, `high` | `medium`, `medium` |
 | `TEST_TIER` | `targeted` | `targeted` |
 

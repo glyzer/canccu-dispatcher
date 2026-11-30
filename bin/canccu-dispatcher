@@ -11,6 +11,7 @@
 #   canccu-dispatcher brake [release] [--project <name>]   the review brake's state; release: the product owner's only
 #   canccu-dispatcher watch [--project <name>] [--settle <sec>] [--match <regex>] [--file <path>]...   the next event the leader acts on; exit 3: a stale heartbeat
 #   canccu-dispatcher stall [--project <name>]        one line per stuck PR, CI run or silent log, each once per 3 hours
+#   canccu-dispatcher plan [--project <name>] <milestone>   a step waiting for a plan (needs-you) plans again
 #   canccu-dispatcher rollback [--prefix DIR]         current back to the previous release
 #   canccu-dispatcher uninstall [--prefix DIR] [--purge-state --yes] [--force]
 # --prefix defaults to the prefix of the release this runs from (~/.local from a checkout).
@@ -51,7 +52,7 @@ CANCCU_USER_PATH=$PATH
 # shellcheck source=../lib/canccu-jsonout.sh
 . "$here/lib/canccu-jsonout.sh"
 
-usage() { sed -n '3,16s/^# \{0,1\}//p' "$self" >&2; exit 2; }
+usage() { sed -n '3,17s/^# \{0,1\}//p' "$self" >&2; exit 2; }
 cmd=${1:-}; [ $# -gt 0 ] && shift
 # from a checkout, the prefix of the PREFIX/bin link this was run through ($0, not resolved)
 prefix=$(canccu_default_prefix "$here" "$0") purge=0 yes=0 force=0
@@ -137,11 +138,12 @@ case $cmd in
       *) usage ;;
     esac
     exec "$here/libexec/canccu-brief" "$@" ;;
-  watch|stall)
-    # the whole engine lib is read for these two: they need the project's config, gh login and state
-    lt_project="" lt_settle=180 lt_files=()
+  watch|stall|plan)
+    # the whole engine lib is read for these: they need the project's config, gh login and state
+    lt_project="" lt_settle=180 lt_files=() lt_m=""
     lt_match='awaiting accept|needs-you:|checkpoint #[0-9]+ waits for checkpoint-ok|is done: |usage at stopping|waits \(no PR\)|stopped, needs-you|Z pace: '
     while [ $# -gt 0 ]; do
+      if [ "$cmd" = plan ] && [[ $1 =~ ^[0-9]+$ ]] && [ -z "$lt_m" ]; then lt_m=$1; shift; continue; fi
       [ $# -ge 2 ] && [ -n "$2" ] || usage
       case $cmd:$1 in
         *:--project) lt_project=$2 ;;
@@ -152,11 +154,16 @@ case $cmd in
       esac
       shift 2
     done
+    [ "$cmd" != plan ] || [ -n "$lt_m" ] || usage
     [ -z "$lt_project" ] || export CANCCU_PROJECT=$lt_project
     set --   # lib/canccu-common.sh reads a leading --project from the arguments: none is left
     # shellcheck source=../lib/canccu-common.sh
     . "$here/lib/canccu-common.sh"
-    if [ "$cmd" = stall ]; then lead_stall; else lead_watch "$lt_settle" "$lt_match" "${lt_files[@]}"; fi ;;
+    case $cmd in
+      stall) lead_stall ;;
+      plan) lead_plan "$lt_m" ;;
+      *) lead_watch "$lt_settle" "$lt_match" "${lt_files[@]}" ;;
+    esac ;;
   rollback) opts "$@"; canccu_rollback "$prefix" ;;
   uninstall) opts "$@"; canccu_uninstall "$prefix" "$purge" "$yes" "$force" ;;
   "") usage ;;

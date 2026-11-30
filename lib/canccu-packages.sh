@@ -84,11 +84,21 @@ start_packages() {
   return 0
 }
 
-# health_prompt <m> <K>: the health pass of a finished step
+# step_files <m>: the files the step changed, one per line: from deep_base's tag to
+# origin/$BASE_BRANCH, else the files of its merged PRs (read by the dispatcher, not the worker)
+step_files() {
+  local t n; t=$(deep_base_tag "$1")
+  if [ -n "$t" ]; then guard 20 git -C "$CLONE" diff --name-only "$t" "origin/$BASE_BRANCH" 2>/dev/null; return 0; fi
+  for n in $(awk -F '\t' '$7 == "merged" && $6 != "" { print $6 }' "$CANCCU_HOME/steps/$1.packages" 2>/dev/null); do
+    ghj pr view "$n" -R "$REPO" --json files 2>/dev/null | jqr '.files[]?.path' 2>/dev/null
+  done | sort -u
+}
+# health_prompt <m> <K>: the health pass of a finished step. It runs right after the deep review,
+# which read the step's whole diff: it gets the files to work on, never the diffs again.
 health_prompt() {
-  local m=$1 prs
-  prs=$(awk -F '\t' '$6 != "" { printf "#%s, ", $6 }' "$CANCCU_HOME/steps/$m.packages" 2>/dev/null); prs=${prs%, }
-  echo "You run the HEALTH PASS for $REPO step \"$(step_title "$m")\" in this worktree. Every issue of the step is closed; its PRs were ${prs:-none recorded} (read them with gh pr view <n> -R $REPO and gh pr diff <n> -R $REPO). Work only on the files those PRs touched and the code right around them. The checklist, and nothing else: $HEALTH_CHECKLIST Change no behaviour. Create the branch $2 from origin/$BASE_BRANCH in this worktree and open one PR with the lines \`Package: health\`, \`Step: $(step_title "$m")\` and \`Risk: <normal|high> — <why>\` (high if you touched $HIGH_RISK_TEXT), and no \`Closes\` line. If nothing on the checklist needs changing, open no PR and end with the line \`Health: nothing to do\`. Keep that report short: the lead reads it, so name the files you changed and why, never the diff. ${WORKER_SKILLS:+$WORKER_SKILLS }$SKILL_RULES $(common_rules)"
+  local m=$1 fs
+  fs=$(step_files "$m" | grep . | head -300 | paste -sd, | sed 's/,/, /g')
+  echo "You run the HEALTH PASS for $REPO step \"$(step_title "$m")\" in this worktree. Every issue of the step is closed; the files it changed: ${fs:-none recorded}. Work only on those files and the code right around them. The checklist, and nothing else: $HEALTH_CHECKLIST Change no behaviour. Create the branch $2 from origin/$BASE_BRANCH in this worktree and open one PR with the lines \`Package: health\`, \`Step: $(step_title "$m")\` and \`Risk: <normal|high> — <why>\` (high if you touched $HIGH_RISK_TEXT), and no \`Closes\` line. If nothing on the checklist needs changing, open no PR and end with the line \`Health: nothing to do\`. Keep that report short: the lead reads it, so name the files you changed and why, never the diff. ${WORKER_SKILLS:+$WORKER_SKILLS }$SKILL_RULES $(common_rules)"
 }
 
 # start_health <m>: the step's one health pass

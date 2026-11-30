@@ -165,12 +165,16 @@ stopenv stop-planner-invalid
 dispatch --once
 rm -f "$WORKERS_DIR/web-plan-12.lock"; last plan-12 done 'not a plan'
 dispatch --once; dispatch --once
-ok "stop: an invalid plan while stopped → the lead is told, the stop is not posted again" \
-  eq "$(stops) $(grep -c '^issue comment 95 .*the plan of wave 1 is invalid' "$FAKE/gh.log") $(stepv ny_kind)" "1 1 stop"
+ok "stop: an invalid plan while stopped → its fix run (#372) waits for the stop, the stop is not posted again" \
+  eq "$(stops) $(grep -c 'the plan of wave 1 is invalid' "$FAKE/gh.log") $(stepv ny_kind) $(grep -c -- '--key plan-12' "$FAKE/worker.log")" "1 0 stop 0"
 { issue 90 epic,needs-you "" "3 Events"; issue 103 ready "" "3 Events"; } | issues
 dispatch --once
-ok "… the stop resolved: the step waits on the invalid plan, with its reason, no new planner" \
-  eq "$(stepv phase) $(grep -c -- '--key plan-12' "$FAKE/worker.log")" "needs-you 0"
+ok "… the stop resolved: the planner's fix run starts, with the error" \
+  eq "$(stepv phase) $(grep -- '--key plan-12' "$FAKE/worker.log" | grep -c 'The errors: not JSON')" "planning 1"
+rm -f "$WORKERS_DIR/web-plan-12.lock"; last plan-12 done 'not a plan'
+dispatch --once
+ok "… its plan invalid too: the step waits on it, with its reason" \
+  eq "$(stepv phase) $(grep -c '^issue comment 90 .*the plan of wave 1 is invalid: not JSON' "$FAKE/gh.log")" "needs-you 1"
 ok "… its reason" grep -q '^ny_reason=the plan of wave 1 is invalid' "$CANCCU_HOME/steps/12"
 
 stopenv dry-planner
@@ -266,6 +270,26 @@ dispatch --once
 ok "… the stop resolved: the step waits on the plan again, with its reason" \
   eq "$(stepv phase) $(stepv ny_reason) $(grep -c -- '--key plan-12' "$FAKE/worker.log")" \
   "needs-you the plan of wave 1 is invalid: x 0"
+
+# ---------------------------------------------------------------- #372 (S5): the health prompt's files
+
+# the files the step changed, from the tag before it (STEP_TAG) to origin/main: a real repo
+senv health-files 3
+HC=$E/hc; RG=$(PATH=${PATH#"$fb:"} command -v git)
+"$RG" init -q -b main "$HC"; "$RG" -C "$HC" config user.email t@example.com; "$RG" -C "$HC" config user.name t
+echo a > "$HC/old.sh"; "$RG" -C "$HC" add -A; "$RG" -C "$HC" commit -qm one; "$RG" -C "$HC" tag step-2
+mkdir -p "$HC/lib"; echo b > "$HC/lib/b.sh"; echo c > "$HC/c.md"; "$RG" -C "$HC" add -A; "$RG" -C "$HC" commit -qm two
+"$RG" -C "$HC" update-ref refs/remotes/origin/main HEAD
+hp=$(lib eval "PATH=\"${RG%/git}:\$PATH\"; CLONE=$HC; STEP_TAG='step-{n}'; health_prompt 12 pkg-12-health")
+ok "health prompt (#372): it lists the files the step changed since the tag before it" grep -qF 'the files it changed: c.md, lib/b.sh. Work only on those files' <<<"$hp"
+ok "… and reads no PR diff" not grep -qE 'gh pr diff|gh pr view' <<<"$hp"
+# no step tag: the files of the step's merged PRs, read by the dispatcher
+mkdir -p "$CANCCU_HOME/steps"; printf '101\ta\t1\t101\tnormal\t50\tmerged\n102\tb\t1\t102\tnormal\t51\tclosed\n' > "$CANCCU_HOME/steps/12.packages"
+json files50.json '{"files": [{"path": "src/x.sh"}, {"path": "docs/x.md"}]}'; route 'pr view 50 -R example-org/web --json files*' files50.json
+hp=$(lib health_prompt 12 pkg-12-health)
+ok "health prompt (#372): no step tag → the files of its merged PRs" grep -qF 'the files it changed: docs/x.md, src/x.sh.' <<<"$hp"
+ok "… a closed PR's files are not read" not grep -q '^pr view 51' "$FAKE/gh.log"
+ok "… no gh pr diff in the prompt" not grep -q 'gh pr diff' <<<"$hp"
 
 echo "canccu-health-review tests: $npass passed, $nfail failed"
 (( nfail == 0 ))

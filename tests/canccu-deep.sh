@@ -198,6 +198,19 @@ dpass
 ok "… the retry files it; the same pass starts no health pass" \
   eq "$(sf deep) $(sf polish) $(sf phase) $(grep -c -- '--key pkg-12-health' "$FAKE/worker.log")" "merged 900 idle 0"
 
+# #372 (S6): a create that errored after GitHub took it: the next pass finds the issue by its
+# title before creating, and files no second one
+merged deep-polish-twice 'the cache is never cleared'
+echo 'fail:issue create' >> "$FAKE/routes"
+dpass
+sed -i '/^fail:issue create$/d' "$FAKE/routes"
+json polish.json '[{"number": 901, "title": "Step 4 Search: polish (deep review)"}]'
+route 'issue list -R example-org/web -s open -L 20 --search *' polish.json
+n=$(grep -c '^issue create' "$FAKE/gh.log")
+dpass
+ok "#372: a polish issue polish_lookup finds is used, not created again" \
+  eq "$(( $(grep -c '^issue create' "$FAKE/gh.log") - n )) $(sf polish) $(sf deep) $(sf phase)" "0 901 merged idle"
+
 # the create prints no link: the issue is looked up by its title; not found either: logged
 merged deep-polish-nourl 'the cache is never cleared'
 echo 'nourl:issue create' >> "$FAKE/routes"

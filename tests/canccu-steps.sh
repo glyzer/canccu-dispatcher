@@ -101,13 +101,15 @@ ok "plan: a name an earlier package used (review #45, finding 6)" \
   eq "$(lib plan_validate "$root/tests/fixtures/plans/valid.json" "$(jq -c '.earlier = [{name: "auth-flow"}]' "$root/tests/fixtures/plans/input.json")" 12 2 | jq -r '.errors[0]')" \
   "package name auth-flow was used by an earlier package"
 
-# #166: a new package whose areas overlap a running package's must depend on it
-# pvo <plan json> [running json]: the errors of a plan of wave 2 whose input carries package r
+# #166: a new package whose areas overlap a running package's must depend on it (#372: the
+# dispatcher adds the dependency, so an overlap is no error)
+# pvo <plan json> [running json]: the errors and overlaps of a plan of wave 2 whose input carries package r
 # (running r in lib/a/b.sh, unless given)
 RUN_R='[{"name":"r","areas":["lib/a/b.sh"]}]'
 pvo() {
   printf '%s\n' "$1" > "$T/ov.json"
-  lib plan_validate "$T/ov.json" "$(jq -c '.carried = [{name: "r"}]' "$root/tests/fixtures/plans/input.json")" 12 2 "${2:-$RUN_R}" | jq -c .errors
+  lib plan_validate "$T/ov.json" "$(jq -c '.carried = [{name: "r"}]' "$root/tests/fixtures/plans/input.json")" 12 2 "${2:-$RUN_R}" |
+    jq -c '.errors + [.overlaps[] | "\(.name) overlaps running \(.on) in \(.area)"]'
 }
 ovp() { jq -nc --argjson a "$1" --argjson d "$2" --argjson x "${3:-{\}}" \
   '{schema: 1, step: 12, wave: 2, packages: [{name: "n", issues: [101], risk: "low", risk_reason: "x", areas: $a, depends_on: $d} + $x]}'; }
@@ -121,6 +123,15 @@ ok "plan (#166): a sibling with a common name start (lib/a vs lib/ab) is no over
   eq "$(pvo "$(ovp '["lib/ab"]' '[]')" '[{"name":"r","areas":["lib/a"]}]')" '[]'
 ok "plan (#166): a planner's package with carried_from is still checked against the running ones" \
   eq "$(pvo "$(ovp '["lib/a"]' '[]' '{"carried_from": 1}')")" '["n overlaps running r in lib/a/b.sh"]'
+ok "plan (#372): an overlap is no error: it is reported apart, for the dispatcher to add the dependency" \
+  eq "$(printf '%s\n' "$(ovp '["lib/a"]' '[]')" > "$T/ov.json"
+        lib plan_validate "$T/ov.json" "$(jq -c '.carried = [{name: "r"}]' "$root/tests/fixtures/plans/input.json")" 12 2 "$RUN_R" | jq -c '[.errors, .overlaps]')" \
+  '[[],[{"name":"n","on":"r","area":"lib/a/b.sh"}]]'
+ok "plan (#372): an overlap and a cycle among the plan's packages: the cycle is still an error" \
+  eq "$(pvo "$(jq -nc '{schema: 1, step: 12, wave: 2, packages: [
+          {name: "n", issues: [101], risk: "low", risk_reason: "x", areas: ["lib/a"], depends_on: ["o"]},
+          {name: "o", issues: [103], risk: "low", risk_reason: "x", areas: [], depends_on: ["n"]}]}')")" \
+  '["dependency cycle: n → o → n","n overlaps running r in lib/a/b.sh"]'
 ok "plan (#166): no running packages given → no overlap check" \
   eq "$(printf '%s\n' "$(ovp '["lib/a"]' '[]')" > "$T/ov.json"; lib plan_validate "$T/ov.json" "$(cat "$root/tests/fixtures/plans/input.json")" 12 2 | jq -c .errors)" '[]'
 
@@ -203,6 +214,8 @@ stepenv planner-allowlist
 dispatch --once
 planned 1 '{"schema":1,"step":12,"wave":1,"packages":[{"name":"x","issues":[200],"risk":"low","risk_reason":"x","areas":[],"depends_on":[]}]}'
 dispatch --once
+planned 1 '{"schema":1,"step":12,"wave":1,"packages":[{"name":"x","issues":[200],"risk":"low","risk_reason":"x","areas":[],"depends_on":[]}]}'
+dispatch --once   # the fix run (#372) brings the same plan
 ok "planner (finding 1): an issue it was not given is unknown → needs-you" \
   grep -q '^issue comment 90 .*the plan of wave 1 is invalid: issue #200 is unknown' "$FAKE/gh.log"
 ok "… the dispatcher's line ends with the epic's URL" grep -qE 'needs-you: the plan of wave 1 is invalid: .* · https://github.com/example-org/web/issues/90$' "$E/out"
@@ -235,25 +248,30 @@ ok "… its package is refused, so the wave is over and the rest is planned agai
   eq "$(lib eval 'fetch; fetch_steps; package_status 12 a') $(grep -c -- '--key plan-12' "$FAKE/worker.log")" "refused 2"
 
 stepenv planner-bad
-dispatch --once; planned 1 '{"schema":1,"step":12,"wave":1,"packages":[{"name":"a","issues":[101,999],"risk":"low","risk_reason":"x","areas":[],"depends_on":[]}]}'
+BAD='{"schema":1,"step":12,"wave":1,"packages":[{"name":"a","issues":[101,999],"risk":"low","risk_reason":"x","areas":[],"depends_on":[]}]}'
+dispatch --once; planned 1 "$BAD"
 dispatch --once
-ok "planner: an invalid plan → the step needs-you on the epic with the reason" \
+ok "planner (#372): a first invalid plan → no needs-you, the planner runs again" \
+  eq "$(grep -c 'needs-you' "$FAKE/gh.log") $(grep -c -- '--key plan-12' "$FAKE/worker.log")" "0 2"
+planned 1 "$BAD"; dispatch --once
+ok "planner: an invalid plan after the fix run → the step needs-you on the epic with the reason" \
   grep -q '^issue comment 90 .*the plan of wave 1 is invalid: issue #999 is unknown' "$FAKE/gh.log"
 ok "… nothing starts" not grep -q -- '--name pkg#' "$FAKE/worker.log"
 ok "… labelled" grep -q '^issue edit 90 -R example-org/web --add-label needs-you' "$FAKE/gh.log"
 { issue 90 "epic,needs-you" "" "3 Events"; issue 101 ready "" "3 Events"; issue 103 ready "" "3 Events"; issue 104 ready "" "3 Events"; } | issues
 dispatch --once
-ok "… while it carries needs-you, no planner" eq "$(grep -c -- '--key plan-12' "$FAKE/worker.log")" 1
+ok "… while it carries needs-you, no planner" eq "$(grep -c -- '--key plan-12' "$FAKE/worker.log")" 2
 { issue 90 epic "" "3 Events"; issue 101 ready "" "3 Events"; issue 103 ready "" "3 Events"; issue 104 ready "" "3 Events"; } | issues
 json c90.json "$(jq -n '{comments: [{author: {login: "octo"}, createdAt: "2030-11-05T13:00:00Z", body: "put 101 alone"}]}')"
 dispatch --once
-ok "planner: needs-you removed → it plans again with the lead's comment" eq "$(grep -c -- '--key plan-12' "$FAKE/worker.log") $(grep -- '--key plan-12' "$FAKE/worker.log" | tail -1 | grep -o 'The lead adds: put 101 alone')" "2 The lead adds: put 101 alone"
+ok "planner: needs-you removed → it plans again with the lead's comment" eq "$(grep -c -- '--key plan-12' "$FAKE/worker.log") $(grep -- '--key plan-12' "$FAKE/worker.log" | tail -1 | grep -o 'The lead adds: put 101 alone')" "3 The lead adds: put 101 alone"
 
 stepenv planner-none
 dispatch --once; rm -f "$WORKERS_DIR/web-plan-12.lock"; last plan-12 "stopped: turn budget 60"
 dispatch --once
 ok "planner: it stopped without a plan → needs-you" grep -q '^issue comment 90 .*the planner of wave 1 ended without a plan' "$FAKE/gh.log"
 stepenv planner-prose
+dispatch --once; planned 1 $'Here is the plan:\n```json\n'"$PLAN"$'\n```'
 dispatch --once; planned 1 $'Here is the plan:\n```json\n'"$PLAN"$'\n```'
 dispatch --once
 ok "planner: a final message that is not only the JSON plan → needs-you, not JSON" grep -q '^issue comment 90 .*the plan of wave 1 is invalid: not JSON' "$FAKE/gh.log"
@@ -331,8 +349,18 @@ rollenv rolling-overlap WAVE_ROLLING=1
 dispatch --once
 planned 2 '{"schema":1,"step":12,"wave":2,"packages":[{"name":"c","issues":[105],"risk":"low","risk_reason":"z","areas":["lib/a"],"depends_on":[]}]}'
 dispatch --once
-ok "rolling (#166): a new package overlapping the running one without depending on it → the plan is invalid" \
-  grep -q '^issue comment 90 .*the plan of wave 2 is invalid: c overlaps running a in lib/a/b.sh' "$FAKE/gh.log"
+ok "rolling (#372): a new package overlapping the running one without depending on it → the dispatcher adds the dependency: wave 2" \
+  eq "$(sed -n 's/^wave=//p' "$CANCCU_HOME/steps/12") $(jq -c '.packages[] | select(.name == "c") | .depends_on' "$CANCCU_HOME/steps/12.plan-2.json")" '2 ["a"]'
+ok "… the decision is in the plan file" \
+  eq "$(jq -c .notes "$CANCCU_HOME/steps/12.plan-2.json")" '["c overlaps running a in lib/a/b.sh; depends on it now"]'
+ok "… and in the log, with no needs-you" \
+  eq "$(grep -c 'step 3 Events: wave 2: c overlaps running a in lib/a/b.sh; depends on it now' "$CANCCU_HOME/dispatch.log") $(grep -c needs-you "$FAKE/gh.log")" "1 0"
+
+rollenv rolling-ny WAVE_ROLLING=1
+dispatch --once
+BAD2='{"schema":1,"step":12,"wave":2,"packages":[{"name":"c","issues":[999],"risk":"low","risk_reason":"z","areas":[],"depends_on":[]}]}'
+planned 2 "$BAD2"; dispatch --once; planned 2 "$BAD2"; dispatch --once
+ok "rolling: the plan of wave 2 invalid after its fix run → needs-you" grep -q '^issue comment 90 .*the plan of wave 2 is invalid: issue #999' "$FAKE/gh.log"
 # the dependency of b is met while the lead looks at the rejected plan of wave 2
 { issue 90 epic,needs-you "" "3 Events"; issue 101 in-progress "" "3 Events"; issue 104 ready "" "3 Events"; issue 105 ready "" "3 Events"; } | issues
 printf '%s\n' "$(jq -c '.packages[1].depends_on = []' <<<"$PR1")" > "$CANCCU_HOME/steps/12.plan-1.json"
@@ -358,6 +386,29 @@ ok "rolling (#166): nothing left to plan → no early plan, the wave runs on" \
 rollenv rolling-off
 dispatch --once
 ok "rolling (#166): WAVE_ROLLING=0 → the wave waits (today's barrier)" eq "$(rolls) $(plans12) $(sed -n 's/^phase=//p' "$CANCCU_HOME/steps/12")" "0 0 running"
+
+# #372 (S1): a blockers read that fails while the plan is checked keeps the plan for the next pass
+stepenv blockers-blip
+dispatch --once
+planned 1 "$PLAN"
+route 'api repos/example-org/web/issues/103/dependencies/blocked_by' FAIL
+dispatch --once
+ok "blip (#372): a '?' from blockers while checking the plan → no needs-you, the plan is kept" \
+  eq "$(grep -c needs-you "$FAKE/gh.log") $(sed -n 's/^phase=//p' "$CANCCU_HOME/steps/12") $(grep -c -- '--name pkg#' "$FAKE/worker.log")" "0 planning 0"
+ok "… the log says so" \
+  grep -q 'step 3 Events: a blockers read failed while checking the plan of wave 1; checked again next pass' "$CANCCU_HOME/dispatch.log"
+ok "… no planner runs again" eq "$(grep -c -- '--key plan-12' "$FAKE/worker.log")" 1
+sed -i '/issues\/103\/dependencies/d' "$FAKE/routes"
+dispatch --once
+ok "… the next pass checks it again and takes it: wave 1 running" \
+  eq "$(sed -n 's/^phase=//p;s/^wave=//p' "$CANCCU_HOME/steps/12" | tr '\n' ' ')$(grep -c -- '--name pkg#auth-flow' "$FAKE/worker.log")" "running 1 1"
+stepenv blockers-real
+dispatch --once
+planned 1 "$PLAN"
+json dep103.json '[{"number": 7, "state": "open"}]'; route 'api repos/example-org/web/issues/103/dependencies/blocked_by' dep103.json
+dispatch --once
+ok "blip (#372): a read that succeeds and shows a blocker → the issue is unknown (the plan's fix run)" \
+  grep -q 'the plan of wave 1 is invalid: issue #103 is unknown .*the planner fixes it once' "$CANCCU_HOME/dispatch.log"
 
 # #86: a finished package's issue open again is ordinary step work, never a stop
 stepenv reopened-merged

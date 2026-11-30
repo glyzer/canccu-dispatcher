@@ -3,7 +3,8 @@
 # Part of lib/canccu-common.sh (sourced by it, never run): the leader's toolkit (docs/reference/lead-tools.md).
 # `canccu-dispatcher watch` waits for the log lines and files the leader acts on, `canccu-dispatcher
 # stall` names what is stuck without a log line saying so, `canccu-status --pace` shows the pace.
-# Both commands only read: they never write the log, the feed or GitHub.
+# Those only read: they never write the log, the feed or GitHub. `canccu-dispatcher plan` frees a
+# step that waits for a plan (lead_plan): it writes the step's state, the log and the feed only.
 
 # the stall thresholds are fixed (#216): the values the lead tested
 STALL_CI_MIN=60 STALL_LOG_S=10800 STALL_EVERY_S=10800
@@ -47,6 +48,24 @@ lead_stall() {
     stall_line "log-$m" "dispatch.log silent for $(( age / 3600 )) h while step $(safe_title "$(step_get "$m" title)") is running"
   done
   return 0
+}
+
+# ---------------------------------------------------------------- plan
+
+# lead_plan <m>: the step's needs-you over its plan is cleared and the next pass plans again: the
+# way out for a step with no epic or checkpoint to remove the label from (step_ny_ask). A stopped
+# step keeps its stop (it ends by itself); only the plan it would wait on after it goes.
+lead_plan() {
+  local m=$1
+  [[ $m =~ ^[0-9]+$ ]] && [ -f "$(step_file "$m")" ] || { echo "canccu-dispatcher plan: no step of milestone $m in project $CANCCU_PROJECT" >&2; return 1; }
+  if [ "$(step_get "$m" phase)" = needs-you ] && [ "$(step_get "$m" ny_kind)" = stop ]; then
+    [ -n "$(step_get "$m" ny_next)" ] ||
+      { echo "canccu-dispatcher plan: step $(step_title "$m") is stopped ($(step_get "$m" ny_reason)), not waiting for a plan: it goes on by itself once that is fixed" >&2; return 1; }
+    step_set "$m" ny_from=idle ny_next=
+  elif [ "$(step_get "$m" phase)" = needs-you ]; then step_set "$m" phase=idle ny_reason=
+  else echo "canccu-dispatcher plan: step $(step_title "$m") does not wait for a plan (phase $(step_get "$m" phase))" >&2; return 1; fi
+  feed_settle "step-ny-$m" "planning again"
+  log "step $(step_title "$m"): needs-you cleared (canccu-dispatcher plan); planning again"
 }
 
 # ---------------------------------------------------------------- watch
