@@ -92,6 +92,27 @@ ok "… and the diff stat" grep -qF 'src/parse.ts | 40' <<<"$l"
 ok "… the handoff is used once" test ! -e "$CANCCU_HOME/handoffs/5.md"
 ok "… and its nudge file is gone" test ! -e "$WORKERS_DIR/web-5.nudge"
 
+# USAGE_WEEKLY_STOP: the weekly share nudges running workers too (E5)
+env_new usage-weekly-stop
+use 10 97
+{ issue 5 in-progress; } | issues
+state 5 phase=work "started=$NOW"; live_lock 5
+dispatch --once
+ok "usage: weekly 97% (USAGE_WEEKLY_STOP) → the running worker is nudged" eq "$(test -e "$WORKERS_DIR/web-5.nudge" && echo nudged) $(st 5 nudged)" "nudged 1"
+ok "… to resume after the weekly reset" eq "$(( $(st 5 nudge_reset) >= NOW + 86400 ))" 1
+env_new usage-weekly-below
+use 10 96
+{ issue 5 in-progress; } | issues
+state 5 phase=work "started=$NOW"; live_lock 5
+dispatch --once
+ok "… weekly 96%: not nudged (drain only)" eq "$(test -e "$WORKERS_DIR/web-5.nudge" && echo nudged)$(st 5 nudged)" ""
+env_new usage-weekly-set USAGE_WEEKLY_STOP=95
+use 10 95
+{ issue 5 in-progress; } | issues
+state 5 phase=work "started=$NOW"; live_lock 5
+dispatch --once
+ok "… the setting moves it" eq "$(st 5 nudged)" 1
+
 # the hard limit hit before any nudge: no handoff, a fresh session that checks git status (#82)
 env_new usage-hard
 { issue 5 in-progress; } | issues
@@ -119,7 +140,7 @@ mkdir -p "$E/wt"
 for k in review-9 plan-3; do
   echo old-session > "$WORKERS_DIR/web-$k.id"
   printf 'repo=web\nkey=%s\nkind=worker\npid=\nwindow=\n' "$k" > "$WORKERS_DIR/web-$k.lock"
-  PATH="$fb:$PATH" CODE_ROOT="$E/code" "$root/libexec/canccu-worker" __run web "$k" 5 1 2 "" "a prompt" "$E/wt" user > /dev/null 2>&1
+  PATH="$fb:$PATH" CODE_ROOT="$E/code" "$root/libexec/canccu-worker" __run web "$k" 5 1 2 "" "$(pfile)" "$E/wt" user > /dev/null 2>&1
   ok "usage: a $k run reruns in a fresh session" eq "$(grep -c -- '--resume' <<<"$(tail -1 "$FAKE/claude.args")")" 0
 done
 
@@ -129,10 +150,10 @@ ok "usage: the nudge hook prints nothing without the file" eq "$out" ""
 touch "$E/n"; out=$(echo '{}' | WORKER_NUDGE_FILE="$E/n" "$root/libexec/canccu-nudge-hook")
 ok "… with it, the stop context for the run" eq "$(jq -r '.hookSpecificOutput | .hookEventName + ": " + (.additionalContext | test("without running tests.*Done:.*Left:.*Next step:.*Decisions made:.*Test state:.*Head:") | tostring)' <<<"$out")" "PostToolUse: true"
 mkdir -p "$E/wt"; printf 'repo=web\nkey=7\nkind=worker\npid=\nwindow=\n' > "$WORKERS_DIR/web-7.lock"
-PATH="$fb:$PATH" CODE_ROOT="$E/code" "$root/libexec/canccu-worker" __run web 7 5 1 2 "" "a prompt" "$E/wt" "" > /dev/null 2>&1
+PATH="$fb:$PATH" CODE_ROOT="$E/code" "$root/libexec/canccu-worker" __run web 7 5 1 2 "" "$(pfile)" "$E/wt" "" > /dev/null 2>&1
 ok "usage: a worker run gets the hook in its settings" grep -qF 'canccu-nudge-hook' <<<"$(tail -1 "$FAKE/claude.args")"
 printf 'repo=web\nkey=review-9\nkind=worker\npid=\nwindow=\n' > "$WORKERS_DIR/web-review-9.lock"
-PATH="$fb:$PATH" CODE_ROOT="$E/code" "$root/libexec/canccu-worker" __run web review-9 5 1 2 "" "a prompt" "$E/wt" user > /dev/null 2>&1
+PATH="$fb:$PATH" CODE_ROOT="$E/code" "$root/libexec/canccu-worker" __run web review-9 5 1 2 "" "$(pfile)" "$E/wt" user > /dev/null 2>&1
 ok "… an untrusted run (a review) does not" not grep -qF 'canccu-nudge-hook' <<<"$(tail -1 "$FAKE/claude.args")"
 
 # review 3, finding 3: a nudged worker that ends after the reset it was nudged for: no back-off

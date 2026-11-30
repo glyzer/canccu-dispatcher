@@ -115,7 +115,7 @@ ok "progress: no log → nothing" eq "$(lib run_progress 9)" ""
 mkdir -p "$E/cb" "$E/code/web/.git" "$E/wd"
 sed 's/"total_cost_usd":0/"total_cost_usd":0.42/' "$fb/claude" > "$E/cb/claude"; chmod +x "$E/cb/claude"
 printf 'repo=web\nkey=9\nkind=worker\npid=\nwindow=\n' > "$WORKERS_DIR/web-9.lock"
-(cd "$E/wd" && PATH="$E/cb:$fb:$PATH" CODE_ROOT="$E/code" "$root/libexec/canccu-worker" __run web 9 5 1 2 "" "a prompt" "$E/wd" "" >/dev/null 2>&1)
+(cd "$E/wd" && PATH="$E/cb:$fb:$PATH" CODE_ROOT="$E/code" "$root/libexec/canccu-worker" __run web 9 5 1 2 "" "$(pfile)" "$E/wd" "" >/dev/null 2>&1)
 ok "spend: the engine logs each finished run's exact cost" grep -qP '^[0-9]+\tweb\t9\t0.42\t' "$WORKERS_DIR/spend.log"
 # a run stopped at its turn budget has no result event, hence no cost: it is logged as "?"
 cat > "$E/cb/claude" <<'EOF2'
@@ -128,13 +128,13 @@ sleep 5
 EOF2
 chmod +x "$E/cb/claude"
 printf 'repo=web\nkey=8\nkind=worker\npid=\nwindow=\n' > "$WORKERS_DIR/web-8.lock"
-(cd "$E/wd" && PATH="$E/cb:$fb:$PATH" CODE_ROOT="$E/code" "$root/libexec/canccu-worker" __run web 8 3 1 2 "" "a prompt" "$E/wd" "" >/dev/null 2>&1)
+(cd "$E/wd" && PATH="$E/cb:$fb:$PATH" CODE_ROOT="$E/code" "$root/libexec/canccu-worker" __run web 8 3 1 2 "" "$(pfile)" "$E/wd" "" >/dev/null 2>&1)
 ok "spend: a run stopped at its turn budget is logged without a cost" \
   eq "$(grep -c 'stopped: turn budget 3' "$WORKERS_DIR/web-8.last") $(grep -cP '^[0-9]+\tweb\t8\t\?\t' "$WORKERS_DIR/spend.log")" "1 1"
 # a run killed (canccu-stop, worker --kill) before its report: one "?" line all the same
 printf '#!/bin/bash\necho started > "%s/claude.started"\nsleep 30\n' "$E" > "$E/cb/claude"; chmod +x "$E/cb/claude"
 printf 'repo=web\nkey=7\nkind=worker\npid=\nwindow=\n' > "$WORKERS_DIR/web-7.lock"
-(cd "$E/wd" && PATH="$E/cb:$fb:$PATH" CODE_ROOT="$E/code" exec "$root/libexec/canccu-worker" __run web 7 5 1 2 "" "a prompt" "$E/wd" "" >/dev/null 2>&1) &
+(cd "$E/wd" && PATH="$E/cb:$fb:$PATH" CODE_ROOT="$E/code" exec "$root/libexec/canccu-worker" __run web 7 5 1 2 "" "$(pfile)" "$E/wd" "" >/dev/null 2>&1) &
 wk=$!
 for _ in $(seq 50); do [ -e "$E/claude.started" ] && break; sleep 0.1; done
 # killed the way canccu-stop and worker --kill do it: kill_tree (TERM, then KILL 3 s later)
