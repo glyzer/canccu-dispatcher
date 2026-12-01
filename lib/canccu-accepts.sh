@@ -158,7 +158,8 @@ unit_runs() {
 # user too). A verdict is what verdict_of reads: its last non-empty line matches VERDICT_RE; a
 # lead's quote-reply holds a verdict line too but ends in the lead's own words, and counts. A
 # comment posted while a run of the unit was alive is dropped (said once, in the log, on the lead
-# issue and in the feed): the run holds the same login and could have written it. A time jq cannot read is kept, as before this check.
+# issue and in the feed): the run holds the same login and could have written it. A time jq
+# cannot read is kept.
 user_comments() {
   local n=$1 pr=$2 since runs j t u told; since=$(iso "${3:-0}")
   runs=$(unit_runs "$n" | jq -Rsc '[split("\n")[] | select(. != "") | split(" ") | map(tonumber)]') || return 1

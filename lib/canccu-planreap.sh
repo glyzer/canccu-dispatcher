@@ -61,9 +61,9 @@ reap_planner() {
   # on a new one) and keeps the decision in the plan's notes
   ov=$(jqr '.overlaps // [] | .[] | "\(.name) overlaps running \(.on) in \(.area); depends on it now"' <<<"$v")
   if [ -n "$ov" ]; then
-    plan=$(jq -c --argjson o "$(jq -c '.overlaps' <<<"$v")" \
+    plan=$(jq -c --argjson o "$(jq -c '.overlaps' <<<"$v")" --arg ov "$ov" \
       '.packages |= map(.name as $x | .depends_on = ((.depends_on // []) + [$o[] | select(.name == $x) | .on] | unique))
-       | .notes = ((.notes // []) + [$o[] | "\(.name) overlaps running \(.on) in \(.area); depends on it now"])' <<<"$plan") ||
+       | .notes = ((.notes // []) + ($ov | split("\n")))' <<<"$plan") ||
       { rm -f -- "$tmp"; step_needs_you "$m" "the plan of wave $w overlaps a running package and the dependency could not be added"; return 0; }
     while IFS= read -r err; do log "step $(step_title "$m"): wave $w: $err"; done <<<"$ov"
   fi
@@ -135,7 +135,7 @@ plan_retry() {
   [[ ${STEP_NY_NOW:-} == *" $m "* ]] && return 0
   # no epic or checkpoint to answer on: it stays the lead's (never a new planner on its own)
   [ -n "$i" ] || { warn_once "noissue-$m" "step $(step_title "$m") needs you, but it has no epic or checkpoint to answer on: add one"; return 0; }
-  [ -n "$i" ] && has_label "$i" needs-you && return 0
+  has_label "$i" needs-you && return 0
   c=$(user_comments "$i" "" "$(step_get "$m" ny_at)")
   step_set "$m" phase=idle ny_reason= lead_adds="$(oneline 3000 "$c")"
   feed_settle "step-ny-$m" "planning again"
