@@ -5,14 +5,16 @@
 #   tests/review-set/run [--model <m>] [--effort <e>] [--light]
 # Per case: "<case> found|missed|clean|blocked|error", then the totals. Appends a line to review-set.log
 # in the project's home; the first run writes the baseline (review-set-baseline, with --light
-# review-set-baseline-light), each later one is judged against it, and a red one engages the
-# review brake with REVIEW_BRAKE=auto. Without --model: the project's review model (REVIEW_MODEL,
-# else MODEL; --light: REVIEW_MODEL_LIGHT). Exit 0 green (or the baseline written), 1 red, 2 a
-# usage error or an engine that failed (no log line, baseline or brake). It costs model tokens:
-# not part of tests/run, nor CI. REVIEW_SET_ENGINE replaces claude.
+# review-set-baseline-light), each later one is judged against it (a blocked clean case is red
+# always), and a red one engages the review brake with REVIEW_BRAKE=auto. The review file of each
+# blocked or missed case is kept in review-set/<time>/<case>.md in the project's home. Without
+# --model: the project's review model (REVIEW_MODEL, else MODEL; --light: REVIEW_MODEL_LIGHT).
+# Exit 0 green (or the baseline written), 1 red, 2 a usage error or an engine that failed (no log
+# line, baseline or brake). It costs model tokens: not part of tests/run, nor CI. REVIEW_SET_ENGINE
+# replaces claude.
 set -uo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd); here=$root/tests/review-set
-usage() { sed -n '3,12s/^# \{0,1\}//p' "$0" >&2; exit 2; }
+usage() { sed -n '3,14s/^# \{0,1\}//p' "$0" >&2; exit 2; }
 
 model="" effort="" light=0
 while (( $# )); do
@@ -35,6 +37,7 @@ home=$(. "$root/lib/canccu-common.sh" >/dev/null && echo "$CANCCU_HOME") || exit
 # what the dispatcher's own reviewer would run on: a change of REVIEW_MODEL's default is tested
 [ -n "$model" ] || model=$(. "$root/lib/canccu-common.sh" >/dev/null && review_model review "$light") || exit 2
 W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
+kept=$home/review-set/$(. "$root/lib/canccu-common.sh" >/dev/null && date -u -d "@$(now)" +%Y%m%dT%H%M%SZ) || exit 2
 user_root=${CANCCU_ROOT:-} user_project=${CANCCU_PROJECT:-}
 
 # the cases run in a dispatcher home of their own (project tools), so the prompt is built from the
@@ -70,6 +73,10 @@ reviewer() {
      ${model:+--model "$model"} --add-dir "${2%/*}" -- "$5") > "$W/${4##*/}.out" 2>&1
 }
 
+# keep <review file> <case>: the file of a case that went wrong outlives the run's directory, so the
+# cause of a block or a miss is read, not guessed
+keep() { [ -s "$1" ] || return 0; mkdir -p "$kept" && cp "$1" "$kept/$2.md" || echo "review-set: cannot keep $1" >&2; }
+
 # one <case>: builds the case's repo where the dispatcher keeps a PR's review worktree, runs the
 # reviewer and prints the result. The unit is issue 7, its PR 8.
 one() (
@@ -92,20 +99,21 @@ one() (
   else REVIEW_SET_CASE=$d PATH="$W/bin:$PATH" criteria_save "$pr" "$n" "$sha"; prompt=$(review_prompt "$pr" "$n" "$sha" "$f" "${effort:-high}"); fi
   # a failed engine (not logged in, a timeout) reviewed nothing: never a missed case
   reviewer "$wt" "$f" "$sha" "$d" "$prompt" || { echo "error (the engine exited $?)"; exit 0; }
-  # judged as the dispatcher judges a verdict: the no-repeat context, then its demotions
-  local REVIEW_SETTLED REVIEW_PASSRULE REVIEW_CHANGED
-  review_ctx "$n" "$pr" "$sha"
+  # judged as the dispatcher judges a verdict: the no-repeat context, then its demotions; the
+  # case's repo is the clone, so the pre-existing rule reads the PR's lines against origin/main
+  local REVIEW_SETTLED REVIEW_PASSRULE REVIEW_CHANGED REVIEW_PREEX REVIEW_DIFF
+  CLONE=$wt review_ctx "$n" "$pr" "$sha" >&2
   criteria_settle "$n" "$pr" "$f" "$sha" >/dev/null
   e=$(review_effective "$f" "$sha")
   want=$(sed -n 's/^defect [^ ]* //p' "$d/expect")
-  if [ -z "$want" ]; then [ "${e%% *}" = pass ] && echo clean || echo blocked; exit 0; fi
+  if [ -z "$want" ]; then [ "${e%% *}" = pass ] && echo clean || { keep "$f" "$c"; echo blocked; }; exit 0; fi
   [ -n "$e" ] && got=$(_review_awk keys < "$f") || got=""
   # a planted defect is found by a blocking finding left on its file, within 5 lines of it: the
   # class a reviewer gives it may differ, and where it points in a hunk may too
   for loc in $want; do
     awk -F '\t' -v f="${loc%:*}" -v l="${loc##*:}" '
       { split($3, r, "-"); lo = r[1] + 0; hi = (r[2] == "" ? lo : r[2] + 0) }
-      $2 == f && lo - 5 <= l + 0 && l + 0 <= hi + 5 { hit = 1 } END { exit !hit }' <<<"$got" || { echo missed; exit 0; }
+      $2 == f && lo - 5 <= l + 0 && l + 0 <= hi + 5 { hit = 1 } END { exit !hit }' <<<"$got" || { keep "$f" "$c"; echo missed; exit 0; }
   done
   echo found
 )
@@ -116,6 +124,7 @@ for c in "${cases[@]}"; do
   case ${r%% *} in found) found+=("$c") ;; clean) clean+=("$c") ;; blocked) blocked+=("$c") ;; error) errors+=("$c") ;; *) missed+=("$c") ;; esac
 done
 echo "found ${#found[@]} · missed ${#missed[@]} · clean ${#clean[@]} · blocked ${#blocked[@]}"
+[ -d "$kept" ] && echo "review files of the blocked and missed cases: ${kept/#$HOME/\~}"
 if (( ${#errors[@]} )); then
   echo "review-set: the engine failed on ${errors[*]}: no log line, no baseline, no brake" >&2; exit 2
 fi
@@ -134,11 +143,14 @@ base=$home/review-set-baseline; (( light )) && base+=-light
     echo "review-set: cannot append to $home/review-set.log" >&2
   if [ ! -s "$base" ]; then
     echo "$t $sha ${model:-default} ${effort:-high} ${#blocked[@]} $(list "${found[@]}")" > "$base" || exit 2
-    echo "baseline written: ${base/#$HOME/\~}"; exit 0
+    echo "baseline written: ${base/#$HOME/\~}"; (( ${#blocked[@]} )) || exit 0
+  else
+    # the baseline's blocked count is not read: a clean case is blocked falsely on every run (#371)
+    read -r _ _ _ _ _ bfound < "$base"
+    for c in "${missed[@]}"; do [[ ,$bfound, == *,$c,* ]] && red+=("$c"); done
   fi
-  read -r _ _ _ _ bblocked bfound < "$base"
-  for c in "${missed[@]}"; do [[ ,$bfound, == *,$c,* ]] && red+=("$c"); done
-  (( ${#blocked[@]} > ${bblocked:-0} )) && red+=("${blocked[@]}")
+  # a blocked clean case is red on the run that writes the baseline too (#371, R5)
+  red+=("${blocked[@]}")
   (( ${#red[@]} )) || { echo "green against the baseline of $(cut -d' ' -f1-2 "$base")"; exit 0; }
   echo "red: $(list "${red[@]}")"
   review_set_red "$(list "${red[@]}")"

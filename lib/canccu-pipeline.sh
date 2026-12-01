@@ -78,7 +78,7 @@ reap_worker() {
 # too). Every run ends with one outcome line in the log: posted, post failed, post timed out, no
 # valid verdict, or void (a push during the run).
 reap_review() {
-  local n=$1 pr sha j head kind status last started f at why what reason="" REVIEW_SETTLED REVIEW_PASSRULE REVIEW_CHANGED
+  local n=$1 pr sha j head kind status last started f at why what reason="" REVIEW_SETTLED REVIEW_PASSRULE REVIEW_CHANGED REVIEW_PREEX REVIEW_DIFF
   pr=$(st_get "$n" pr); sha=$(st_get "$n" review_sha)
   run_alive "review-$pr" && return 0
   [ "$(st_get "$n" phase)" = review ] || return 0
@@ -129,10 +129,21 @@ reap_review() {
         log "#$n PR #$pr: the reviewer left $why; asked once to write the review file"
         return
       fi
-      # a run cut off by its turn or time budget left nothing to resume from: one full review per
-      # head (also after a fix-check, whose narrow diff has no verdict to build on)
       case ${status:-} in "stopped: turn"*|"stopped: time budget"*) kind_tt=1 ;; *) kind_tt= ;; esac
-      if [ "$kind" = budget ] && [ -n "$kind_tt" ] && [ "$(st_get "$n" review_retry)" != "$sha" ]; then
+      # a fix-check cut off by its turn or time budget writes its verdict from what it read, on
+      # retry_review_file's small budget, before a full review's (#371)
+      if [ "$kind" = budget ] && [ -n "$kind_tt" ] && is_fixcheck_mode "$(st_get "$n" review_mode)" &&
+         [ "$(st_get "$n" file_retry)" != "$sha" ]; then
+        may_start "$n" || return 0
+        retry_review_file "$pr" "$n" "$sha" || return 0
+        st_set "$n" file_retry="$sha" fc_stop="$sha" started="$(now)"
+        log "#$n PR #$pr: the fix-check stopped at its budget with no verdict; asked once to write it from what it read"
+        return
+      fi
+      # a review cut off by its budget, or a stopped fix-check whose retry left no verdict either:
+      # one full review per head (a fix-check's narrow diff has no verdict to build on)
+      if { { [ "$kind" = budget ] && [ -n "$kind_tt" ]; } || [ "$(st_get "$n" fc_stop)" = "$sha" ]; } &&
+         [ "$(st_get "$n" review_retry)" != "$sha" ]; then
         may_start "$n" || return 0
         if is_fixcheck_mode "$(st_get "$n" review_mode)"; then what="fix-check"; else what=reviewer; fi
         start_review "$pr" "$n" "$sha" || return 0

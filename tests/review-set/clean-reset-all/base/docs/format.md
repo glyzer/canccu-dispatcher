@@ -6,5 +6,6 @@
 - A name is lowercase letters, digits and `-`.
 - A count is a whole number, 0 or more.
 - The lines are sorted by name.
+- No file: no counters.
 
 Other tools read this file: the format is a contract.

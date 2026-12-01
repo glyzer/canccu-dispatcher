@@ -25,9 +25,11 @@ Review verdict: <pass|changes> <sha>
 ```
 
 - **Classes.** Blocking: `correctness`, `security`, `criterion` (an acceptance criterion not met),
-  `contract` (a fixed name, default, text or format not used as written), `data-loss`, `test` (a
-  behaviour change without a test that failed before it). Never blocking: `style`, `docs`,
-  `simplify`, `test-gap`, `other`; a class not in either list counts as no class.
+  `contract` (a fixed name, default, text or format not used as written), `data-loss` (data lost
+  that the issue does not ask to remove), `test` (a behaviour change without a test that failed
+  before it). Never blocking: `style`, `docs`, `simplify`, `test-gap`, `other`; a class not in
+  either list counts as no class. A behaviour an acceptance criterion asks for is no finding; a
+  choice under `Decisions made:` blocks only with a written rule it breaks, quoted.
 - **A `Criteria:` block** (a full review with an acceptance checklist, #330) comes before
   `Blocking:` and is never read as findings; a `pass` that leaves an item not met or unanswered
   gets a `[criterion]` blocking item per such item from the dispatcher and becomes `changes`
@@ -35,9 +37,12 @@ Review verdict: <pass|changes> <sha>
 - **An item** starts at column 0 with a list mark (`1.`, `-`, `*`); its indented lines
   (`Evidence:`, `Fix:`) are its own. A heading with no finding says `none`: on its line, as a
   list item (`- none`) or in brackets (`(none)`); `none`, `n/a` and `nothing` are no item.
-- **Pre-existing:** the cited line is not in the diff's changed lines and the diff did not make
-  its bug reachable. Such a finding never blocks; it goes to the follow-up ticket, and a `security`
-  one also gets an issue of its own, labelled `security`, that the ticket's line links.
+- **Pre-existing:** the bug happens at the base too, with the same input; a changed line that
+  calls it, or sits next to it, does not make it new. It is new only when the diff adds a path to
+  it, and then the finding names that line as `Reached by: <file:line>`. Such a finding never
+  blocks; the dispatcher checks it too ([below](#pre-existing-findings)); it goes to the follow-up ticket, and a `security`
+  one also gets an issue of its own, labelled `security`, that the ticket's line links. `test`
+  and `criterion` findings are about the diff itself and are never pre-existing.
 - **The count line** counts the items as written under each heading, before any demotion. A file
   without it, or whose numbers do not match the items, has no valid verdict: like a file without
   one, the reviewer's session is asked once per head to write it again, with the reason `no finding
@@ -106,6 +111,19 @@ class and the file path, the lines overlapping; no matching of the text).
 ```
 Dispatcher: no blocking finding left (2 moved out of Blocking: 1 already settled; 1 unchanged since the pass); verdict pass.
 ```
+
+### Pre-existing findings
+
+A `Blocking:` item is demoted (`pre-existing, outside the diff`) when its cited lines are 4 or
+more lines away from every line `git diff origin/<base> <head>` changes (a margin of 3), and it
+has no `Reached by: <file:line>` line on a changed line. It goes to the follow-up ticket, counts
+in `<demoted>`, and the log says
+`#<n> PR #<pr>: blocking finding <k> is pre-existing (no Reached by: in the diff); moved to the follow-ups`
+(`<k>`: its place under `Blocking:`). This holds for the full review, the light one and the
+fix-check, for the classes `correctness`, `data-loss` and `contract` only: never for a `test` or
+`criterion` item (a missing test or an unmet criterion cites a line the diff lacks, so it is the
+diff's own), a `security` item, an item without `file:line`, or while the brake is on.
+When that diff cannot be read, the rule is off for the review (logged).
 
 ## The follow-up ticket
 

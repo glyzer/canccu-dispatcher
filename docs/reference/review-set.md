@@ -49,14 +49,21 @@ tests/review-set/run [--model <m>] [--effort low|medium|high|xhigh|max] [--light
   `issue view`, `pr view` and `pr diff`, from the case. `--model` passes a model; without it,
   the project's review model (`REVIEW_MODEL`, else `MODEL`; with `--light`, `REVIEW_MODEL_LIGHT`),
   as a dispatcher review would run.
-- The verdict file is judged as the dispatcher judges one: `review_ctx`, then `review_effective`.
+- The verdict file is judged as the dispatcher judges one: `review_ctx` (with the case repo as
+  the clone, so the pre-existing rule reads the case's lines against `origin/main`), then
+  `review_effective`.
   - A defect case is `found` when a kept blocking finding is on the planted file, within 5 lines
     of the planted line, whatever its class. Otherwise it is `missed`.
   - A clean case is `clean` when the effective verdict is pass. Otherwise it is `blocked`.
 - It prints `<case> found|missed|clean|blocked|error` per case, then
   `found N · missed N · clean N · blocked N`. `error` is an engine that exited non-zero: it is no
   miss, so the run writes no log line, no baseline and engages no brake.
-- Exit 0 green (or the baseline written), 1 red, 2 a usage error or an engine error.
+- The review file of each `blocked` or `missed` case is kept as
+  `review-set/<time>/<case>.md` in the project's home (`<time>` as `20301105T120000Z`), and the
+  run prints `review files of the blocked and missed cases: <dir>`, so the cause of a block is
+  read, not guessed.
+- Exit 0 green (or the baseline written with no clean case blocked), 1 red, 2 a usage error or
+  an engine error.
 
 ## The log and the baseline
 
@@ -68,9 +75,10 @@ Both are in the project's home (`CANCCU_PROJECT`, as for every command).
   defect cases and the blocked clean ones, comma-separated, or `-`.
 - `review-set-baseline` (with `--light`: `review-set-baseline-light`): written by the first run,
   `<time> <short sha> <model> <effort> <clean-blocked> <found cases>`. To take a new baseline,
-  delete the file.
-- **Red**: a case the baseline found is missed, or more clean cases are blocked than at the
-  baseline. The run prints `red: <cases>`. With `REVIEW_BRAKE=auto`, a red run engages the review
+  delete the file. `<clean-blocked>` is kept for the record; no run reads it.
+- **Red**: a case the baseline found is missed, or any clean case is blocked, whatever the
+  baseline had, on the run that writes it too: a false block is what the set exists to catch.
+  The run prints `red: <cases>`. With `REVIEW_BRAKE=auto`, a red run engages the review
   brake with the trigger `review set missed <cases>`
   ([`review-depth.md`](review-depth.md#the-review-brake)). A brake already on keeps its trigger.
 
