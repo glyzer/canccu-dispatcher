@@ -17,8 +17,9 @@ step_key() { (( CANCCU_DRY )) || { mkdir -p "$CANCCU_HOME/steps" && echo "$2" >>
 
 # plan_validate <plan file> <allowed JSON> <m> <w> [running JSON] → {"errors": [...], "overlaps":
 # [{"name", "on", "area"}...], "left_out": [...]}. The allowed JSON ({"issues": [{"number": n}...],
-# "earlier": [{"name": x}...], "carried": [{"name": x}...]}) and the running one ([{"name": x, "areas": [...]}...]: running_areas) are the
-# dispatcher's own (plan_allowed): never a file the planner can write.
+# "earlier": [{"name": x}...], "carried": [{"name": x}...]}) and the running one ([{"name": x,
+# "areas": [...]}...]: running_areas) are the dispatcher's own (plan_allowed): never a file the
+# planner can write.
 plan_validate() {
   local p i r; i=$(jq -c . <<<"$2" 2>/dev/null) || i='{"issues":[]}'
   r=$(jq -c 'if type == "array" then . else [] end' <<<"${5:-[]}" 2>/dev/null) || r='[]'
