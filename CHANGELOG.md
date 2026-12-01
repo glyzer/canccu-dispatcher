@@ -6,6 +6,9 @@ Every release of canccu-dispatcher, newest first. The version is in `VERSION`;
 
 ## Unreleased
 
+- Upgrade note: a leader kit made before this release keeps the old three-wait instructions, and
+  `canccu-init --leader <name>` refuses to overwrite it: move the old kit
+  (`~/.canccu/projects/<name>/leader`) away, then run `canccu-init --leader <name>` (#382).
 - Merge and CI snags (#369, review findings M1-M6). An armed, passed PR whose newest review-gate
   run was cancelled gets that run rerun once per head, and the gate's concurrency group is per
   head, so a body edit no longer cancels another head's run. A red CI that looks like no fault of

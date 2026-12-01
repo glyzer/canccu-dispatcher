@@ -53,13 +53,33 @@ Every event has one class:
 |---|---|
 | time | UTC, `2030-01-31T10:00:00Z` |
 | id | a whole number, one higher than the line before; the first is 1 |
-| owner | `po`, `leader`, or `-` for class `info` |
+| owner | `po` or `leader`; for class `info` `-`, or `leader` on a line the leader must act on (`step-done` with `LEADER=on`, `reply`, `stall`) |
 | class | section 2 |
-| kind | `accept`, `plan`, `question`, `checkpoint`, `needs-you`, `pr-needs-you`, `run-ended`, `idle`, `hold`, `dispatcher`, `step-done`, `handover`, `closed` |
+| kind | the table below |
 | unit | the unit's key (`86`, `pkg-…`), or `-` |
 | pr | the PR number, or `-` |
 | url | the issue or PR link, or `-` |
 | text | one plain line, at most 200 characters |
+
+| Kind | Class | Owner | Written when |
+|---|---|---|---|
+| `accept` | `ask` | §1 | a unit waits for its accept |
+| `plan` | `ask` | §1 | a plan-tier plan waits for its OK |
+| `question` | `ask` | §1 | a run stopped with a question |
+| `needs-you` | `ask` | §1 (`po` for a step's needs-you and the brake) | a unit or a step needs a person |
+| `run-ended` | `ask` | §1 | a run ended with nothing to show |
+| `pr-needs-you` | `ask` | §1 | a PR of ours is labelled `needs-you` |
+| `idle` | `ask` | §1 | a unit sits in a phase with nothing running |
+| `checkpoint` | `ask` | `po` | a step's checkpoint waits |
+| `live-comment` | `ask` | `po` | a product owner's comment came while a run was alive and was not taken |
+| `handover` | `ask` | `po` | §1 rule 7 |
+| `dispatcher` | `ask` | `po` | the dispatcher started after a stop it did not plan |
+| `hold` | `ask` or `info` | `po` or `-` | see Holds below |
+| `step-done` | `info` | `leader` with `LEADER=on`, else `-` | a step is done |
+| `reply` | `info` | `leader` | a reply to a Telegram message is kept |
+| `stall` | `info` | `leader` | `watch` reports a stall (checked every 10 minutes) |
+| `polish` | `info` | `-` | a step's deep review filed its polish issue |
+| `closed` | `info` | `-` | see Settling below |
 
 - **No repeats:** one line per unit for each change of state. "Still waiting" writes nothing.
 - **Settling:** when an item no longer waits, one line of kind `closed` whose text starts with
@@ -72,8 +92,10 @@ Every event has one class:
   writers never give the same id.
 - **Not in the feed:** started, reviewer started, worker done, the usage slow mode, planned
   restarts.
-- `canccu-dispatcher wait [--owner po|leader] [--ack <id>]` blocks until a new line for
-  that owner or until the heartbeat is older than 10 minutes, prints the line and exits.
+- `canccu-dispatcher wait [--owner po|leader] [--ack <id>] [--timeout <s>]` blocks until a new
+  line for that owner or until the heartbeat is older than 10 minutes, prints the line and exits.
+  A stale heartbeat exits 3 (`heartbeat stale: …`); with `--timeout <s>` (a whole number above 0),
+  no line within `<s>` seconds also exits 3 and prints `wait: nothing within <s>s`.
 
 ## 4. The ask form
 
@@ -186,14 +208,23 @@ Review verdict: <pass|changes> <sha>
 ```
 
 - **Classes.** Blocking: `correctness`, `security`, `criterion` (an acceptance criterion not met),
-  `contract` (a name, default, text or format of this file not used as written), `data-loss`,
-  `test` (a behaviour change without a test that failed before it). Never blocking: `style`,
+  `contract` (a name, default, text or format of this file not used as written), `data-loss`
+  (data lost that the issue does not ask to remove), `test` (a behaviour change without a test that failed before it). Never blocking: `style`,
   `docs`, `simplify`, `test-gap` (a test that could be better), `other`. A finding under
   `Blocking:` with a never-blocking class, no class, or no `Evidence:` line counts as
   non-blocking; the verdict is `changes` only when at least one blocking finding is left.
-- **Pre-existing:** the cited line is not in the diff's changed lines and the diff did not make its
-  bug reachable. A `security` finding of that kind is still listed there; it goes to the
-  follow-up issue with the label `security` and never blocks the PR.
+- **Pre-existing:** the bug happens at the base too, with the same input; a changed line that
+  calls it, or sits next to it, does not make it new. It is new only when the diff adds a path to
+  it, and then the finding names that line as `Reached by: <file:line>`. `test` and `criterion`
+  findings are about the diff itself and are never pre-existing. A `security` finding of that
+  kind is still listed there; it goes to the follow-up issue with the label `security` and never
+  blocks the PR.
+- **Placement demotion:** when the PR's changed lines against `origin/<base>` are known, a
+  `correctness`, `data-loss` or `contract` finding under `Blocking:` whose cited line is 3 lines
+  or more away from every changed line, with no `Reached by:` on a changed line, is the base's bug:
+  the dispatcher moves it to the follow-ups and counts it in `<demoted>`. A `security` finding is
+  never moved this way (it blocks as the pass rule keeps it); `test` and `criterion` are the
+  diff's own. Off while the brake is engaged.
 - **Count line:** the three numbers count the items as written under each heading, before any
   demotion. A file whose numbers do not match is a review file with no valid verdict.
 - **Key:** a finding's key is its class and its file path. Recurring findings (Q1) and the
