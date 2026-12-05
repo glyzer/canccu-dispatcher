@@ -256,6 +256,21 @@ dispatch --once
 ok "… a reply in a closed topic is dropped" eq "$(inbox | wc -l)" 2
 ok "… no reply is ever acted on: no reply's text reaches a gh call" not grep -qE 'rename it|two lines|after the close' "$FAKE/gh.log"
 
+# #391: a kept reply is a leader feed line only with a leader; a failed write is logged
+reps() { awk -F '\t' '$5 == "reply"' "$(EV)" 2>/dev/null | wc -l; }
+ok "LEADER=off: the kept replies write no leader feed line" eq "$(reps)" 0
+tg notify-poll-leader LEADER=on
+accept5
+upd 1 -1009876 777 101 - 201 'yes' | jq -s . > "$FAKE/tg-updates.json"
+dispatch --once
+ok "LEADER=on: a kept reply is one leader feed line" eq "$(reps) $(inbox | wc -l)" "1 1"
+tg notify-poll-feedfail LEADER=on
+accept5
+mv "$(EV)" "$(EV).bak"; mkdir "$(EV)"
+upd 1 -1009876 777 101 - 201 'yes' | jq -s . > "$FAKE/tg-updates.json"
+dispatch --once
+ok "a failed feed write of a reply is logged" grep -q 'telegram: could not write the feed line of a reply' "$CANCCU_HOME/dispatch.log"
+
 tg notify-poll-private TELEGRAM_CHAT_ID=4242
 lib feed po ask idle 8 - - "#8 idle" >/dev/null      # root message 101, topic m101
 notifycmd --project web reply m101 'looking into it' >/dev/null 2>&1   # message 102

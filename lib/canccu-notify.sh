@@ -332,8 +332,14 @@ notify_read() {
   # loop's worth of half-appended lines
   [ -z "$lines" ] || printf '%s' "$lines" >> "$CANCCU_HOME/inbox"
   (( max < 0 )) || echo $((max + 1)) > "$f/offset"
-  # each kept reply is also a leader line: the leader blocks on the feed's wait alone
-  for ((i = 0; i < ${#fl[@]}; i += 3)); do feed leader info reply "${fl[i]}" "${fl[i+1]}" - "${fl[i+2]}" >/dev/null || true; done
+  # each kept reply is also a leader line: the leader blocks on the feed's wait alone. With no
+  # leader nobody reads it (step_done gates the same way). A failed write is logged: the offset
+  # has moved on, so the wait would never show that reply.
+  if [ "${LEADER:-off}" = on ]; then
+    for ((i = 0; i < ${#fl[@]}; i += 3)); do
+      feed leader info reply "${fl[i]}" "${fl[i+1]}" - "${fl[i+2]}" >/dev/null || log "telegram: could not write the feed line of a reply (${fl[i+2]:0:60})"
+    done
+  fi
   (( kept + dropped == 0 )) || log "telegram: $kept replies kept, $dropped other messages dropped"
 }
 
