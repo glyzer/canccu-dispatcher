@@ -102,13 +102,20 @@ spend_line() {
   { flock -w 2 6; printf '%s\n' "$t" >> "$WORKERS_DIR/spend.log"; } 6>>"$WORKERS_DIR/.spend.lock"
 }
 
-# run <repo> <key> <turns> <cost> <mins> <model> <prompt> <dir> [sources] [keep] [fresh] [effort]
+# run <repo> <key> <turns> <cost> <mins> <model> <prompt file> <dir> [sources] [keep] [fresh] [effort]
 run() {
   local repo=$1 key=$2 turns=$3 cost=$4 mins=$5 model=$6 prompt dir=$8 sources=${9:-} keep=${10:-0}
   local fresh=${11:-0} effort=${12:-}
-  prompt=$(cat "$7" 2>/dev/null); rm -f "$7"   # the spawn's file: read once
+  local readable=1
+  prompt=$(cat "$7" 2>/dev/null) || readable=0; rm -f "$7"   # the spawn's file: read once
   [ -n "$effort" ] && WORKER_EFFORT=$effort   # the flag wins over the environment
   local base="$WORKERS_DIR/$repo-$key" started=$SECONDS note="" sid stop="" rc=0 how=fresh
+  # claude on an empty prompt would run on nothing and cost money: a crash, said in the log
+  if (( ! readable )) || [ -z "$prompt" ]; then
+    echo "could not read the prompt file $7: the run did not start" >> "$base.log"
+    report "$repo" "$key" "" "crashed (no prompt)" 0 "?" 0 "The prompt file could not be read: nothing ran." fresh
+    rm -f "$base.lock"; return 0
+  fi
   lock="$base.lock" errf="$WORKERS_DIR/.$repo-$key.err" sumf="$WORKERS_DIR/.$repo-$key.sum"
   stallf="$WORKERS_DIR/.$repo-$key.stall" run_repo=$repo run_key=$key run_model=$model run_t0=$(date +%s)
   # no credential reaches claude, whatever the tmux server's environment holds

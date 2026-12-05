@@ -63,6 +63,16 @@ printf 'repo=web\nkey=9\nkind=worker\npid=\nwindow=\n' > "$WORKERS_DIR/web-9.loc
 (cd "$E/wd" && PATH="$fb:$PATH" CODE_ROOT="$E/code" "$root/libexec/canccu-worker" __run web 9 5 1 2 "" "$(pfile)" "$E/wd" "" >/dev/null 2>&1)
 ok "engine: no WORKER_EFFORT → no --effort" not grep -qF -- '--effort' "$FAKE/claude.args"
 
+# #391: a prompt file that is gone starts no claude: the run ends as crashed, with its cause in the log
+: > "$FAKE/claude.args"; rm -f "$WORKERS_DIR/web-9.last" "$WORKERS_DIR/web-9.log"
+printf 'repo=web\nkey=9\nkind=worker\npid=\nwindow=\n' > "$WORKERS_DIR/web-9.lock"
+(cd "$E/wd" && PATH="$fb:$PATH" CODE_ROOT="$E/code" "$root/libexec/canccu-worker" __run web 9 5 1 2 "" "$E/no-such-prompt" "$E/wd" "" >/dev/null 2>&1)
+ok "engine: a missing prompt file starts no claude" eq "$(grep -c . "$FAKE/claude.args")" 0
+ok "… the log names the file" grep -qF "could not read the prompt file $E/no-such-prompt" "$WORKERS_DIR/web-9.log"
+ok "… the run is reported as crashed" grep -q 'crashed (no prompt)' "$WORKERS_DIR/web-9.last"
+ok "… and its lock is gone" not test -e "$WORKERS_DIR/web-9.lock"
+ok "… and one spend line, its cost unknown" grep -qP "\tweb\t9\t\?\t" "$WORKERS_DIR/spend.log"
+
 # ---------------------------------------------------------------- the spend log's columns (#72)
 
 # env_of <header pattern> <var>: the variable in the fake engine's environment for the start whose
