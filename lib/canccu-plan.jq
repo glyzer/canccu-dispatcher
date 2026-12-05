@@ -3,7 +3,8 @@
 #   jq --slurpfile input I --slurpfile running R --argjson m M --argjson w W -f lib/canccu-plan.jq < P
 # (stdin and a file, never arguments: either value can pass the 128 KiB Linux allows one argument)
 # → {errors: [strings], overlaps: [{name, on, area}], left_out: [issue numbers]}. The schema is
-# in docs/canccu-dispatch.md, "Work packages per step". Issues the plan leaves out are no error: they join the next wave.
+# in docs/canccu-dispatch.md, "Work packages per step". Issues the plan leaves out are no error:
+# they join the next wave.
 
 def strs: type == "array" and all(.[]; type == "string");
 def known: [$input[0].issues[]?.number];

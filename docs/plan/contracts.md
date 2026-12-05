@@ -220,8 +220,9 @@ Review verdict: <pass|changes> <sha>
   kind is still listed there; it goes to the follow-up issue with the label `security` and never
   blocks the PR.
 - **Placement demotion:** when the PR's changed lines against `origin/<base>` are known, a
-  `correctness`, `data-loss` or `contract` finding under `Blocking:` whose cited line is 3 lines
-  or more away from every changed line, with no `Reached by:` on a changed line, is the base's bug:
+  `correctness`, `data-loss` or `contract` finding under `Blocking:` whose cited line is more
+  than 3 lines away from every changed line, with no `Reached by:` on a changed line, is the base's
+  bug:
   the dispatcher moves it to the follow-ups and counts it in `<demoted>`. A `security` finding is
   never moved this way (it blocks as the pass rule keeps it); `test` and `criterion` are the
   diff's own. Off while the brake is engaged.

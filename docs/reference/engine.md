@@ -53,7 +53,8 @@ canccu-worker --kill <repo> <key>
   calls never lands on the host's server. When the run ends, also when it is stopped, every
   server with a socket in that dir is killed and the dir removed. A run killed before it could
   clean up leaves the dir's path in its temp dir (`.tmux`): the sweep above ends its servers
-  and removes the dir with it.
+  and removes the dir with it. With `RUN_TMPDIR=system` there is no run temp dir, so a hard-killed
+  run's tmux server and its `/tmp/canccu-tmux.*` dir stay.
 - **Containers**: a run's tag, `canccu_<project>_<key>` (lowercased; any other character but
   `a-z0-9_-` in the project, and but `a-z0-9-` in the key, a `-`, so `web`, `web_x` and `web-x`
   never share a tag), reaches it as `CANCCU_RUN` and as `COMPOSE_PROJECT_NAME`; its rules tell it to
