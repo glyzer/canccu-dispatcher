@@ -116,6 +116,16 @@ ok "… the Telegram check still runs" grep -qF "nothing to check for Telegram" 
 : > "$FAKE/routes"; route 'api repos/example-org/web/commits/*' FAIL
 ok "CI: another failure is unknown" grep -q '^CI: unknown (' <<<"$(lines unknown)"
 
+# #391: a "#" line in a fenced code block is no heading; a file over 1 MB (the API's empty
+# content) is unknown, not a file without sections
+rc_env repocheck-fence
+md claude.json $'# Rules\n## How a session works\n### `<n>`\n### `execute`\n```sh\n# `finish`\n```'
+ok "a shell comment in a fence is no heading: the missing section is reported" \
+  eq "$(lines missing | cut -d: -f1)" "CLAUDE.md has no section \`finish\`"
+rc_env repocheck-big; echo '{"content": ""}' > "$FAKE/claude.json"
+ok "a file with empty content (over 1 MB) is unknown, not missing" \
+  eq "$(lines missing | grep -c .) $(lines unknown | grep -c '^CLAUDE.md: unknown')" "0 1"
+
 # ---------------------------------------------------------------- the required checks
 
 rc_env repocheck-req-prot
@@ -210,6 +220,11 @@ initjson
 ok "--check --json: Telegram failing exits 1, as the text form" eq "$rc" 1
 ok "… telegram checked and not ok, its text kept, the whole not ok" jq -e '.ok == false and .findings == [] and .telegram.checked == true
   and .telegram.ok == false and (.telegram.text | length > 0) and (.telegram.text[0] | startswith("Telegram: "))' <<<"$out"
+
+# #391: a finding line with no TAB keeps its text whole
+ok "jo_check: a finding line with no TAB keeps its whole text" \
+  eq "$(. "$root/lib/canccu-jsonout.sh"; jo_check web example-org/web 1 $'missing\tfirst\nno tab here' 0 0 '' | jq -c '.findings')" \
+  '[{"state":"missing","text":"first"},{"state":"","text":"no tab here"}]'
 
 echo "canccu-repocheck tests: $npass passed, $nfail failed"
 (( nfail == 0 ))
