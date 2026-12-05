@@ -81,6 +81,10 @@ ok "… written once" eq "$(awk -F '\t' '$5 == "needs-you"' "$CANCCU_HOME/events
 long=$(awk -F '\t' '$5 == "needs-you" && $9 ~ /^step TTT/ { print $9 }' "$CANCCU_HOME/events")
 ok "step_ny_ask (#391): a 150-character title keeps the text within the 200 feed cap" eq "$(LC_ALL=C; echo $(( ${#long} <= 200 )) )" 1
 ok "… and the command whole at its end" grep -qF 'run canccu-dispatcher plan --project web 55 to plan again' <<<"$long"
+(PATH="$fb:$PATH"; . "$root/lib/canccu-common.sh"; step_title() { printf 'U%.0s' {1..150}; }; step_ny_ask 56 "the plan of wave 1 is invalid: a package names an unknown issue") >/dev/null 2>&1
+long=$(awk -F '\t' '$5 == "needs-you" && $9 ~ /^step UUU/ { print $9 }' "$CANCCU_HOME/events")
+ok "step_ny_ask (#391): a long title and a reason over 20 characters stay within 200 bytes" eq "$(LC_ALL=C; echo $(( ${#long} <= 200 )) )" 1
+ok "… and the text ends in the command" grep -qF 'to plan again' <<<"${long: -13}"
 
 out=$(PATH="$fb:$PATH" "$root/bin/canccu-dispatcher" plan --project web 12 2>&1); rc=$?
 ok "plan (#372): canccu-dispatcher plan frees the step" eq "$rc $(sed -n 's/^phase=//p' "$CANCCU_HOME/steps/12")" "0 idle"

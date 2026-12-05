@@ -124,7 +124,7 @@ step_ny_ask() {
   local pre post n t
   post="; no epic or checkpoint to answer on: run canccu-dispatcher plan --project $CANCCU_PROJECT $1 to plan again"
   # the title gives way before the command does: the reason keeps 20 characters, the title the rest
-  n=$(LC_ALL=C; echo $(( 197 - ${#post} - 20 - 7 ))); (( n > 10 )) || n=10
+  n=$(LC_ALL=C; echo $(( 197 - ${#post} - 20 - 7 - 3 ))); (( n > 10 )) || n=10
   t=$(oneline "$n" "$(step_title "$1")")
   pre="step $t: "
   n=$(LC_ALL=C; echo $(( 197 - ${#pre} - ${#post} ))); (( n > 20 )) || n=20
