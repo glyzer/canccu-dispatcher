@@ -88,5 +88,45 @@ for i in $(seq 1 2500); do printf '%s\t%s\t%s\tauto\tfeat: a typical title of ab
 for i in $(seq 1 2500); do sp 2030-11-05T09:00:00Z "$i" 1.00 build; done > "$WORKERS_DIR/spend.log"
 ok "2500 units: the kind report still works" grep -qE '^  f +2500 issues +\$2500\.00$' <<<"$(PATH="$fb:$PATH" "$root/bin/canccu-status" --costs 2>&1)"
 
+# ---------------------------------------------------------------- #390: reviews by mode, the leader
+env_new costs-modes
+export CLAUDE_CONFIG_DIR=$E/claude
+{ for i in 20 21 22 23; do printf '%s\t%s\t%s\tauto\tfeat: unit %s\n' "$(d 2030-11-05T09:00:00Z)" "$i" "$((180 + i))" "$i"; done; } > "$CANCCU_HOME/merged.log"
+rv() { printf '%s\tweb\treview-%s\t%s\t%s\t-\t-\tfresh\t-\t-\t-\t-\t-\t-\t%s\n' "$(d 2030-11-05T10:00:00Z)" "$1" "$2" "$3" "$4"; }
+{ for i in 20 21 22 23 24; do sp 2030-11-05T08:00:00Z "$i" 2.00 build; done
+  sp 2030-11-05T08:30:00Z 24 98.00 build
+  rv 200 1.00 review verdict=pass,mode=full
+  rv 201 0.40 review verdict=pass,mode=light
+  rv 202 0.80 fix-check verdict=pass,mode=fix-check
+  rv 200 0.60 review -                       # an old line: no outcome
+  rv 203 0.20 review verdict=pass,rounds=0   # an old line: an outcome with no mode
+  rv 999 7.00 review mode=full               # a PR that did not merge
+  sp 2030-11-05T11:00:00Z 20 4.00 deep; } > "$WORKERS_DIR/spend.log"
+out=$(PATH="$fb:$PATH" "$root/bin/canccu-status" --costs 2>&1)
+ok "modes: the head of the report is unchanged" grep -qF 'costs (all) · $122.00 · 13 runs' <<<"$out"
+ok "modes: the header counts the merged units" grep -qF 'cost per merged unit (4 merged units):' <<<"$out"
+ok "modes: build per unit" grep -qE '^  build +\$2\.00 ' <<<"$out"
+ok "modes: full reviews, the old lines among them" grep -qE '^  review:full +\$0\.45 +3 runs$' <<<"$out"
+ok "modes: light" grep -qE '^  review:light +\$0\.10 +1 run$' <<<"$out"
+ok "modes: fix-check" grep -qE '^  review:fix-check +\$0\.20 +1 run$' <<<"$out"
+ok "modes: deep" grep -qE '^  deep +\$1\.00 +1 run$' <<<"$out"
+ok "modes: a review of a PR that did not merge is no cost of a merged unit" not grep -q 'review:full.*\$2' <<<"$out"
+ok "modes: the old lines are counted" grep -qF '2 reviews had no mode: counted as full' <<<"$out"
+ok "modes: no leader transcripts → said" grep -qF 'leader: no transcripts found' <<<"$out"
+ok "modes: the old sections stay" grep -qE '^by kind:$' <<<"$out"
+lt=$CLAUDE_CONFIG_DIR/projects/$(sed 's/[^A-Za-z0-9]/-/g' <<<"$CANCCU_HOME/leader")
+mkdir -p "$lt"
+c() { printf '{"type":"assistant","timestamp":"%s","costUSD":%s,"message":{"id":"%s"}}\n' "$@"; }
+{ c 2030-11-05T10:00:00.000Z 1.25 m1; c 2030-11-05T11:00:00.000Z 0.25 m2; c 2030-11-03T11:00:00.000Z 0.50 m3
+  echo 'not json'; echo '{"type":"user","timestamp":"2030-11-05T11:00:00.000Z"}'; } > "$lt/a.jsonl"
+out=$(PATH="$fb:$PATH" "$root/bin/canccu-status" --costs 2>&1)
+ok "leader: its cost per day, newest first" grep -qF 'leader per day: 2030-11-05 $1.50 · 2030-11-03 $0.50' <<<"$out"
+out=$(PATH="$fb:$PATH" "$root/bin/canccu-status" --costs --since 2030-11-04 2>&1)
+ok "leader: --since leaves the earlier days out" grep -qF 'leader per day: 2030-11-05 $1.50' <<<"$out"
+ok "… and says no other" not grep -qF 2030-11-03 <<<"$out"
+printf '{"type":"assistant","timestamp":"2030-11-05T10:00:00.000Z","message":{"id":"m9","usage":{"input_tokens":5}}}\n' > "$lt/a.jsonl"
+out=$(PATH="$fb:$PATH" "$root/bin/canccu-status" --costs 2>&1)
+ok "leader: transcripts without a cost in them → said, pointing to --kpi" grep -qF 'leader: transcripts found, no cost in them (canccu-status --kpi has the tokens)' <<<"$out"
+
 echo "canccu-costs tests: $npass passed, $nfail failed"
 (( nfail == 0 ))

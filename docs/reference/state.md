@@ -120,16 +120,11 @@ the rest were added after them. `-` is an unknown value.
 | 8 | session | `fresh` or `resumed` |
 | 9–12 | tokens | Input, output, cache read and cache write tokens, from the final `result` event's `usage` |
 | 13–14 | window | The 5-hour window's utilization (%) before and after the run, only with `USAGE_WINDOW_DELTA=1` ([`config-steps.md`](config-steps.md)); after: `-` when the run's own stream reported no reading |
-| 15 | outcome | `k=v` fields joined by `,`, filled in by the dispatcher when it reaps the run: `pr=<n>` or `pr=none` and `ci=green`, `ci=red` or `ci=rerun-green` (a worker's run; rerun-green: green after the one rerun of its failed jobs, a flaky check) with `ci_wait=<s>`, the seconds from the check's start (`check_at`) to CI settling; `verdict=pass`, `changes`, `none` or `void`, `blocking=<n>`, `nonblocking=<n>` (a review or fix-check: its top-level list items under "Blocking" and under "Non-blocking", an estimate; in a `changes` file with no "Blocking" heading, the items before "Non-blocking" block); `answer=answered`, `escalate` or `none`; `rounds=<n>` (the unit's fix runs so far). The engine writes the first fields itself when the run ends: `test_secs=<s>` and `tests=<n>`, the seconds from each of the run's Bash calls of `TEST_CMD` ([`rules.md`](rules.md)) to its result, summed, and their count (only when it made one) |
+| 15 | outcome | `k=v` fields joined by `,`, filled in by the dispatcher when it reaps the run: `pr=<n>` or `pr=none` and `ci=green`, `ci=red` or `ci=rerun-green` (a worker's run; rerun-green: green after the one rerun of its failed jobs, a flaky check) with `ci_wait=<s>`, the seconds from the check's start (`check_at`) to CI settling; `verdict=pass`, `changes`, `none` or `void`, `blocking=<n>`, `nonblocking=<n>` (a review or fix-check: its top-level list items under "Blocking" and under "Non-blocking", an estimate; in a `changes` file with no "Blocking" heading, the items before "Non-blocking" block); `answer=answered`, `escalate` or `none`; `rounds=<n>` (the unit's fix runs so far) and `mode=full`, `light` (a full review of a head that was light) or `fix-check` (a review or fix-check). The engine writes the first fields itself when the run ends: `test_secs=<s>` and `tests=<n>`, the seconds from each of the run's Bash calls of `TEST_CMD` ([`rules.md`](rules.md)) to its result, summed, and their count (only when it made one) |
 | 16 | secs | The run's wall seconds, start to end; `-`: unknown. Lines written before it have 15 columns, and every reader takes both |
 
 `canccu-status --spend` reads it with `merged.log`: the cost of every merged PR (its unit's runs,
 lost ones included, its reviews and fix-checks, its answerers), grouped by model and run type,
 then the same over all merged PRs.
 
-`canccu-status --costs [--since DATE] [--top N]` sums the same logs without any state of its own:
-the cost by run type, the `N` (default 5) most expensive issues with their fix rounds, and the
-cost by kind (`COST_KINDS` in the rules, [`rules.md`](rules.md)). A review or fix-check counts for
-the issue whose PR merged; one for a PR not merged yet is listed as `PR <n>`. A unit not merged
-yet has no PR title in the logs, so its kind is `other`. The daily digest has a `Cost today` line
-with the last 24 h by kind, and a line for each issue over `COST_ROUNDS_ALERT` fix rounds.
+`canccu-status --costs` and the digest's cost section: [`costs.md`](costs.md).

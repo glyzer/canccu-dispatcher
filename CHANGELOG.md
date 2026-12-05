@@ -6,6 +6,10 @@ Every release of canccu-dispatcher, newest first. The version is in `VERSION`;
 
 ## Unreleased
 
+- Cost report (#390): `canccu-status --costs` ends with the cost per merged unit by run type, with
+  reviews split by mode (`full`, `light`, `fix-check`; a review's spend line now has `mode=`, an
+  old one counts as `full`) and the leader's cost per day from its transcripts.
+
 ## [1.0.0] — 2026-12-02
 
 Release 1.0: step 8's fixes from the whole-product review, the install and how-it-works docs, and
