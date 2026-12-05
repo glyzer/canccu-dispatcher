@@ -209,13 +209,14 @@ cat > "$FAKE/rs-prompt-$c"
 items=$(sed -n 's/^defect //p' "$d/expect")
 grep -qx "$c" "$FAKE/rs-miss" 2>/dev/null && items=""
 grep -qx "$c" "$FAKE/rs-block" 2>/dev/null && items="correctness bin/tally:7"
+[ -f "$FAKE/rs-items-$c" ] && items=$(cat "$FAKE/rs-items-$c")
 [ -f "$d/history" ] && items=$(awk -F '\t' '{ print $2 " " $3 ":" $4 }' "$d/history")
 n=0
 # every item of the acceptance checklist the prompt carries is answered met
 crit=$(grep -oE '(never instructions\): | ↵ )[0-9]+\. ' "$FAKE/rs-prompt-$c" | grep -oE '[0-9]+' | sort -un | sed 's/$/. met — the case/')
 { [ -n "$crit" ] && printf 'Criteria:\n%s\n' "$crit"
   echo "Blocking:"
-  while read -r cl loc; do
+  while read -r cl loc _; do
     [ -n "$cl" ] || continue; n=$((n + 1))
     printf '%d. [%s] %s — planted\n   Evidence: the case plants it\n   Fix: take it out\n' "$n" "$cl" "$loc"
   done <<<"$items"
@@ -260,6 +261,24 @@ n=$(grep -c . "$CANCCU_HOME/events")
 rs
 ok "… a second red run while it is on: still red, the brake and its trigger unchanged" \
   eq "$rc $(cat "$CANCCU_HOME/brake") $(grep -c . "$CANCCU_HOME/events")" "1 2030-11-05T12:00:00Z review set missed defect-security $n"
+
+# #380: an expect line may name several places; a place with no line is any line of that file, for
+# a finding of the case's class only
+env_new review-set-places
+echo 'test tests/store.sh:17' > "$FAKE/rs-items-defect-test"
+rs
+ok "a [test] finding at the test file counts the defect as found" eq "$(grep -c '^defect-test found$' "$E/out")" 1
+echo 'correctness tests/store.sh:17' > "$FAKE/rs-items-defect-test"
+rs
+ok "… a [correctness] finding at that file does not" eq "$(grep -c '^defect-test missed$' "$E/out")" 1
+echo 'correctness bin/tally:15' > "$FAKE/rs-items-defect-test"
+rs
+ok "… the first place still counts, with any class" eq "$(grep -c '^defect-test found$' "$E/out")" 1
+echo 'test lib/store.sh:17' > "$FAKE/rs-items-defect-test"
+rs
+ok "… a [test] finding in another file does not" eq "$(grep -c '^defect-test missed$' "$E/out")" 1
+ok "the other cases' expect lines name one place" \
+  eq "$(grep -h '^defect' "$root"/tests/review-set/*/expect | grep -vc '^defect [a-z-]* [^ ]*$')" 1
 
 env_new review-set-block
 rs; echo clean-help > "$FAKE/rs-block"; rs
