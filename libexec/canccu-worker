@@ -66,14 +66,10 @@ WORKER_RULES='Never match your own command line: pgrep -f / pkill -f with text t
 lock="" errf="" sumf="" stallf="" cpid="" wpid="" run_repo="" run_key="" spend_logged="" run_tmp="" run_tmux="" run_model="" run_session="" run_t0=0
 # spend_unknown: a run killed (canccu-stop, worker --kill) before its report still cost money: its
 # spend.log line has the cost "?" (the TERM trap; once, never after report wrote one)
-spend_unknown() {
-  [ -n "$run_key" ] && [ -z "$spend_logged" ] || return 0
-  spend_logged=1
-  spend_line "$run_repo" "$run_key" "?"
-}
+spend_unknown() { [ -n "$run_key" ] && [ -z "$spend_logged" ] || return 0; spend_logged=1; spend_line "$run_repo" "$run_key" "?"; }
 
-# window_now: the 5-hour window's utilization (%) in this project's usage.json, only when this run's
-# own stream wrote it (an older reading says nothing about the run); a passed reset reads 0
+# window_now: the 5-hour window's utilization (%) in usage.json, only when this run's own stream
+# wrote it (an older reading says nothing about the run); a passed reset reads 0
 window_now() {
   guard 10 jq -r --argjson t0 "$run_t0" --argjson now "$(date +%s)" '
     (.info.unifiedWindows.five_hour // {}) as $w
@@ -83,13 +79,11 @@ window_now() {
 }
 
 # spend_line <repo> <key> <cost or ?> [tokens "in out cache-read cache-write"] [outcome]: the run's one
-# spend.log line. The first four columns are the old format, which every reader still parses;
-# the rest: run type, model, effort, session (fresh|resumed), the tokens, the 5-hour window before
-# and after (USAGE_WINDOW_DELTA=1), the outcome (the engine's own fields, the test runs; the
-# dispatcher adds the rest later, spend_note), and the
-# run's wall seconds, "-" for each unknown. The seconds come last, after the outcome, so a reader
-# of the first 15 columns reads old and new lines alike. Under .spend.lock, which spend_note's
-# rewrite of the file holds too.
+# spend.log line. The first four columns are the old format, which every reader still parses; the
+# rest: run type, model, effort, session (fresh|resumed), the tokens, the 5-hour window before and
+# after (USAGE_WINDOW_DELTA=1), the outcome (the engine's own fields, the test runs; the dispatcher
+# adds the rest later, spend_note) and the run's wall seconds ("-": unknown), last, so a reader of
+# the first 15 columns reads old and new lines alike. Under .spend.lock, which spend_note holds too.
 spend_line() {
   local tok=${4:-- - - -} before=- after=- secs=- t end
   if [ "${WORKER_WINDOW_DELTA:-0}" = 1 ]; then before=${WORKER_WINDOW_BEFORE:--} after=$(window_now); fi
@@ -106,16 +100,13 @@ spend_line() {
 run() {
   local repo=$1 key=$2 turns=$3 cost=$4 mins=$5 model=$6 prompt dir=$8 sources=${9:-} keep=${10:-0}
   local fresh=${11:-0} effort=${12:-}
-  local readable=1
-  prompt=$(cat "$7" 2>/dev/null) || readable=0; rm -f "$7"   # the spawn's file: read once
+  prompt=$(cat "$7" 2>/dev/null) || prompt=; rm -f "$7"   # the spawn's file: read once
   [ -n "$effort" ] && WORKER_EFFORT=$effort   # the flag wins over the environment
   local base="$WORKERS_DIR/$repo-$key" started=$SECONDS note="" sid stop="" rc=0 how=fresh
-  # claude on an empty prompt would run on nothing and cost money: a crash, said in the log
-  if (( ! readable )) || [ -z "$prompt" ]; then
-    echo "could not read the prompt file $7: the run did not start" >> "$base.log"
+  # an empty prompt would run claude on nothing, for money: a crash, said in the log
+  [ -n "$prompt" ] || { echo "could not read the prompt file $7: the run did not start" >> "$base.log"
     report "$repo" "$key" "" "crashed (no prompt)" 0 "?" 0 "The prompt file could not be read: nothing ran." fresh
-    rm -f "$base.lock"; return 0
-  fi
+    rm -f "$base.lock"; return 0; }
   lock="$base.lock" errf="$WORKERS_DIR/.$repo-$key.err" sumf="$WORKERS_DIR/.$repo-$key.sum"
   stallf="$WORKERS_DIR/.$repo-$key.stall" run_repo=$repo run_key=$key run_model=$model run_t0=$(date +%s)
   # no credential reaches claude, whatever the tmux server's environment holds
