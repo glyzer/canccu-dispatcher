@@ -181,9 +181,12 @@ user_comments() {
   while IFS=$'\t' read -r t u; do
     [ -n "$t" ] || continue
     told=$CANCCU_HOME/.warned-live-comment-$n-$t; [ -e "$told" ] && told=1 || told=0
+    # the mark (warn_once) comes after the comment: a failed one is tried again next pass
+    if ! (( told || ${CANCCU_DRY:-0} )); then
+      comment_issue "$n" "Your comment at $t came while a run was alive under the same login and was not taken; post it again once the run ends." >/dev/null || continue
+    fi
     warn_once "live-comment-$n-$t" "#$n: a comment by $USER_LOGIN at $t was posted while a run was alive; not taken as the product owner's answer" >/dev/null
     (( told || ${CANCCU_DRY:-0} )) && continue
-    comment_issue "$n" "Your comment at $t came while a run was alive under the same login and was not taken; post it again once the run ends." >/dev/null
     feed_open "live-$n-$t" po ask live-comment "$n" "${pr:--}" "$u" "#$n: your comment at $t came while a run was alive and was not taken; post it again"
   done < <(jqr '.[] | select(.live) | [.createdAt, (.url // "")] | @tsv' <<<"$j")
   # an ask no closed line settles stays open for ever (notify_unit_open): a comment taken after it settles it
