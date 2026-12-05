@@ -13,8 +13,7 @@ with the last 24 h by kind, and a line for each issue over `COST_ROUNDS_ALERT` f
 
 After those, the report ends with the cost per merged unit: the cost of each run type divided by
 the merged units that have runs in the period, with the reviews split by their `mode`
-(`review:full`,
-`review:light`, `review:fix-check`; the step's `deep` review has its own run type). A review line
+(`review:full`, `review:light`, `review:fix-check`; the step's `deep` review has its own run type). A review line
 with no `mode=` (written before it existed) counts as `full`, and the report says how many there
 were. Its last line is the leader's cost per day, the sum of the `costUSD` of the transcripts
 `canccu-status --kpi` reads, newest first, for the days since `--since`. It says so when there are
