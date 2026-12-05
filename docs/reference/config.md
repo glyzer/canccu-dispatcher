@@ -81,6 +81,7 @@ runs' models in [`config-runs.md`](config-runs.md).
 | `TELEGRAM_USER_ID` | empty | The product owner's Telegram user id: only their replies, in an open topic, reach the inbox; empty: no reply is read. Locked |
 | `TELEGRAM_TOKEN_FILE` | `$HOME/.config/canccu/telegram-token` | The bot token, mode 600, outside every repo; only the dispatcher's `curl` reads it, on stdin. Not settable with `config set` |
 | `LEADER` | `off` | `on`: the owner rule gives a leader the waiting items that are not the product owner's ([`leader.md`](leader.md#the-owner-of-a-waiting-item)); `canccu-init --leader` sets it with the kit. Locked |
+| `LEADER_MODEL` | empty | The leader session's model: `canccu-up` starts it with `--model <it>`; empty: the account's default. Both host profiles set `claude-sonnet-5-5` ([`hosts.md`](hosts.md)). Locked |
 | `LEADER_ACCEPTS` | `none` | `technical`: the leader owns the accepts the rule does not give the product owner. Locked |
 | `LEADER_ACCEPTS_HIGH_RISK` | `0` | `1`: … a high-risk one too. Locked |
 | `REVIEW_BRAKE` | `auto` | `auto`: the escaped-defect trigger engages the review brake ([`reviews.md`](review-depth.md#the-review-brake)); `off`: it never engages by itself. Locked |

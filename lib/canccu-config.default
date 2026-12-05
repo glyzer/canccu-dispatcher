@@ -179,6 +179,7 @@ NOTIFY_REMIND_H=0           # an item open longer than this many hours is listed
 # the leader (an optional AI session that watches the project): which waiting items are its, and
 # not the product owner's (docs/reference/leader.md). LEADER=off: every item is the product owner's
 LEADER=off                  # on or off
+LEADER_MODEL=                # the leader session's --model; empty: the account's default
 LEADER_ACCEPTS=none         # technical or none: the accepts the owner rule gives the leader
 LEADER_ACCEPTS_HIGH_RISK=0  # 1: a high-risk accept is the leader's too (LEADER_ACCEPTS=technical)
 # the review brake (docs/reference/reviews.md): reviews block as before Q1 again when the escaped
