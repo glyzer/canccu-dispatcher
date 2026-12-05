@@ -401,11 +401,14 @@ ok "… pause_holds is true (an upgrade), the paused file alone does not hold (t
 
 # a cleanup that fails logs one line per tree, not one per file (#320)
 env_new rm-tree
-mkdir -p "$E/rb" "$E/tree"
+mkdir -p "$E/rb" "$E/tree/sub"; touch "$E/tree/a" "$E/tree/sub/b" "$E/tree/sub/c"
 printf '#!/bin/sh\ni=0; while [ $i -lt 1000 ]; do echo "rm: cannot remove '"'"'f$i'"'"': Permission denied" >&2; i=$((i+1)); done; exit 1\n' > "$E/rb/rm"; chmod +x "$E/rb/rm"
 PATH="$E/rb:$PATH" lib eval "rm_tree '$E/tree' 2>&1" > "$E/out"; rc=$?
-ok "rm_tree: 1000 errors → one line that counts them, names the tree and the first" \
-  eq "$rc $(wc -l < "$E/out") $(grep -c "could not remove 1000 files under $E/tree (first: rm: cannot remove 'f0': Permission denied)" "$E/out")" "1 1 1"
+ok "rm_tree: 1000 errors → one line that counts the files left (3), names the tree and the first" \
+  eq "$rc $(wc -l < "$E/out") $(grep -c "could not remove 3 files under $E/tree (first: rm: cannot remove 'f0': Permission denied)" "$E/out")" "1 1 1"
+printf '#!/bin/sh\nexit 1\n' > "$E/rb/rm"
+PATH="$E/rb:$PATH" lib eval "rm_tree '$E/tree' 2>&1" > "$E/out"
+ok "… a failure that says nothing: no empty \"first\"" eq "$(cat "$E/out")" "could not remove 3 files under $E/tree"
 ok "the run rules ask containers to run as the host user (their files stay removable)" \
   grep -q -- '--user "$(id -u):$(id -g)"' "$root/libexec/canccu-worker"
 
