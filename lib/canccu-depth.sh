@@ -88,13 +88,21 @@ count_from() {
   else echo "$base"; fi
 }
 # own_commit_stats <base> <head> [paths...]: git log --numstat of the PR's own commits in base..head:
-# no merge commit and nothing from main, so a merge of main counts no line, resolved conflict or
-# not (#336). Summed per commit: a line two commits change counts twice (a full review too many,
-# never one missed).
+# nothing from main, so a merge of main counts no line, resolved conflict or not (#336). A merge of
+# any other branch is the PR's own and counts as its diff against its first parent: the lines
+# resolved by hand in it are the PR's. Summed per commit: a line two commits change counts twice (a
+# full review too many, never one missed).
 own_commit_stats() {
-  local s
-  s=$(guard 30 git -C "$CLONE" -c core.quotePath=off log --no-merges --numstat --no-renames --format= "$1..$2" "^origin/$BASE_BRANCH" -- "${@:3}" 2>/dev/null) || return 1
-  awk NF <<<"$s"
+  local s skip="" m p p2 rest
+  # a merge of main: one parent main already holds
+  while read -r m _ p2 rest; do
+    for p in $p2 $rest; do
+      guard 20 git -C "$CLONE" merge-base --is-ancestor "$p" "origin/$BASE_BRANCH" 2>/dev/null && { skip+=" $m"; break; }
+    done
+  done < <(guard 30 git -C "$CLONE" rev-list --merges --parents "$1..$2" "^origin/$BASE_BRANCH" 2>/dev/null)
+  s=$(guard 30 git -C "$CLONE" -c core.quotePath=off log --diff-merges=first-parent --numstat --no-renames --format=@%H "$1..$2" "^origin/$BASE_BRANCH" -- "${@:3}" 2>/dev/null) || return 1
+  awk -v skip="$skip" 'BEGIN { n = split(skip, a, " "); for (i = 1; i <= n; i++) bad[a[i]] = 1 }
+    /^@/ { drop = (substr($0, 2) in bad); next } NF && !drop' <<<"$s"
 }
 # change_stats <from> <head> [paths...]: git diff --numstat of the change. --no-renames: a file moved
 # out of a gated or risky path counts by its old path too
