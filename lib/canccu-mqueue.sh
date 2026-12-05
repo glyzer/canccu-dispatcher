@@ -71,7 +71,8 @@ queue_kick() {
 
 # gate_rerun <n> <pr> <head>: the review gate's newest run on the armed, passed head was cancelled (a
 # body edit's run cancelled it, or a rerun raced it): the required check stays red and auto-merge
-# waits until MERGE_WAIT_MIN for nothing. That run reruns, once per head (gate_rerun): a second cancel
+# waits until MERGE_WAIT_MIN for nothing. "Newest" is the highest run id, as GitHub counts it, never
+# the latest completedAt: a rerun of an older run can finish after the cancelled newer one (#388). That run reruns, once per head (gate_rerun): a second cancel
 # is someone's, and MERGE_WAIT_MIN still bounds the wait. 1: nothing to rerun.
 gate_rerun() {
   local n=$1 pr=$2 head=$3 ids id
@@ -81,8 +82,9 @@ gate_rerun() {
     | .[] | select(.number == $p) |
     [ .statusCheckRollup[]? | { n: (.name // .context), c: ((.conclusion // .state // "") | ascii_upcase),
         t: (.completedAt // .startedAt // ""), u: (.detailsUrl // .targetUrl // "") }
+      | .id = ((.u | capture("/actions/runs/(?<i>[0-9]+)/").i // "0") | tonumber)
       | select(.n as $x | $ig | index($x)) ]
-    | group_by(.n) | map(max_by(.t)) | .[] | select(.c == "CANCELLED")
+    | group_by(.n) | map(max_by([.id, .t])) | .[] | select(.c == "CANCELLED")
     | .u | capture("/actions/runs/(?<id>[0-9]+)/").id // empty' <<<"$PRS" | sort -u)
   [ -n "$ids" ] || return 1
   st_set "$n" gate_rerun="$head"

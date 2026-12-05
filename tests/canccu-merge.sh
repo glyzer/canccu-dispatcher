@@ -127,6 +127,21 @@ ok "… the same head, still cancelled → no second rerun, one log line" \
 gatenv gate-success SUCCESS
 dispatch --once
 ok "the newest gate run passed → no rerun" eq "$(grep -c '^run rerun' "$FAKE/gh.log")" 0
+# PR #383's rollup (#388): the cancelled run (the higher run id: created last) ended before the
+# passing one, which was a rerun of an older run; GitHub still counts the highest id, so the PR sat BLOCKED
+env_new gate-replay383
+{ issue 5 in-progress; } | issues
+pr 50 5 $HA green | jq '.autoMergeRequest = {enabledAt: "2030-11-05T11:50:00Z"}
+  | .statusCheckRollup += [
+      {name: "review-gate", status: "COMPLETED", conclusion: "SUCCESS", startedAt: "2030-11-05T11:00:07Z", completedAt: "2030-11-05T11:00:24Z",
+       detailsUrl: "https://github.com/example-org/web/actions/runs/46700264818/job/142844412270"},
+      {name: "review-gate", status: "COMPLETED", conclusion: "CANCELLED", startedAt: "2030-11-05T11:00:00Z", completedAt: "2030-11-05T11:00:05Z",
+       detailsUrl: "https://github.com/example-org/web/actions/runs/46703826227/job/143234235925"}]' | prs
+state 5 phase=merging pr=50 merge_sha=$HA pass_sha=$HA how=accepted "merge_at=$((NOW - 600))"
+json ok.json '{}'; route 'run rerun *' ok.json
+dispatch --once
+ok "#383's rollup: the highest-id gate run cancelled, a passing one completed later → the cancelled one rerun" \
+  eq "$(grep -c '^run rerun' "$FAKE/gh.log") $(grep -c '^run rerun 46703826227 ' "$FAKE/gh.log")" "1 1"
 gatenv gate-running "" "" IN_PROGRESS
 dispatch --once
 ok "a gate run still running → no rerun" eq "$(grep -c '^run rerun' "$FAKE/gh.log")" 0
