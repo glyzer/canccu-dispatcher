@@ -23,7 +23,6 @@ comment_issue_url() {
 issue_url() { local l; l=$(lead_of "$1"); [ -n "$l" ] && echo "https://github.com/$REPO/issues/$l"; return 0; }
 pr_url() { echo "https://github.com/$REPO/pull/$1"; }
 its_url() { [ -n "${1:-}" ] && printf ' · %s' "$1"; return 0; }
-comment_pr() { mut gh pr comment "$1" -R "$REPO" --body "$(home_tilde "$2")"$'\n\n'"$CANCCU_MARK"; }
 edit_issue() { local n; n=$(lead_of "$1"); shift; [ -n "$n" ] || return 0; mut gh issue edit "$n" -R "$REPO" "$@"; }
 # needs_work_from_pr <K> <pr>: a `needs-work` the user put on the unit's PR moves to its lead
 # issue, so every later check (run reservation, comments since, removal) reads one label. This
