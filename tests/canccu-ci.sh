@@ -144,7 +144,6 @@ ok "the review-gate script equals the template" cmp -s .github/scripts/review-ga
 ok "… both scripts are executable" eval '[ -x .github/scripts/review-gate ] && [ -x "$TR/scripts/review-gate" ]'
 ok "the template's self-test passes" eval '"$TR/scripts/review-gate" --self-test > "$T/st" 2>&1'
 ok "… and runs every case" eq "$(grep -c '^ok ' "$T/st") $(grep -c '^FAIL' "$T/st")" "$(grep -c '^ok ' "$T/st") 0"
-ok "the gate workflow runs the self-test" grep -qF '.github/scripts/review-gate --self-test' "$TR/workflows/review-gate.yml"
 # #369: a body edit (the accept form) no longer cancels the gate's run of another head; the group is per head
 for f in "$W/review-gate.yml" "$TR/workflows/review-gate.yml"; do
   ok "${f#"$root"/}: the gate's concurrency group includes the head sha" \
@@ -176,6 +175,48 @@ ok "gate rerun: every run of the head is re-run, oldest first, not another branc
 ok "… each one waited for before the next" \
   eq "$(grep -E '^(run rerun|api repos/example-org/web/actions/runs/)' "$rr/gh.log" | sed -E 's/ (-R|--jq) .*//' | tr '\n' '|')" \
   "run rerun 11|api repos/example-org/web/actions/runs/11|run rerun 12|api repos/example-org/web/actions/runs/12|"
+
+# #405: the gate job's run steps, in order, in a PR checkout whose own script always passes
+gj=$T/gatejob; mkdir -p "$gj/bin" "$gj/tmp"
+awk -v d="$gj" '/^  rerun-on-verdict:/ { exit }
+  /^        run: / { n++; f = d "/step" n; if ($2 == "|") r = 1; else { sub(/^        run: /, ""); print > f }; next }
+  r && /^          / { print substr($0, 11) > f; next } { r = 0 }' "$TR/workflows/review-gate.yml"
+rm -f "$gj/step1" # the merge queue notice
+cat > "$gj/bin/gh" <<'GH'
+#!/usr/bin/env bash
+case "$*" in
+  *"/issues/50/comments") cat "$GJ/comments.json" ;;
+  *"/issues/50/timeline") echo '[]' ;;
+  *"/pulls/50 "*) echo "$HEAD_SHA" ;;
+esac
+GH
+chmod +x "$gj/bin/gh"
+gg() { git -C "$gj/repo" -c user.name=octo -c user.email=octo@example.com -c commit.gpgsign=false "$@" >/dev/null 2>&1; }
+git init -q "$gj/repo"; gg checkout -b main
+echo x > "$gj/repo/x"; gg add .; gg commit -m root; bare=$(git -C "$gj/repo" rev-parse HEAD)
+mkdir -p "$gj/repo/.github/scripts"; cp "$TR/scripts/review-gate" "$gj/repo/.github/scripts/"
+gg add .; gg commit -m gate; base=$(git -C "$gj/repo" rev-parse HEAD)
+gg checkout -b pr
+printf '#!/bin/sh\necho "the PR script ran"\n' > "$gj/repo/.github/scripts/review-gate"
+gg commit -am "own gate"; head=$(git -C "$gj/repo" rev-parse HEAD)
+# gaterun <base sha> <verdict word>: the steps as Actions runs them, stopping at the first failure
+gaterun() {
+  local s
+  jq -n --arg b "Review verdict: $2 $head" '[{created_at: "2030-01-01T00:00:00Z", user: {login: "review-bot"}, body: $b}]' > "$gj/comments.json"
+  rm -rf "$gj/tmp"; mkdir "$gj/tmp"
+  for s in "$gj"/step*; do
+    (cd "$gj/repo" && GJ=$gj PATH="$gj/bin:$PATH" RUNNER_TEMP=$gj/tmp GITHUB_STEP_SUMMARY='' REPO=example-org/web PR=50 \
+      HEAD_SHA=$head RUN_HEAD=$head BASE_SHA=$1 GATE_BASE=refs/heads/main REVIEWER_LOGIN=review-bot bash -e "$s") || return
+  done > "$gj/out" 2>&1
+}
+ok "gate job: a PR that rewrites the script is judged by the base's: no pass" not gaterun "$base" changes
+ok "… by the base's verdict rules" grep -qF "is 'changes', not 'pass'" "$gj/out"
+ok "… and the PR's script never ran" not grep -qF 'the PR script ran' "$gj/out"
+ok "gate job: a pass verdict passes through the base's script" gaterun "$base" pass
+ok "… after its self-test" grep -qE '^ok +pass on head passes' "$gj/out"
+ok "gate job: a base without the script fails, never falling back to the PR's" not gaterun "$bare" pass
+ok "… and says why" grep -qF 'the base branch has no .github/scripts/review-gate' "$gj/out"
+ok "gate job: the base sha is the PR's base" grep -qxF '          BASE_SHA: ${{ github.event.pull_request.base.sha }}' "$TR/workflows/review-gate.yml"
 
 ok "templates/LICENSE is 0BSD" grep -q 'Zero-Clause BSD' templates/LICENSE
 ok "the templates carry the 0BSD SPDX line" eq "$(grep -l 'SPDX-License-Identifier: 0BSD' "$TR/workflows/review-gate.yml" "$TR/scripts/review-gate" | wc -l)" 2
