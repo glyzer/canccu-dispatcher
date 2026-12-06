@@ -30,6 +30,7 @@ The guides (getting started, install, upgrading, security, …) are in [`../READ
 | [`notify.md`](notify.md) | `NOTIFY`: the Telegram messages, their topics, the replies' inbox, `canccu-notify`, the setup |
 | [`engine.md`](engine.md) | The run engine, untrusted runs, locks |
 | [`state.md`](state.md) | Where the state lives, the state format, a unit's state, colours, the spend log |
+| [`costs.md`](costs.md) | The cost report: by run type, per issue, by kind, per merged unit with reviews by mode, the leader per day |
 | [`project-dir.md`](project-dir.md) | Every file in a project's dir |
 | [`snapshot.md`](snapshot.md) | The status snapshot's schema |
 | [`monitor.md`](monitor.md) | canccu-monitor's layout and self-test |

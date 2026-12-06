@@ -5,7 +5,8 @@
 # and keeps no state of its own. docs/reference/state.md ("The spend log").
 
 # costs_runs <since epoch>: one line per run of this repo that ended since then, tab-separated:
-# unit, run type, cost ("?" for a lost run), PR title, kind. A review or fix-check (key review-<pr>) belongs
+# unit, run type, cost ("?" for a lost run), PR title, kind, merged (1 when the unit's PR merged), mode
+# (of a review: full, light, fix-check, or "old" when its outcome has none; else empty). A review or fix-check (key review-<pr>) belongs
 # to the unit whose PR merged (merged.log); an answerer (answer-<K>) to K. A unit not merged yet has
 # no title here (the log keeps none), so it falls under no kind but "other". The title is the
 # merged PR's (merged.log keeps no issue title; the report stays offline); the kind comes from
@@ -18,11 +19,13 @@ costs_runs() {
     !spend { if ($2 != "" && $3 != "") { unit[$3] = $2; title[$2] = $5 } next }
     $2 != r || $1 < since { next }
     {
-      k = $3
+      k = $3; rev = (k ~ /^review-/)
       if (k ~ /^review-/) { p = substr(k, 8); k = (p in unit) ? unit[p] : "PR " p }
       else if (k ~ /^answer-/) k = substr(k, 8)
       ty = ($5 == "" ? "-" : $5)
-      print (k ~ /^[0-9]+$/ ? "#" k : k), ty, $4, (k in title ? title[k] : "")
+      mode = ""
+      if (rev) { mode = "old"; if (match($15, /(^|,)mode=[a-z-]+/)) { mode = substr($15, RSTART, RLENGTH); sub(/^,?mode=/, "", mode) } }
+      print (k ~ /^[0-9]+$/ ? "#" k : k), ty, $4, (k in title ? title[k] : ""), (k in title ? 1 : 0), mode
     }' "$m" spend=1 "$s")
   [ -n "$runs" ] || return 0
   kinds=$(costs_kinds)
@@ -36,7 +39,7 @@ costs_runs() {
   # environment string over 128 KiB keeps awk from starting
   awk -F '\t' -v OFS='\t' '
     !r { if ($1 != "" && !($1 in kind)) kind[$1] = $2; next }
-    { print $1, $2, $3, $4, ($4 != "" && ($4 in kind)) ? kind[$4] : "other" }' <(printf '%s' "$map") r=1 <(printf '%s\n' "$runs")
+    { print $1, $2, $3, $4, ($4 != "" && ($4 in kind)) ? kind[$4] : "other", $5, $6 }' <(printf '%s' "$map") r=1 <(printf '%s\n' "$runs")
 }
 
 # costs_kinds: COST_KINDS (rules: "<name>=<regex>;<name>=<regex>", grep -iE on the PR title) as
@@ -94,6 +97,14 @@ costs_report() {
       if (ty == "fix") rounds[u]++
       if ($4 != "") utitle[u] = $4
       ukind[u] = $5
+      if ($6) {
+        lb = ($7 != "" ? "review:" ($7 == "old" ? "full" : $7) : ty)
+        if ($7 == "old") nomode++
+        if (!(lb in mcost)) { mord[++nm] = lb; mcost[lb] = 0 }
+        if (c ~ /^[0-9]+(\.[0-9]+)?$/) mcost[lb] += c
+        mruns[lb]++
+        if (!(u in munit)) { munit[u] = 1; nmu++ }
+      }
     }
     END {
       printf "costs (%s) · %s · %d run%s%s\n", label, money(total), n, (n == 1 ? "" : "s"), (lost ? sprintf(" (%d lost, so at least)", lost) : "")
@@ -111,7 +122,27 @@ costs_report() {
       by_kind()
       print "by kind:"
       for (i = 1; i <= nkk; i++) printf "  %-16s %4d issue%s  %9s\n", kord[i], kn[kord[i]], (kn[kord[i]] == 1 ? " " : "s"), money(kcost[kord[i]])
+      if (nmu) {
+        printf "cost per merged unit (%d merged unit%s):\n", nmu, (nmu == 1 ? "" : "s")
+        for (i = 1; i <= nm; i++) printf "  %-17s %9s %4d run%s\n", mord[i], money(mcost[mord[i]] / nmu), mruns[mord[i]], (mruns[mord[i]] == 1 ? "" : "s")
+        if (nomode) printf "%d review%s had no mode: counted as full\n", nomode, (nomode == 1 ? "" : "s")
+      }
     }' <<<"$runs"
+  costs_leader "$since"
+}
+
+# costs_leader <since epoch>: the leader's cost per day (newest first, from the days since then):
+# the sum of the costUSD of its transcripts (leader_transcripts), or why there is none
+costs_leader() {
+  local d files day; d=$(leader_transcripts)
+  files=$(compgen -G "$d/*.jsonl" 2>/dev/null) || { echo "leader: no transcripts found"; return 0; }
+  day=$(date -u -d "@${1:-0}" +%F)
+  # shellcheck disable=SC2086  # the file names hold no spaces: claude names them by session id
+  jq -Rr 'fromjson? | select(type == "object" and (.costUSD | type) == "number") | "\((.timestamp // "")[:10])\t\(.costUSD)"' $files 2>/dev/null |
+    awk -F '\t' -v since="$day" '$1 >= since { c[$1] += $2; n++ }
+      END { if (!n) { print "leader: transcripts found, no cost in them (canccu-status --kpi has the tokens)"; exit }
+            for (k in c) print k, c[k] | "sort -r"; close("sort -r") }' |
+    awk '/^leader:/ { print; next } { s = s (s == "" ? "leader per day: " : " · ") $1 sprintf(" $%.2f", $2) } END { if (s != "") print s }'
 }
 
 # costs_digest: the digest's section: today's (24 h) cost by kind, and a line per issue with more

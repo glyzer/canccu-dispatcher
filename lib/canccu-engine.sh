@@ -134,8 +134,9 @@ rm_tree() {
   [ -e "$1" ] || return 0
   chmod -R u+w "$1" 2>/dev/null
   err=$(rm -rf --one-file-system "$1" 2>&1) && return 0
-  n=$(grep -c . <<<"$err")
-  echo "could not remove $n files under $1 (first: $(head -1 <<<"$err"))" >&2
+  # what is left, not rm's stderr lines: "Directory not empty" lines are no files
+  n=$(find "$1" ! -type d 2>/dev/null | wc -l)
+  echo "could not remove $n files under $1${err:+ (first: $(head -1 <<<"$err"))}" >&2
   return 1
 }
 
@@ -145,8 +146,8 @@ rm_tree() {
 # dir is a short one under /tmp, not in the run's temp dir: a unix socket path holds 107 bytes at
 # most, which workers/tmp/<repo>-<key>.<pid>/tmux-<uid>/default can pass. The run's temp dir names
 # it in .tmux, so the sweep ends the server of a run killed before its EXIT trap.
-# run_tmux_start [run_tmp]: TMUX_TMPDIR a new dir of the run's own, in the global run_tmux. TMUX goes too: a client inside
-# a pane (the run's window) takes TMUX's socket before TMUX_TMPDIR.
+# run_tmux_start [run_tmp]: TMUX_TMPDIR a new dir of the run's own, in the global run_tmux. TMUX
+# goes too: a client inside a pane (the run's window) takes TMUX's socket before TMUX_TMPDIR.
 run_tmux_start() {
   unset TMUX TMUX_PANE
   run_tmux=$(mktemp -d /tmp/canccu-tmux.XXXXXX) || { run_tmux=""; return 1; }

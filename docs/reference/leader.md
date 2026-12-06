@@ -54,8 +54,9 @@ starts no leader: the pane stays `lead`, a plain `claude` in `~/code` (your own 
 ## The leader's brief
 
 A fresh leader session starts with `canccu-dispatcher leader brief` ([`commands.md`](commands.md)):
-the `canccu-status` header (version, model, usage, project, runs), the open feed lines for the
-leader and for the product owner under their own headings, the current step and the next 5
+the `canccu-status` header (version, model, usage, project, runs), the open feed lines (not the
+`info` lines) for the leader and for the product owner under their own headings, the current
+step and the next 5
 runnable issues, and the last 10 lines of `actions.log` (what a person or a leader did last,
 [`state.md`](state.md#a-projects-dir)). It is built from the same functions as `canccu-status`
 and is read only: it starts and changes nothing. The leader then follows the feed with

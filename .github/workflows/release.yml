@@ -70,8 +70,8 @@ jobs:
     name: Debian 12 (full)
     runs-on: ubuntu-latest
     # the whole suite on Debian 12's own bash, jq 1.6, tmux, Python 3.11 and git: jq 1.6 starts
-    # about 8 times slower than 1.7, so the run takes about an hour of the 60 minutes it gets, and
-    # each test file gets 20 minutes, not 8. CI runs the short set there on every push instead.
+    # about 8 times slower than 1.7, so the run takes about half an hour of the 60 minutes it gets,
+    # and each test file gets 20 minutes, not 8. CI runs the short set there on every push instead.
     timeout-minutes: 60
     permissions:
       contents: read

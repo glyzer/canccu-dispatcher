@@ -63,6 +63,16 @@ printf 'repo=web\nkey=9\nkind=worker\npid=\nwindow=\n' > "$WORKERS_DIR/web-9.loc
 (cd "$E/wd" && PATH="$fb:$PATH" CODE_ROOT="$E/code" "$root/libexec/canccu-worker" __run web 9 5 1 2 "" "$(pfile)" "$E/wd" "" >/dev/null 2>&1)
 ok "engine: no WORKER_EFFORT → no --effort" not grep -qF -- '--effort' "$FAKE/claude.args"
 
+# #391: a prompt file that is gone starts no claude: the run ends as crashed, with its cause in the log
+: > "$FAKE/claude.args"; rm -f "$WORKERS_DIR/web-9.last" "$WORKERS_DIR/web-9.log"
+printf 'repo=web\nkey=9\nkind=worker\npid=\nwindow=\n' > "$WORKERS_DIR/web-9.lock"
+(cd "$E/wd" && PATH="$fb:$PATH" CODE_ROOT="$E/code" "$root/libexec/canccu-worker" __run web 9 5 1 2 "" "$E/no-such-prompt" "$E/wd" "" >/dev/null 2>&1)
+ok "engine: a missing prompt file starts no claude" eq "$(grep -c . "$FAKE/claude.args")" 0
+ok "… the log names the file" grep -qF "could not read the prompt file $E/no-such-prompt" "$WORKERS_DIR/web-9.log"
+ok "… the run is reported as crashed" grep -q 'crashed (no prompt)' "$WORKERS_DIR/web-9.last"
+ok "… and its lock is gone" not test -e "$WORKERS_DIR/web-9.lock"
+ok "… and one spend line, its cost unknown" grep -qP "\tweb\t9\t\?\t" "$WORKERS_DIR/spend.log"
+
 # ---------------------------------------------------------------- the spend log's columns (#72)
 
 # env_of <header pattern> <var>: the variable in the fake engine's environment for the start whose
@@ -172,10 +182,22 @@ printf '%s\tweb\treview-50\t1.00\treview\t-\thigh\tfresh\t-\t-\t-\t-\t-\t-\t-\n%
 printf 'Blocking:\n1. [correctness] src/a.ts:3 — off by one\n   Evidence: 3 items give 2\n   Fix: use <=\n2. [style] src/b.ts:9 — naming\n   Evidence: x\nNon-blocking:\n- [docs] a.md:1 — wording\nPre-existing: none\nFindings: 2 blocking, 1 non-blocking, 0 pre-existing\nReview verdict: changes %s\n' "$HA" > "$E/rev8.md"
 touch -d "@$NOW" "$E/rev8.md"
 lib spend_review_note 5 50 "$E/rev8.md" "$HA" "$((NOW - 100))"
-ok "note: a review's verdict, its findings left and the rest, the unit's fix rounds" eq "$(grep -P '\treview-50\t' "$WORKERS_DIR/spend.log" | cut -f15)" "verdict=changes,blocking=1,nonblocking=2,rounds=1"
+ok "note: a review's verdict, its findings left and the rest, the unit's fix rounds" eq "$(grep -P '\treview-50\t' "$WORKERS_DIR/spend.log" | cut -f15)" "verdict=changes,blocking=1,nonblocking=2,rounds=1,mode=full"
 touch -d "@$NOW" "$E/rev.md"
 lib spend_review_note 5 50 "$E/rev.md" "$HA" "$((NOW - 100))"
-ok "… a file without the block has no valid verdict; its findings are the estimate" eq "$(grep -P '\treview-50\t' "$WORKERS_DIR/spend.log" | cut -f15)" "verdict=none,blocking=2,nonblocking=2,rounds=1"
+ok "… a file without the block has no valid verdict; its findings are the estimate" eq "$(grep -P '\treview-50\t' "$WORKERS_DIR/spend.log" | cut -f15)" "verdict=none,blocking=2,nonblocking=2,rounds=1,mode=full"
+# #390: the outcome names the review's mode: full, light (a light pass of this head), fix-check
+mkdir -p "$CANCCU_HOME/reviews"
+mode_of() { lib spend_review_note 5 50 "$E/rev.md" "$HA" "$((NOW - 100))"; grep -P '\treview-50\t' "$WORKERS_DIR/spend.log" | cut -f15 | grep -o 'mode=.*'; }
+echo fixcheck > "$CANCCU_HOME/reviews/50.mode"
+ok "note: a fix-check review is mode=fix-check" eq "$(mode_of)" "mode=fix-check"
+echo postpass > "$CANCCU_HOME/reviews/50.mode"
+ok "… and so is a post-pass" eq "$(mode_of)" "mode=fix-check"
+echo review > "$CANCCU_HOME/reviews/50.mode"; echo "$HA" > "$CANCCU_HOME/reviews/50.light"
+ok "… a full review whose head was light is mode=light" eq "$(mode_of)" "mode=light"
+echo other > "$CANCCU_HOME/reviews/50.light"
+ok "… a light mark of another head is mode=full" eq "$(mode_of)" "mode=full"
+rm -f "$CANCCU_HOME/reviews/50.mode" "$CANCCU_HOME/reviews/50.light"
 
 # the dispatcher notes the outcome when it reaps the run, and CI when it checks the PR
 env_new spend-reap

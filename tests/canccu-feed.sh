@@ -353,5 +353,21 @@ ok "… one feed line for the product owner, with the comment's URL" \
 dispatch --once
 ok "… once per comment" eq "$(grep -c 'Your comment at' "$FAKE/gh.log") $(grep -c 'live-comment' "$(EV)")" "1 1"
 
+# #391: the warned mark comes after the comment: a failed comment is tried again on the next pass
+env_new feed-live-comment-fail
+{ issue 5 in-progress,needs-you; } | issues
+state 5 phase=needs-you "ny_at=$((NOW - 7200))"
+printf '%s\tweb\t5\t1.00\tbuild\t-\t-\tfresh\t0\t0\t0\t0\t-\t-\t-\t1800\n' "$((NOW - 3600))" > "$WORKERS_DIR/spend.log"
+json issue5.json "$(jq -n --argjson a "$(comment 2030-11-05T10:45:00Z 'Use port 8080.' | jq '. + {url: "https://github.com/example-org/web/issues/5#issuecomment-7"}')" '{comments: [$a]}')"
+route 'issue view 5 *' issue5.json
+echo 'fail:issue comment' >> "$FAKE/routes"
+dispatch --once
+ok "a live comment whose notice comment failed: no feed line, no mark" \
+  eq "$(cat "$(EV)" 2>/dev/null | grep -c live-comment) $(ls "$CANCCU_HOME"/.warned-live-comment-5-* 2>/dev/null | wc -l)" "0 0"
+grep -vxF 'fail:issue comment' "$FAKE/routes" > "$FAKE/routes.new"; mv "$FAKE/routes.new" "$FAKE/routes"
+dispatch --once
+ok "… the next pass posts it, and the feed line" \
+  eq "$(grep -c '^issue comment 5 .*Your comment at' "$FAKE/gh.log") $(grep -c 'live-comment' "$(EV)")" "2 1"
+
 echo "canccu-feed tests: $npass passed, $nfail failed"
 (( nfail == 0 ))

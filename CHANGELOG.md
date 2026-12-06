@@ -6,6 +6,9 @@ Every release of canccu-dispatcher, newest first. The version is in `VERSION`;
 
 ## Unreleased
 
+- Cost report (#390): `canccu-status --costs` ends with the cost per merged unit by run type, with
+  reviews split by mode (`full`, `light`, `fix-check`; a review's spend line now has `mode=`, an
+  old one counts as `full`) and the leader's cost per day from its transcripts.
 - A merge run on a Max host runs on Sonnet: `hosts/max.conf` sets `MERGE_MODEL=claude-sonnet-5-5`
   (#389, review M7). A host that sets its own `MERGE_MODEL` keeps it.
 - New setting `LEADER_MODEL` (empty: the account's default): `canccu-up` starts the leader with

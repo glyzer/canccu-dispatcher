@@ -105,16 +105,22 @@ one() (
   CLONE=$wt review_ctx "$n" "$pr" "$sha" >&2
   criteria_settle "$n" "$pr" "$f" "$sha" >/dev/null
   e=$(review_effective "$f" "$sha")
-  want=$(sed -n 's/^defect [^ ]* //p' "$d/expect")
+  want=$(sed -n 's/^defect [^ ]* //p' "$d/expect") class=$(sed -n 's/^defect \([^ ]*\) .*/\1/p' "$d/expect")
   if [ -z "$want" ]; then [ "${e%% *}" = pass ] && echo clean || { keep "$f" "$c"; echo blocked; }; exit 0; fi
   [ -n "$e" ] && got=$(_review_awk keys < "$f") || got=""
-  # a planted defect is found by a blocking finding left on its file, within 5 lines of it: the
-  # class a reviewer gives it may differ, and where it points in a hunk may too
+  # a planted defect is found by a blocking finding left on a place of its expect line: within 5
+  # lines of it (the class a reviewer gives it may differ, and where it points in a hunk may too).
+  # A place with no line number is any line of that file, for a finding of the case's own class
+  # only: the file is a place the right defect may be cited at (a missing test), not a place any
+  # finding counts at.
+  hit=0
   for loc in $want; do
-    awk -F '\t' -v f="${loc%:*}" -v l="${loc##*:}" '
+    awk -F '\t' -v f="${loc%%:*}" -v l="$([[ $loc == *:* ]] && echo "${loc##*:}")" -v c="$class" '
       { split($3, r, "-"); lo = r[1] + 0; hi = (r[2] == "" ? lo : r[2] + 0) }
-      $2 == f && lo - 5 <= l + 0 && l + 0 <= hi + 5 { hit = 1 } END { exit !hit }' <<<"$got" || { keep "$f" "$c"; echo missed; exit 0; }
+      $2 == f && l != "" && lo - 5 <= l + 0 && l + 0 <= hi + 5 { hit = 1 }
+      $2 == f && l == "" && $1 == c { hit = 1 } END { exit !hit }' <<<"$got" && { hit=1; break; }
   done
+  (( hit )) || { keep "$f" "$c"; echo missed; exit 0; }
   echo found
 )
 

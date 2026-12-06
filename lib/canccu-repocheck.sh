@@ -35,7 +35,10 @@ _rc_md() {
     else _rc_unknown "$f"; fi
     return 0
   fi
-  text=$(base64 -d <<<"$RC_OUT" 2>/dev/null | grep -E '^#{1,6}[[:space:]]')
+  # the API gives no content for a file over 1 MB: that says nothing of its sections
+  [ -n "$RC_OUT" ] || { RC_ERR="no content: a file over 1 MB?"; _rc_unknown "$f"; return 0; }
+  # a "#" line in a fenced block is a shell comment, not a heading
+  text=$(base64 -d <<<"$RC_OUT" 2>/dev/null | awk '/^[[:space:]]*```/ { fence = !fence; next } !fence' | grep -E '^#{1,6}[[:space:]]')
   while [ $# -ge 2 ]; do
     grep -qF -- "$2" <<<"$text" || _rc "$1" "$f has no section $2: copy it from $s: $RC_DOCS/repo-contract.md"
     shift 2

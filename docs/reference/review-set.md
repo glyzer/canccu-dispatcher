@@ -18,7 +18,7 @@ One directory per case under `tests/review-set/`:
 | `pr.md` | the PR body (PR 8, closing #7) |
 | `base/` | the project before the change: a small shell tool with a documented file format |
 | `diff.patch` | the change under review |
-| `expect` | `clean`, or `defect <class> <file>:<line>` |
+| `expect` | `clean`, or `defect <class> <place>...`: a place is `<file>:<line>`, or `<file>` alone |
 | `history` | optional: the PR's review history ([`findings.md`](findings.md)), for a settled finding |
 
 The first line of `issue.md` and `pr.md` is the licence comment; the reviewer never sees it.
@@ -52,8 +52,10 @@ tests/review-set/run [--model <m>] [--effort low|medium|high|xhigh|max] [--light
 - The verdict file is judged as the dispatcher judges one: `review_ctx` (with the case repo as
   the clone, so the pre-existing rule reads the case's lines against `origin/main`), then
   `review_effective`.
-  - A defect case is `found` when a kept blocking finding is on the planted file, within 5 lines
-    of the planted line, whatever its class. Otherwise it is `missed`.
+  - A defect case is `found` when a kept blocking finding is on a place of its `expect` line:
+    within 5 lines of the planted line, whatever its class. A place with no line number
+    (`tests/store.sh`) is any line of that file, for a finding of the case's own class only.
+    Otherwise it is `missed`.
   - A clean case is `clean` when the effective verdict is pass. Otherwise it is `blocked`.
 - It prints `<case> found|missed|clean|blocked|error` per case, then
   `found N · missed N · clean N · blocked N`. `error` is an engine that exited non-zero: it is no

@@ -241,9 +241,9 @@ Expect: `{"checked":true,"ok":true}`, and a test message in the chat.
 - Never open, print, copy or ask for a token, a token file or a `gh` config dir; never run
   `gh auth token`. A step that needs a token is the person's.
 - Never change a ruleset, a repo variable, a collaborator or a locked setting
-  ([`reference/config.md`](reference/config.md)); the logins and the host profile of step 6 are
-  the only settings you write, with the values the person gave. Your `gh` login could do more:
-  the ruleset is what stops an AI session from merging its own work.
+  ([`reference/config.md`](reference/config.md)). You write only `USER_LOGIN` and `REVIEWER_LOGIN`
+  (locked, step 6, the person's values), the host profile and what `canccu-init` writes (step
+  7). Your `gh` login could do more: the ruleset stops an AI session from merging its own work.
 - Never merge a PR and never add or remove a label on an issue or a PR (`canccu-init` creates the
   repo's labels; that is all).
 - When a check prints something other than its `Expect:`, stop and say which step failed and

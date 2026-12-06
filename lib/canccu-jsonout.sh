@@ -27,7 +27,7 @@ jo_check() {
     def lines: split("\n") | map(select(length > 0));
     { schema: 1, project: $n, repo: $r, ok: ($ok == 1),
       findings: [$f | lines[] | index("\t") as $i
-        | {state: .[:$i], text: .[$i + 1:]}],
+        | if $i == null then {state: "", text: .} else {state: .[:$i], text: .[$i + 1:]} end],
       telegram: { checked: ($tc == 1), ok: (if $tc == 1 then $trc == 0 else null end),
         text: ($t | lines) } }'
 }

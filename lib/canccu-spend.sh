@@ -87,11 +87,21 @@ findings_count() {
 }
 
 # spend_review_note <K> <pr> <review file> <sha> <since>: a review's or fix-check's outcome: its
-# verdict (none without a valid one), its findings and the unit's fix rounds so far
+# verdict (none without a valid one), its findings, the unit's fix rounds so far and its mode
 spend_review_note() {
   local v b nb; v=$(file_verdict "$3" "$4"); read -r b nb <<<"$(findings_count "$3" "$4")"
   [ -e "$3" ] && (( $(stat -c %Y "$3") >= $5 )) || { v="" b=0 nb=0; }
-  spend_note "review-$2" "$5" "verdict=${v:-none}" "blocking=$b" "nonblocking=$nb" "rounds=$(fix_rounds "$1")"
+  spend_note "review-$2" "$5" "verdict=${v:-none}" "blocking=$b" "nonblocking=$nb" "rounds=$(fix_rounds "$1")" \
+    "mode=$(review_cost_mode "$2" "$4")"
+}
+
+# review_cost_mode <pr> <sha>: the review's mode for the cost report: fix-check (a fix-check or a
+# post-pass), light (a full review whose head was light, reviews/<pr>.light) or full. A deep review
+# is no review-<pr> run: its spend line has the run type deep.
+review_cost_mode() {
+  if is_fixcheck_mode "$(cat "$CANCCU_HOME/reviews/$1.mode" 2>/dev/null)"; then echo fix-check
+  elif [ "$(cat "$(light_file "$1")" 2>/dev/null)" = "$2" ]; then echo light
+  else echo full; fi
 }
 
 # spend_report: the cost of every merged PR (merged.log): every run of its unit (the worker's

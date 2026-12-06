@@ -17,7 +17,8 @@
 # the required checks, auto-merge and the labels, each missing piece with its fix
 # (docs/repo-contract.md); then its notify setup: with NOTIFY telegram or both, the bot token file,
 # the chat id, the bot (getMe) and one test message (docs/reference/notify.md). Exits 1 when a
-# piece is missing or Telegram fails. --json: the same as one JSON object (docs/reference/commands.md).
+# piece is missing or Telegram fails. --json: the same as one JSON object
+# (docs/reference/projects.md, "The --json forms").
 set -uo pipefail
 self=$(realpath "$0")
 here=$(dirname "$self")/..

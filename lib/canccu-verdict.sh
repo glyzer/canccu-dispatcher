@@ -43,7 +43,7 @@ review_format_text() {
 # backslashes of a path as escapes. RV_SETTLED: "<class> <file> <line>" lines that are settled;
 # RV_PASS 1: the pass rule is on, RV_CHANGED its "<file> <lo> <hi>" lines changed since the pass.
 # RV_PREEX 1: the pre-existing rule is on (#371), RV_DIFF the "<file> <lo> <hi>" lines the PR
-# changes against origin/<base>: a blocking item cited 3 lines or more away from them, with no
+# changes against origin/<base>: a blocking item cited more than 3 lines away from them, with no
 # Reached by: on one of them, is the base's bug and goes to the follow-ups (correctness, data-loss
 # and contract only: security as the pass rule keeps it, test and criterion are the diff's own).
 # RV_BRAKE 1: the review brake is on (#195): reviews block as before Q1, so an item under Blocking:

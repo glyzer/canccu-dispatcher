@@ -24,7 +24,8 @@ _doc_tier() {
 }
 
 # _doc_skills: what the worker prompts carry instead of a skill sentence, and whether the superpowers
-# plugin is installed; information only, never a problem: no plugin is needed (#43)
+# plugin is installed; information only, never a problem: no plugin is needed (#43). The wording
+# of its strings is the issue's, word for word: do not reword them
 _doc_skills() {
   local ws w="WORKER_SKILLS is set" on="not installed"
   ws=$(cfg_values "" 2>/dev/null | awk -F '\t' '$1 == "WORKER_SKILLS" { print $2 }')

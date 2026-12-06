@@ -9,12 +9,14 @@ packages is in [`packages.md`](packages.md).
 A step is a milestone; its work issues are the ones that are neither `epic` nor `checkpoint`.
 The **current step** is the first *pending* milestone in milestone order (the leading number of
 its title): it has open work issues, or an open checkpoint, or its step is planning, running,
-in its deep review, waiting for or in its health pass, at its checkpoint, or needs the leader. Earlier steps are done.
+in its deep review, waiting for or in its health pass, at its checkpoint, or needs the leader.
+Earlier steps are done.
 A milestone named "Parallel tracks" is a second current step whenever it is pending; its
 checkpoint gates nothing else. Only current steps run packages. An empty step with an open
-checkpoint is current and idle: later steps wait. An idle step whose work issues are all closed is current
-until its health pass has run, with or without a checkpoint issue (#278): its deep review and health
-pass never depend on one.
+checkpoint is current and idle: later steps wait. An idle step with closed work issues and no
+health pass yet is current until its health pass has run, whether or not it has a checkpoint
+issue (#278): its deep review and health pass never depend on one. A step with no state and only
+a closed checkpoint issue is done.
 
 **Cross-step blockers.** An open work issue of the current step blocked by an open issue of a
 later step would stall it: the step's epic gets `needs-you` with one comment per pair (`step
@@ -153,6 +155,7 @@ package's review, CI, accept and merge.
 review, fix-check, answerer and health runs since the step became current. Runs without a
 reported cost (stopped at a budget, stalled or crashed) are counted apart. At the limit no new
 worker, resume or answer of the step starts (running ones finish; a fix run after a `changes`
-verdict is a resume and waits too), and the epic gets `needs-you` once. Reviews, fix-checks and
+verdict is a resume and waits too), and the epic gets `needs-you` once (a step that has ended gets
+none). Reviews, fix-checks and
 merges of the step's open PRs go on, so the work already paid for is not left unreviewed. Raising
 `STEP_BUDGET` clears it on the next pass, without a restart. The fast lane is not charged.

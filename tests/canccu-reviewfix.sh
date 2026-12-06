@@ -140,6 +140,21 @@ ok "… after a pass too" eq "[$(mm postpass_full "$R" "$F1")]" "[]"
 ok "a clean merge of main, then the fix → a fix-check, as before" eq "[$(mm own_lines_over "$F1" "$F2")]" "[]"
 ok "the PR's own 150 lines → a full review, as before" eq "$(mm own_lines_over "$F1" "$F3")" "150 changed lines, over FIXCHECK_FULL_LINES=100"
 
+# #391: a merge of another branch, resolved by hand, is the PR's own: its lines count
+env_new merge-branch
+d=$E/code/web
+rm -rf "$d"; mkdir -p "$d"; _g init
+seq -f 'r%g' 200 > "$d/a.txt"; _g add .; _g commit -m root; B0=$(rev HEAD)
+_g checkout -b pr; seq -f 'p%g' 200 > "$d/a.txt"; _g commit -am "the PR"; R=$(rev HEAD)
+_g update-ref refs/remotes/origin/main "$B0"
+_g checkout -b side "$B0"; sed -i 1s/.*/s1/ "$d/a.txt"; _g commit -qam "a side branch"
+_g checkout pr; _g merge --no-edit side || true; seq -f 'x%g' 150 > "$d/a.txt"; _g add a.txt; _g commit --no-edit -m "merge side, resolved by hand"; G1=$(rev HEAD)
+# main moves on and is merged too, so that only the PR's own commits are counted (#336)
+_g checkout -b trunk "$B0"; echo m > "$d/c.txt"; _g add c.txt; _g commit -qm "main moves"; _g update-ref refs/remotes/origin/main trunk
+_g checkout pr; _g merge --no-edit trunk; G2=$(rev HEAD); touch "$FAKE/realgit"
+ok "a hand-resolved merge of a branch that is not main counts its lines → a full review" \
+  eq "$(mm own_lines_over "$R" "$G2" | sed 's/^[0-9]* changed/N changed/')" "N changed lines, over FIXCHECK_FULL_LINES=100"
+
 # ---------------------------------------------------------------- #326: the review fix budget
 
 review_env ci-spent 'Review verdict: changes' review FIX_MODEL=claude-sonnet-5-5 MODEL=claude-opus-5-5
