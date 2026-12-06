@@ -74,6 +74,9 @@ session may be fooled, and limits what a fooled session can do:
   comment by `REVIEWER_LOGIN` for the current head (or one only clean merges of the base branch were
   added to since), with the base unchanged; anyone else's
   comments are ignored, and comment text is matched, never run ([`repo-contract.md`](repo-contract.md)).
+  The gate script comes from the base branch, so a PR cannot rewrite the script that judges it. The
+  workflow file that calls it does come from the PR: for a change under `.github/`, your accept of
+  the gated path is the guard, and a repo without the dispatcher has only its own review.
 - **The gating is off the repo.** The rules live on the host, so a PR cannot change its own
   gating. A PR that touches agent configuration (`.claude/`, `.mcp.json`, `CLAUDE.md`,
   `AGENTS.md`) or a gated path always waits for your accept, and its review runs at high effort.

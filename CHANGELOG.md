@@ -6,6 +6,9 @@ Every release of canccu-dispatcher, newest first. The version is in `VERSION`;
 
 ## Unreleased
 
+- `review-gate` runs the base branch's copy of its script, so a PR cannot rewrite the script that
+  judges it (#405). Copy `.github/workflows/review-gate.yml` from `templates/repo/.github/` again to
+  get it in your repo.
 - `review-gate` passes a head that only adds clean merges of the base branch to a passed one, so
   an accept carried over a merge of main can merge (#396). Copy both gate files from
   `templates/repo/.github/` again to get it in your repo.

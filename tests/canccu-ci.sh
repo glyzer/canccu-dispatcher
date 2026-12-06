@@ -201,12 +201,14 @@ printf '#!/bin/sh\necho "the PR script ran"\n' > "$gj/repo/.github/scripts/revie
 gg commit -am "own gate"; head=$(git -C "$gj/repo" rev-parse HEAD)
 # gaterun <base sha> <verdict word>: the steps as Actions runs them, stopping at the first failure
 gaterun() {
-  local s
+  local s env
   jq -n --arg b "Review verdict: $2 $head" '[{created_at: "2030-01-01T00:00:00Z", user: {login: "review-bot"}, body: $b}]' > "$gj/comments.json"
   rm -rf "$gj/tmp"; mkdir "$gj/tmp"
   for s in "$gj"/step*; do
+    # as in the workflow, only the check step has GATE_BASE: the self-test must not inherit it
+    env=(); ! grep -q 'comments.json' "$s" || env=(GATE_BASE=refs/heads/main)
     (cd "$gj/repo" && GJ=$gj PATH="$gj/bin:$PATH" RUNNER_TEMP=$gj/tmp GITHUB_STEP_SUMMARY='' REPO=example-org/web PR=50 \
-      HEAD_SHA=$head RUN_HEAD=$head BASE_SHA=$1 GATE_BASE=refs/heads/main REVIEWER_LOGIN=review-bot bash -e "$s") || return
+      HEAD_SHA=$head RUN_HEAD=$head BASE_SHA=$1 REVIEWER_LOGIN=review-bot env "${env[@]}" bash -e "$s") || return
   done > "$gj/out" 2>&1
 }
 ok "gate job: a PR that rewrites the script is judged by the base's: no pass" not gaterun "$base" changes
