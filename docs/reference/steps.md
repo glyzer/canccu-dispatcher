@@ -136,6 +136,11 @@ starts; its epic (else its checkpoint) gets `needs-you` and one comment with wha
 step goes on by itself once the leader sorted it out (closed or moved the issue, closed the
 checkpoint, reopened the epic).
 
+A step with no open epic or checkpoint has nothing to label. A stop, or a wait on a later step's
+issue, then writes one `needs-you` feed ask for the product owner, settled once it is resolved.
+`canccu-status` lists everything such a step waits on a person for (a stop, its plan, the wait,
+the step budget) under `needs you:`.
+
 A finished package's issue that is open again (reopened, or left open by its merged PR) does not
 stop the step. To build it again, give it `ready` (and remove `needs-you`): the planner plans it
 in the next wave like any other issue of the step. Without `ready` it waits for you.

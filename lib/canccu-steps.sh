@@ -187,6 +187,7 @@ xblock_tick() {
   local m=$1 f="$CANCCU_HOME/steps/$1.xblock" pairs n x mx i
   pairs=$(cross_step_blocks "$m"); i=$(step_issue "$m")
   if [ -z "$pairs" ]; then
+    feed_settle "step-xblock-$m" "no wait on a later step"
     [ -n "$(step_get "$m" xblock_ny)" ] && { step_set "$m" xblock_ny=; (( CANCCU_DRY )) || rm -f "$f"; step_ny_clear "$m"; }
     return 0
   fi
@@ -199,6 +200,9 @@ xblock_tick() {
     comment_issue "$i" "**Needs you** (canccu-dispatch): step $(step_title "$m") waits on #$x in step $(step_title "$mx"): it blocks #$n. Move one of them so the step can finish."
   done <<<"$pairs"
   step_set "$m" xblock_ny=1
+  [ -n "$i" ] && return 0
+  read -r n x mx <<<"$pairs"
+  step_ask "step-xblock-$m" "$m" " waits on #$x in step $(step_title "$mx") (it blocks #$n)"
 }
 
 # ---------------------------------------------------------------- waves
