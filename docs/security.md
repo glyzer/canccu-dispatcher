@@ -71,7 +71,8 @@ session may be fooled, and limits what a fooled session can do:
   dispatcher, which matches fixed patterns (a verdict line, a `Risk:` line, a JSON plan) and never
   runs text. The merge is pinned to the reviewed head's full sha.
 - **The gate cannot be talked round.** `review-gate` passes only on the newest, unedited verdict
-  comment by `REVIEWER_LOGIN` for the current head, with the base unchanged; anyone else's
+  comment by `REVIEWER_LOGIN` for the current head (or one only clean merges of the base branch were
+  added to since), with the base unchanged; anyone else's
   comments are ignored, and comment text is matched, never run ([`repo-contract.md`](repo-contract.md)).
 - **The gating is off the repo.** The rules live on the host, so a PR cannot change its own
   gating. A PR that touches agent configuration (`.claude/`, `.mcp.json`, `CLAUDE.md`,

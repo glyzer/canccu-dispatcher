@@ -6,6 +6,9 @@ Every release of canccu-dispatcher, newest first. The version is in `VERSION`;
 
 ## Unreleased
 
+- `review-gate` passes a head that only adds clean merges of the base branch to a passed one, so
+  an accept carried over a merge of main can merge (#396). Copy both gate files from
+  `templates/repo/.github/` again to get it in your repo.
 - Cost report (#390): `canccu-status --costs` ends with the cost per merged unit by run type, with
   reviews split by mode (`full`, `light`, `fix-check`; a review's spend line now has `mode=`, an
   old one counts as `full`) and the leader's cost per day from its transcripts.

@@ -39,7 +39,8 @@ on every PR event and every PR comment. Its job `review-gate` is the required ch
 the rules' `REVIEW_CHECKS`): do not rename it.
 
 The gate passes only when the newest comment by `REVIEWER_LOGIN` that holds `Review verdict:` ends
-in exactly `Review verdict: pass <full head sha>` for the PR's current head, was never edited, and
+in exactly `Review verdict: pass <full head sha>` for the PR's current head (or for a head that
+only clean merges of the base branch were added to since: [`reference/merging.md`](reference/merging.md#an-accept-over-merges-of-main)), was never edited, and
 the base branch has not changed since. `changes` fails it. Comments by anyone else are ignored,
 and comment text is matched, never run. A verdict comment re-runs the gate. The workflow token
 only reads, except `actions: write` in the job that re-runs it; every action is pinned by its
