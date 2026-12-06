@@ -11,10 +11,10 @@ is manual. `<head>` is always the full 40-character sha: a push between reading 
 arming the merge makes the merge fail closed. The dispatcher never arms a merge before a `pass`
 on the current head (or, for a manual PR, your accept of the classified head), and the required
 `review-gate` check reads the same verdict line ([`../repo-contract.md`](../repo-contract.md)).
-`<method>` comes from the repo's settings, read once per pass: none with a merge queue (the queue
+`<method>` comes from the repo's settings: none with a merge queue (the queue
 sets it), else `--squash` where allowed, else `--merge`, else `--rebase`; none if the read fails
-(one read per pass, however many merges).
-A failed merge's `needs-you` quotes `gh`'s own error.
+(one read per pass).
+A failed merge's `needs-you` quotes `gh`'s error.
 
 ### A GitHub error on the merge
 
@@ -25,20 +25,20 @@ connection reset, `EOF`, a TLS handshake error; any case) is tried again on the 
 says `#<n> PR #<pr>: GitHub error on the merge (try <k> of <MERGE_RETRY>); trying again next pass: <gh's error>`.
 Any other error (checks, rules, a stale head, not mergeable) is a refusal and goes to `needs-you`
 at once; so does the next transient one after `MERGE_RETRY` tries, its reason ending in
-`(after <MERGE_RETRY> tries)`. A merge that goes through clears the count.
+`(after <MERGE_RETRY> tries)`. A successful merge clears the count.
 
 A `needs-you` at the merge step of an accepted PR (its stage `merge`) is lifted by removing the
 label with no comment: if the PR is open and its head is still the accepted one, the unit goes
 back to waiting for the accept (`#<n> PR #<pr>: needs-you lifted at the merge; trying the merge
 again`), where the dispatcher checks your `accepted` label and the head again and merges; no new
 accept is asked. A push since the accept reviews it again instead. A comment resumes the worker
-as for any `needs-you`. A PR that merges without an accept keeps its `needs-you` until you act.
+as usual. A PR that merges without an accept keeps its `needs-you` until you act.
 A queue entry still waiting for checks `NO_CHECKS_MIN` after it was queued, with no
 `merge_group` run for its merge group (GitHub sometimes starts none), is dequeued and enqueued
 again once per head, which starts them; the log says so. Still stuck, `MERGE_WAIT_MIN` applies.
 Armed on a passed head whose newest `REVIEW_CHECKS` run was cancelled, that run is rerun once per
 head (`gate_rerun`; the log says so). The gate's concurrency group is per PR and head.
-A PR whose enqueue fails is out of the queue: `needs-you`.
+A PR whose enqueue fails leaves the queue: `needs-you`.
 ### Contract PRs
 
 A contract-first PR (on the unit's branch plus `-contract`) closes none of the unit's issues
@@ -119,7 +119,7 @@ In a repo without auto-merge the accept request names only the label. Only an `a
 event by `USER_LOGIN`, newer than the accept request, counts: a label left from an older head
 never does. An `accepted` label on the unit's issue (any issue of a package) is taken as well,
 by the same checks, and removed from the issue once it counts; a new push removes it from the
-PR and from the issues, except for the merges of main below. Everything except reviews and pings is authored as you, so the dispatcher never
+PR and from the issues, except for the merges of main below. Everything except reviews and pings is authored as you, so it never
 requests a review from you and never relies on approvals.
 
 ### The accept channels
@@ -139,8 +139,7 @@ logged once (`` `accepted` label ignored: ACCEPT_CHANNELS does not list label ``
 list ship`. Before it merges, `canccu-ship` appends its accept record to `accepts.log` (time,
 issue, PR, head sha, actor `po` or `leader`: [`state.md`](state.md)). A PR waiting for the
 accept with auto-merge armed on its head and a record of that PR and head, by an actor whose
-channel is listed, has the `ship` accept: `canccu-ship` armed it before the dispatcher managed
-the PR.
+channel is listed, has the `ship` accept: `canccu-ship` armed it before the dispatcher managed it.
 
 ### An accept over merges of main
 
@@ -160,16 +159,15 @@ you, or a `canccu-ship` record of the accepted head (`ship`, or `leader` for the
   outside the PR's diff (`` <new> resolves a conflict outside the PR's own files (<files>); a new
   accept is asked ``).
 
-`review-gate` passes such a clean-merge head on the older `pass` (any setting; 50 merges at most):
-`` verdict for <passed> carries over <head>: merges of main only ``. A commit of the PR's own or an
-edit inside a merge still fails it. Older copies of the gate files in a repo do not do this.
+`review-gate` passes a clean-merge head on the older `pass` (50 merges at most), logging
+`` verdict for <passed> carries over <head>: merges of main only ``; else it fails.
 
 `canccu-ship` never arms a head the dispatcher has not let through (the head the accept was asked
 on, the armed one, the last pass, or clean merges of main since it). On any other head it writes
 its record, arms nothing, and says `` <head> has no review pass yet; checked (review or fix-check)
 first, and the accept carries over once it passes ``; that head's pass merges it.
 
-A comment by `USER_LOGIN` posted while a run of the unit was alive (from the run's start to its
+A comment by `USER_LOGIN` posted while a run of the unit was alive (start to
 end: the state's `started` for the live run, the spend log's end and `secs` for finished ones) is
 never your answer: the run holds the same login. It is logged once (`a comment by <login> at
 <time> was posted while a run was alive; not taken as the product owner's answer`) and left out
