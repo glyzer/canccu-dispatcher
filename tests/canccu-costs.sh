@@ -98,17 +98,18 @@ rv() { printf '%s\tweb\treview-%s\t%s\t%s\t-\t-\tfresh\t-\t-\t-\t-\t-\t-\t%s\n' 
   rv 200 1.00 review verdict=pass,mode=full
   rv 201 0.40 review verdict=pass,mode=light
   rv 202 0.80 fix-check verdict=pass,mode=fix-check
+  rv 202 0.60 fix-check verdict=void,mode=fix-check
   rv 200 0.60 review -                       # an old line: no outcome
   rv 203 0.20 review verdict=pass,rounds=0   # an old line: an outcome with no mode
   rv 999 7.00 review mode=full               # a PR that did not merge
   sp 2030-11-05T11:00:00Z 20 4.00 deep; } > "$WORKERS_DIR/spend.log"
 out=$(PATH="$fb:$PATH" "$root/bin/canccu-status" --costs 2>&1)
-ok "modes: the head of the report is unchanged" grep -qF 'costs (all) · $122.00 · 13 runs' <<<"$out"
+ok "modes: the head of the report is unchanged" grep -qF 'costs (all) · $122.60 · 14 runs' <<<"$out"
 ok "modes: the header counts the merged units" grep -qF 'cost per merged unit (4 merged units):' <<<"$out"
 ok "modes: build per unit" grep -qE '^  build +\$2\.00 ' <<<"$out"
 ok "modes: full reviews, the old lines among them" grep -qE '^  review:full +\$0\.45 +3 runs$' <<<"$out"
 ok "modes: light" grep -qE '^  review:light +\$0\.10 +1 run$' <<<"$out"
-ok "modes: fix-check" grep -qE '^  review:fix-check +\$0\.20 +1 run$' <<<"$out"
+ok "modes: fix-check" grep -qE '^  review:fix-check +\$0\.35 +2 runs$' <<<"$out"
 ok "modes: deep" grep -qE '^  deep +\$1\.00 +1 run$' <<<"$out"
 ok "modes: a review of a PR that did not merge is no cost of a merged unit" not grep -q 'review:full.*\$2' <<<"$out"
 ok "modes: the old lines are counted" grep -qF '2 reviews had no mode: counted as full' <<<"$out"
