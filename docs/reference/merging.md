@@ -160,6 +160,10 @@ you, or a `canccu-ship` record of the accepted head (`ship`, or `leader` for the
   outside the PR's diff (`` <new> resolves a conflict outside the PR's own files (<files>); a new
   accept is asked ``).
 
+`review-gate` passes such a clean-merge head on the older `pass` (any setting; 50 merges at most):
+`` verdict for <passed> carries over <head>: merges of main only ``. A commit of the PR's own or an
+edit inside a merge still fails it. Older copies of the gate files in a repo do not do this.
+
 `canccu-ship` never arms a head the dispatcher has not let through (the head the accept was asked
 on, the armed one, the last pass, or clean merges of main since it). On any other head it writes
 its record, arms nothing, and says `` <head> has no review pass yet; checked (review or fix-check)

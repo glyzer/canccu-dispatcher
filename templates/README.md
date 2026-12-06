@@ -14,7 +14,9 @@ runs the same files: `tests/canccu-ci.sh` fails when its copies differ.
 
 The gate passes only when the newest comment by the reviewer identity that holds
 `Review verdict:` ends in exactly `Review verdict: pass <full head sha>` for the PR's current
-head, was never edited, and the base branch has not changed since. That is the line
+head, was never edited, and the base branch has not changed since. A `pass` for an older head
+still counts when only clean merges of the base branch (each tree git's own merge of its parents)
+were added since; for that the workflow checks out the full history. That is the line
 canccu-dispatcher's reviewer writes last (`changes` instead of `pass` fails the gate). Comments
 by anyone else are ignored, and comment text is matched, never run.
 

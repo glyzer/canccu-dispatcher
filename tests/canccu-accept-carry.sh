@@ -74,6 +74,20 @@ dispatch --once
 ok "accepted with canccu-ship, then a clean merge of main → auto-merge on the new head" has gh.log "pr merge 50 -R example-org/web --auto --match-head-commit $MB_MM1"
 ok "… no new accept request" eq "$(asked) $(st 5 phase)" "0 merging"
 ok "… logged as the carry-over" grep -qF "#5 PR #50: \`accepted\` carried over from ${MB_B:0:7} to ${MB_MM1:0:7}: a merge of main only (KEEP_ACCEPT_ON_MAIN_MERGE=1)" "$CANCCU_HOME/dispatch.log"
+# the required review-gate check on that head, as the workflow runs it: the only verdict is MB_B's
+json gate.json "[$(jq -n --arg b "Review verdict: pass $MB_B" \
+  '{user: {login: "review-bot"}, created_at: "2030-11-05T11:00:00Z", updated_at: "2030-11-05T11:00:00Z", body: $b}')]"
+gate() { (cd "$E/code/web" && PATH="$(dirname "$FAKE_REAL_GIT"):$PATH" REVIEWER_LOGIN=review-bot GITHUB_STEP_SUMMARY='' \
+  GATE_BASE=refs/remotes/origin/main "$root/templates/repo/.github/scripts/review-gate" "$FAKE/gate.json" "$1" "$1" > "$E/gate.out" 2>&1); }
+ok "… review-gate passes on the new head, with no new review" gate "$MB_MM1"
+ok "… and says why" grep -qF "verdict for ${MB_B:0:7} carries over ${MB_MM1:0:7}: merges of main only" "$E/gate.out"
+ok "… but not on a commit of the PR's own" not gate "$MB_PC"
+# with the check green GitHub merges the armed PR
+printf '' | issues; printf '' | prs
+json issue5.json '{"state": "CLOSED", "labels": [], "title": "Issue 5", "body": "", "comments": []}'; route 'issue view 5 *' issue5.json
+json pr50.json "$(pr 50 5 "$MB_MM1" | jq '.state = "MERGED" | .mergedAt = "2030-11-05T12:00:00Z"')"; route 'pr view 50 *' pr50.json
+dispatch --once
+ok "… and the unit ends merged" grep -qF "#5 merged (PR #50, accepted)" "$CANCCU_HOME/dispatch.log"
 # flaky <error>: the first `gh pr merge` call on the new head (MB_MM1) fails with that error
 flaky() {
   mkdir -p "$E/sbin"
