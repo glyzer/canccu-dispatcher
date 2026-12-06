@@ -87,7 +87,7 @@ reap_review() {
   head=$(jqr .headRefOid <<<"$j")
   if [ "$(jqr .state <<<"$j")" != OPEN ] || [ "$head" != "$sha" ]; then
     outcome "$n" "$pr" "$sha" "void: the PR changed during the run (now ${head:0:7}); re-checking"
-    spend_note "review-$pr" "$(st_get "$n" started)" verdict=void
+    spend_note "review-$pr" "$(st_get "$n" started)" verdict=void "mode=$(review_cost_mode "$pr" "$sha")"
     clear_post_ny "$n"
     st_set "$n" phase=check check_at="$(now)"; return
   fi

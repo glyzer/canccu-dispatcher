@@ -213,6 +213,18 @@ dispatch --once
 ok "check: CI red on its PR is noted on the worker's line, with the wait since the check began" \
   eq "$(cut -f15 "$WORKERS_DIR/spend.log")" "pr=50,rounds=0,ci=red,ci_wait=0"
 
+# #398: a review voided by a push still carries its mode, or the cost report counts it as an old line
+env_new spend-void
+mkdir -p "$CANCCU_HOME/reviews"; echo fixcheck > "$CANCCU_HOME/reviews/50.mode"
+{ issue 5 in-progress; } | issues
+p=$(pr 50 5 "$HB" pending); printf '%s\n' "$p" | prs
+json pr50.json "$(detail "$p" 2030-11-05T10:00:00Z)"; route 'pr view 50 *' pr50.json
+state 5 phase=review pr=50 "review_sha=$HA" "started=$((NOW - 600))"
+printf '%s\tweb\treview-50\t0.80\treview\t-\thigh\tfresh\t-\t-\t-\t-\t-\t-\t-\n' "$((NOW - 10))" > "$WORKERS_DIR/spend.log"
+dispatch --once
+ok "void: a review voided by a push notes verdict=void and its mode" \
+  grep -qP '\treview-50\t.*\tverdict=void,mode=fix-check$' "$WORKERS_DIR/spend.log"
+
 # ---------------------------------------------------------------- the cost per merged PR (canccu-status --spend)
 
 env_new spend-report
