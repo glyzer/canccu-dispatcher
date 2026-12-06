@@ -644,6 +644,12 @@ HOME=$E/home PATH="$T/tmuxup:$fb:$PATH" "$root/bin/canccu-up" --project web > "$
 ok "canccu-up, LEADER=on: the left pane is titled leader" grep -qxF 'select-pane -t %0 -T leader' "$FAKE/tmux.log"
 ok "… its claude starts in the kit dir, marked as the leader" grep -qxF "send-keys -t %0 cd $(printf %q "$k") && CANCCU_ACTOR=leader claude C-m" "$FAKE/tmux.log"
 ok "… the other panes as before" grep -qxF 'send-keys -t %1 canccu-monitor --project web C-m' "$FAKE/tmux.log"
+# LEADER_MODEL (#389): empty is the account's default, as before; set, the leader starts on it
+: > "$FAKE/tmux.log"; rm -f "$FAKE/panes"; echo LEADER_MODEL=claude-sonnet-5-5 >> "$CANCCU_ROOT/projects/web/config"
+HOME=$E/home PATH="$T/tmuxup:$fb:$PATH" "$root/bin/canccu-up" --project web > "$E/out" 2>&1
+ok "canccu-up, LEADER=on and LEADER_MODEL set: the leader's claude gets --model <it>" \
+  grep -qxF "send-keys -t %0 cd $(printf %q "$k") && CANCCU_ACTOR=leader claude --model claude-sonnet-5-5 C-m" "$FAKE/tmux.log"
+sed -i '/^LEADER_MODEL=/d' "$CANCCU_ROOT/projects/web/config"
 : > "$FAKE/tmux.log"; rm -f "$FAKE/panes"
 HOME=$E/home PATH="$T/tmuxup:$fb:$PATH" "$root/bin/canccu-up" --project tools > "$E/out" 2>&1
 ok "canccu-up, LEADER=off: the left pane as today, titled lead, claude in ~/code" \

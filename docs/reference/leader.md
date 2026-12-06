@@ -10,7 +10,8 @@ The left pane of window `main` runs an interactive `claude` with the project's `
 `lead`, started in `~/code`: you use it to turn ideas into issues the pipeline can run and to
 clear what waits for you. With `LEADER=on` it is the leader: `canccu-up` titles the pane `leader`
 and starts `claude` in the project's leader kit with `CANCCU_ACTOR=leader`, so `config set`
-refuses it a locked setting. The dispatcher does not start, wake or watch it. Nothing the leader
+refuses it a locked setting. With `LEADER_MODEL` set it starts as `claude --model <LEADER_MODEL>`;
+empty, on the account's default model (the host profiles set Sonnet). The dispatcher does not start, wake or watch it. Nothing the leader
 does bypasses the pipeline: its PRs, if any, are reviewed and gated like a worker's.
 
 ## The leader kit

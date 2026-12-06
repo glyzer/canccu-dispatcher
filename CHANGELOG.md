@@ -9,6 +9,13 @@ Every release of canccu-dispatcher, newest first. The version is in `VERSION`;
 - Cost report (#390): `canccu-status --costs` ends with the cost per merged unit by run type, with
   reviews split by mode (`full`, `light`, `fix-check`; a review's spend line now has `mode=`, an
   old one counts as `full`) and the leader's cost per day from its transcripts.
+- A merge run on a Max host runs on Sonnet: `hosts/max.conf` sets `MERGE_MODEL=claude-sonnet-5-5`
+  (#389, review M7). A host that sets its own `MERGE_MODEL` keeps it.
+- New setting `LEADER_MODEL` (empty: the account's default): `canccu-up` starts the leader with
+  `--model`. Both host profiles set `claude-sonnet-5-5`; the leader kit says to ask for Opus on a
+  release (#389, review L5).
+- A cancelled `review-gate` run on an accepted head is rerun again: `gate_rerun` picks the newest run
+  by run id, as GitHub does, not by completion time (#388).
 
 ## [1.0.0] — 2026-12-02
 

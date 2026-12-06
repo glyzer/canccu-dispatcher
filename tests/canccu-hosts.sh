@@ -74,6 +74,9 @@ ok "HOST_PROFILE=max loads" eq "$(CANCCU_HOST_PROFILE=max load '$HOST_PROFILE|$B
 ok "HOST_PROFILE=max: Opus runs and every review and fix-check (v2), the health pass on Sonnet (#372), effort up to high" \
   eq "$(CANCCU_HOST_PROFILE=max load "$models|\$REVIEW_EFFORT_MAX|\$DEEP_REVIEW_EFFORT")" \
   "claude-opus-5-5||claude-opus-5-5|claude-opus-5-5|||claude-sonnet-5-5|high|high"
+ok "… MERGE_MODEL is Sonnet on max (a merge run's model: tests/canccu-models.sh)" eq "$(CANCCU_HOST_PROFILE=max load '$MERGE_MODEL')" claude-sonnet-5-5
+ok "… the leader on Sonnet under both profiles (#389), empty without one" \
+  eq "$(CANCCU_HOST_PROFILE=max load '$LEADER_MODEL') $(CANCCU_HOST_PROFILE=pro load '$LEADER_MODEL') [$(load '$LEADER_MODEL')]" "claude-sonnet-5-5 claude-sonnet-5-5 []"
 ok "… two runs at once" eq "$( (CANCCU_ROOT=/nonexistent; . "$root/hosts/max.conf"; echo "$CAP|$TOTAL_CAP") )" "2|2"
 printf 'HOST_PROFILE=max\nMODEL=x\n' > "$CANCCU_ROOT/config"
 ok "… MODEL in ~/.canccu/config overrides it" eq "$(load '$MODEL|$REVIEW_MODEL')" "x|claude-opus-5-5"

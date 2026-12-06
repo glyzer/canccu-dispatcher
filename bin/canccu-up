@@ -36,7 +36,7 @@ if ! tmux has-session -t "=$S" 2>/dev/null; then
   title=lead start=claude kit=$H/leader
   # no kit: no leader either (its denies are in the kit): the pane is your own session
   if [ "${LEADER:-off}" = on ]; then
-    if [ -f "$kit/CLAUDE.md" ]; then title=leader start="cd $(printf %q "$kit") && CANCCU_ACTOR=leader claude"
+    if [ -f "$kit/CLAUDE.md" ]; then title=leader start="cd $(printf %q "$kit") && CANCCU_ACTOR=leader claude${LEADER_MODEL:+ --model $(printf %q "$LEADER_MODEL")}"
     else echo "canccu-up: no leader kit in $(canccu_tilde "$kit"): canccu-init --leader $CANCCU_PROJECT writes it; until then the left pane is your own session, not the leader" >&2
     fi
   fi
