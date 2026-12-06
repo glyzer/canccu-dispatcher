@@ -47,12 +47,12 @@ accept_record() {
   printf '%s\t%s\t%s\t%s\t%s\n' "$(now)" "$1" "$2" "$3" "$4" >> "$CANCCU_HOME/accepts.log"
 }
 
-# ship_recorded <pr> <head>: accepts.log holds a record of that PR and head whose actor's channel
-# ACCEPT_CHANNELS lists
-ship_recorded() {
-  local a
+# ship_channel <pr> <head>: the channel of canccu-ship's accept in accepts.log of that PR and head,
+# by an actor whose channel ACCEPT_CHANNELS lists. 1: none.
+ship_channel() {
+  local a by
   for a in $(awk -F '\t' -v p="$1" -v h="$2" '$3 == p && $4 == h { print $5 }' "$CANCCU_HOME/accepts.log" 2>/dev/null | sort -u); do
-    accept_channel "$(actor_channel "$a")" && return 0
+    by=$(actor_channel "$a"); accept_channel "$by" && { echo "$by"; return 0; }
   done
   return 1
 }
@@ -61,7 +61,7 @@ ship_recorded() {
 # (it armed the PR before the dispatcher managed it, or a pass raced it): that is the accept.
 # merge_auto again sets the state as canccu-ship's own call would. 1: not such a PR.
 ship_armed() {
-  [ "$(pr_get "$2" '.autoMergeRequest != null')" = true ] && ship_recorded "$2" "$3" || return 1
+  [ "$(pr_get "$2" '.autoMergeRequest != null')" = true ] && ship_channel "$2" "$3" >/dev/null || return 1
   log "#$1 PR #$2: auto-merge armed on ${3:0:7} with canccu-ship's accept record; taken as the accept"
   merge_auto "$1" "$2" accepted "$3"
   return 0
@@ -77,11 +77,9 @@ accepted_by_user() { label_by_user "$1" accepted "${2:-0}"; }
 # earlier carry-over brought it to old by (carried, carried_by: the label went with that requeue).
 # Each only while ACCEPT_CHANNELS lists it. 1: none.
 accept_held() {
-  local n=$1 pr=$2 old=$3 a by
+  local n=$1 pr=$2 old=$3 by
   if accept_channel label && pr_has_label "$pr" accepted && accepted_by_user "$pr" "$(st_get "$n" accept_at)"; then echo label; return 0; fi
-  for a in $(awk -F '\t' -v p="$pr" -v h="$old" '$3 == p && $4 == h { print $5 }' "$CANCCU_HOME/accepts.log" 2>/dev/null | sort -u); do
-    by=$(actor_channel "$a"); accept_channel "$by" && { echo "$by"; return 0; }
-  done
+  ship_channel "$pr" "$old" && return 0
   by=$(st_get "$n" carried_by)
   [ -n "$old" ] && [ "$(st_get "$n" carried)" = "$old" ] && [ -n "$by" ] && accept_channel "$by" && { echo "$by"; return 0; }
   return 1
