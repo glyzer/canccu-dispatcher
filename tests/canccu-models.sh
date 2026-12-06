@@ -63,6 +63,9 @@ mrun merge-model MERGE_MODEL=claude-haiku-5-5 "${cfg[@]}"
 ok "a merge run → MERGE_MODEL, a merge in spend.log" eq "$(model) $(rtype)" "claude-haiku-5-5 merge"
 mrun merge-fix "${cfg[@]}"
 ok "… MERGE_MODEL empty → FIX_MODEL" eq "$(model)" claude-sonnet-5-5
+# #389: the max profile's merge run is on Sonnet, its workers on Opus
+CANCCU_HOST_PROFILE=max mrun merge-max
+ok "a merge run on the max profile → Sonnet" eq "$(model) $(rtype)" "claude-sonnet-5-5 merge"
 mrun merge-plain MODEL=claude-opus-5-5
 ok "… both empty → MODEL" eq "$(model)" claude-opus-5-5
 

@@ -20,6 +20,8 @@ running host.
 | `USAGE_SLOW`, `USAGE_STOP`, `USAGE_WEEKLY_DRAIN` | `60`, `90`, `90` | `80`, `95`, `90` |
 | `MODEL` (workers) | `claude-opus-5-5` | `claude-sonnet-5-5` |
 | `FIX_MODEL` | empty: `MODEL` | `claude-sonnet-5-5` |
+| `MERGE_MODEL` | `claude-sonnet-5-5` | empty: `FIX_MODEL` (Sonnet) |
+| `LEADER_MODEL` | `claude-sonnet-5-5` | `claude-sonnet-5-5` |
 | `PLAN_MODEL` | `claude-opus-5-5` | `claude-opus-5-5` |
 | `REVIEW_MODEL` | `claude-opus-5-5` | `claude-opus-5-5` |
 | `REVIEW_MODEL_LIGHT` | empty: `REVIEW_MODEL` | empty: `REVIEW_MODEL` |
