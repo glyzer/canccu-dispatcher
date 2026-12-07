@@ -8,7 +8,7 @@ name: Review gate
 # reviewer identity (repo variable REVIEWER_LOGIN) says `pass` for the PR's current head, or for
 # a head that only clean merges of the base branch have been added to since.
 # Comments by anyone else are ignored; with the variable unset the gate fails.
-# The script is the base branch's, never the PR's copy, so a PR cannot rewrite its own check.
+# The script is the base branch's, never the PR's copy, so a PR cannot rewrite the script that judges it.
 # No secrets, no LLM: the GITHUB_TOKEN only reads, except `actions: write` in the rerun job,
 # and comment text is matched with jq, never executed.
 on:
@@ -55,7 +55,7 @@ jobs:
           # No fallback to the PR's copy when the base has none.
           mkdir -p "$RUNNER_TEMP/gate"
           if ! git show "$BASE_SHA:.github/scripts/review-gate" > "$RUNNER_TEMP/gate/review-gate"; then
-            echo "::error title=review-gate::the base branch has no .github/scripts/review-gate. The PR that adds the gate cannot pass it: a maintainer merges it before requiring the check."
+            echo "::error title=review-gate::the base has no gate script; merge or retarget onto a base that has it"
             exit 1
           fi
           chmod +x "$RUNNER_TEMP/gate/review-gate"

@@ -6,6 +6,9 @@ Every release of canccu-dispatcher, newest first. The version is in `VERSION`;
 
 ## Unreleased
 
+- The `review-gate` job has no concurrency group, so a body edit or a verdict's rerun no longer
+  leaves `cancelled` as the newest result of a head (#417). Copy
+  `.github/workflows/review-gate.yml` from `templates/repo/.github/` again to get it in your repo.
 - `review-gate` runs the base branch's copy of its script, so a PR cannot rewrite the script that
   judges it (#405). Copy `.github/workflows/review-gate.yml` from `templates/repo/.github/` again to
   get it in your repo.

@@ -220,7 +220,7 @@ ok "… and the PR's script never ran" not grep -qF 'the PR script ran' "$gj/out
 ok "gate job: a pass verdict passes through the base's script" gaterun "$base" pass
 ok "… after its self-test" grep -qE '^ok +pass on head passes' "$gj/out"
 ok "gate job: a base without the script fails, never falling back to the PR's" not gaterun "$bare" pass
-ok "… and says why" grep -qF 'the base branch has no .github/scripts/review-gate' "$gj/out"
+ok "… and says why" grep -qF 'the base has no gate script; merge or retarget onto a base that has it' "$gj/out"
 ok "gate job: the base sha is the PR's base" grep -qxF '          BASE_SHA: ${{ github.event.pull_request.base.sha }}' "$TR/workflows/review-gate.yml"
 
 ok "templates/LICENSE is 0BSD" grep -q 'Zero-Clause BSD' templates/LICENSE
