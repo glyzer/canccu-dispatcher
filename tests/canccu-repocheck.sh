@@ -126,6 +126,18 @@ rc_env repocheck-big; echo '{"content": ""}' > "$FAKE/claude.json"
 ok "a file with empty content (over 1 MB) is unknown, not missing" \
   eq "$(lines missing | grep -c .) $(lines unknown | grep -c '^CLAUDE.md: unknown')" "0 1"
 
+# #415: the API's size tells an empty file from one over 1 MB; ~~~ and longer fences hide too
+rc_env repocheck-empty; echo '{"size": 0, "content": ""}' > "$FAKE/claude.json"
+ok "an empty file misses its sections (#415)" eq "$(lines missing | grep -c '^CLAUDE.md has no section') $(lines unknown)" "3 "
+echo '{"size": 2000000, "content": ""}' > "$FAKE/claude.json"
+ok "a size with no content stays unknown" eq "$(lines missing | grep -c .) $(lines unknown | grep -c '^CLAUDE.md: unknown')" "0 1"
+rc_env repocheck-tilde
+md claude.json $'### `<n>`\n~~~\n# `execute`\n~~~\n````md\n```\n# `finish`\n```\n````'
+ok "headings in ~~~ and in a longer fence are no sections (#415)" \
+  eq "$(lines missing | cut -d: -f1 | tr '\n' '|')" "CLAUDE.md has no section \`execute\`|CLAUDE.md has no section \`finish\`|"
+md claude.json $'~~~\n```\n~~~\n### `<n>`\n```sh\nx\n```\n### `execute`\n### `finish`'
+ok "… and a heading after a closed fence is one" eq "$(check)" ""
+
 # ---------------------------------------------------------------- the required checks
 
 rc_env repocheck-req-prot

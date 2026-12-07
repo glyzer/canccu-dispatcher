@@ -79,6 +79,13 @@ review $'Criteria:\n1. met — tests/a.sh:3\n2. Met: src/c.ts:9\n3. not this par
 cp "$f" "$f.before"; lib criteria_settle 5 50 "$f" "$HA"
 ok "every item met or not this part → the pass stands, the file untouched" cmp -s "$f" "$f.before"
 
+# neither a Blocking: heading nor a count line (#415)
+printf 'Criteria:\n1. met — a\n2. not met — b\n3. met — c\n\nReview verdict: pass %s\n' "$HA" > "$f"
+lib criteria_settle 5 50 "$f" "$HA"
+ok "a bare pass with a not met item → changes, a Blocking: block with the item before the verdict (#415)" \
+  eq "$(lib file_verdict "$f" "$HA") $(grep -A1 -x 'Blocking:' "$f" | tail -1) $(tail -1 "$f")" \
+  "changes 1. [criterion] acceptance criterion 2 not met: The status chips have tooltips. Review verdict: changes $HA"
+
 review '' pass > "$f"; state 5 phase=review pr=50 review_sha=$HA stage=review review_mode=fixcheck
 cp "$f" "$f.before"; lib criteria_settle 5 50 "$f" "$HA"
 ok "a fix-check is never held to the checklist" cmp -s "$f" "$f.before"

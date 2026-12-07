@@ -129,5 +129,19 @@ printf '{"type":"assistant","timestamp":"2030-11-05T10:00:00.000Z","message":{"i
 out=$(PATH="$fb:$PATH" "$root/bin/canccu-status" --costs 2>&1)
 ok "leader: transcripts without a cost in them → said, pointing to --kpi" grep -qF 'leader: transcripts found, no cost in them (canccu-status --kpi has the tokens)' <<<"$out"
 
+# #415: one count per message id; the leader line without runs; lost runs of merged units
+{ c 2030-11-05T10:00:00.000Z 1.25 m1; c 2030-11-05T10:00:00.000Z 1.25 m1; c 2030-11-05T11:00:00.000Z 0.25 m2; } > "$lt/a.jsonl"
+c 2030-11-05T10:00:00.000Z 1.25 m1 > "$lt/b.jsonl"
+out=$(PATH="$fb:$PATH" "$root/bin/canccu-status" --costs 2>&1)
+ok "leader: each message id counts once, over all transcripts (#415)" grep -qF 'leader per day: 2030-11-05 $1.50' <<<"$out"
+ok "merged units, nothing lost: no note" grep -qxF 'cost per merged unit (4 merged units):' <<<"$out"
+sp 2030-11-05T12:00:00Z 20 '?' fix >> "$WORKERS_DIR/spend.log"
+out=$(PATH="$fb:$PATH" "$root/bin/canccu-status" --costs 2>&1)
+ok "merged units: a lost run is noted (#415)" grep -qxF 'cost per merged unit (4 merged units) (1 lost, so at least):' <<<"$out"
+: > "$WORKERS_DIR/spend.log"
+out=$(PATH="$fb:$PATH" "$root/bin/canccu-status" --costs 2>&1)
+ok "no runs in the window: the leader line is still printed (#415)" \
+  eq "$out" $'costs (all): no runs in the spend log\nleader per day: 2030-11-05 $1.50'
+
 echo "canccu-costs tests: $npass passed, $nfail failed"
 (( nfail == 0 ))

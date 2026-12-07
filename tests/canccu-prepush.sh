@@ -96,6 +96,20 @@ ok "… logged as a warning with the issue" grep -q ' #9: warning: the worker tr
 ok "a plain push passes the guard" eq "$(gh_ 'git push origin HEAD')" ""
 ok "… and a commit whose message says --no-verify" eq "$(gh_ "git commit -m 'drop the --no-verify hint'")" ""
 
+# #415: a hooksPath override, and the flag inside bash -c strings and $(…)
+denied() { gh_ "$1" | jq -r .hookSpecificOutput.permissionDecision; }
+for c in 'git -c core.hooksPath=/dev/null push' "git -c 'core.hookspath=' commit -m x" 'git -C x -c core.hooksPath="/dev/null" push origin HEAD' \
+  "bash -c 'git push --no-verify'" 'sh -c "git commit --no-verify -m x"' "cd x && bash -lc 'true && git push --no-verify'" \
+  'out=$(git push --no-verify 2>&1)' 'echo "$(git push --no-verify "$(git branch --show-current)")"' \
+  $'bash -c \'cd x\ngit push --no-verify\'' '(git push --no-verify)'; do
+  ok "refused: $c" eq "$(denied "$c")" deny
+done
+ok "a hooksPath override names itself in the reason" grep -qF 'core.hooksPath' <<<"$(gh_ 'git -c core.hooksPath=x push' | jq -r .hookSpecificOutput.permissionDecisionReason)"
+for c in "bash -c 'git push origin HEAD'" 'x=$(git log -n 1); git push' 'git -c core.hooksPath=x log' 'git commit -m "set core.hooksPath=x"' \
+  "git commit -m 'never \$(git push --no-verify)'" $'git commit -m "$(cat <<\'EOF\'\nit is done (#1)\nEOF\n)" && git push'; do
+  ok "passes: $c" eq "$(gh_ "$c")" ""
+done
+
 # ---------------------------------------------------------------- the dispatcher
 
 env_new prepush-on 'PRE_PUSH_CMD="npm run lint --"' 'PRE_PUSH_MAX_SEC=90'
