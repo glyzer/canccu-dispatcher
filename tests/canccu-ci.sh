@@ -144,10 +144,13 @@ ok "the review-gate script equals the template" cmp -s .github/scripts/review-ga
 ok "… both scripts are executable" eval '[ -x .github/scripts/review-gate ] && [ -x "$TR/scripts/review-gate" ]'
 ok "the template's self-test passes" eval '"$TR/scripts/review-gate" --self-test > "$T/st" 2>&1'
 ok "… and runs every case" eq "$(grep -c '^ok ' "$T/st") $(grep -c '^FAIL' "$T/st")" "$(grep -c '^ok ' "$T/st") 0"
-# #369: a body edit (the accept form) no longer cancels the gate's run of another head; the group is per head
+# #417: no concurrency group on the gate job. A group cancels a run in progress, or with
+# cancel-in-progress false still a pending one, so a rerun or a body edit could leave the newest
+# run cancelled
 for f in "$W/review-gate.yml" "$TR/workflows/review-gate.yml"; do
-  ok "${f#"$root"/}: the gate's concurrency group includes the head sha" \
-    grep -qxF '      group: review-gate-${{ github.event.pull_request.number || github.ref }}-${{ github.event.pull_request.head.sha || github.sha }}' "$f"
+  awk '/^  review-gate:/ { f = 1 } /^  rerun-on-verdict:/ { exit } f' "$f" > "$T/gate-job"
+  ok "${f#"$root"/}: nothing cancels a run of the gate job" \
+    eq "$(grep -c '^    runs-on:' "$T/gate-job") $(grep -cE '^ *(concurrency|cancel-in-progress):' "$T/gate-job") $(grep -c '^concurrency:' "$f")" "1 0 0"
 done
 ok "the gate's job keeps the required-check name review-gate" grep -qx '    name: review-gate' "$TR/workflows/review-gate.yml"
 # the rerun job's script, run against a fake gh: two gate runs for the head (a push and a body
@@ -217,7 +220,7 @@ ok "… and the PR's script never ran" not grep -qF 'the PR script ran' "$gj/out
 ok "gate job: a pass verdict passes through the base's script" gaterun "$base" pass
 ok "… after its self-test" grep -qE '^ok +pass on head passes' "$gj/out"
 ok "gate job: a base without the script fails, never falling back to the PR's" not gaterun "$bare" pass
-ok "… and says why" grep -qF 'the base branch has no .github/scripts/review-gate' "$gj/out"
+ok "… and says why" grep -qF 'the base has no gate script; merge or retarget onto a base that has it' "$gj/out"
 ok "gate job: the base sha is the PR's base" grep -qxF '          BASE_SHA: ${{ github.event.pull_request.base.sha }}' "$TR/workflows/review-gate.yml"
 
 ok "templates/LICENSE is 0BSD" grep -q 'Zero-Clause BSD' templates/LICENSE

@@ -13,7 +13,7 @@ on the current head (or, for a manual PR, your accept of the classified head), a
 `review-gate` check reads the same verdict line ([`../repo-contract.md`](../repo-contract.md)).
 `<method>` comes from the repo's settings: none with a merge queue (the queue
 sets it), else `--squash` where allowed, else `--merge`, else `--rebase`; none if the read fails
-(one read per pass).
+(one read per pass, however many merges).
 A failed merge's `needs-you` quotes `gh`'s error.
 
 ### A GitHub error on the merge
@@ -32,12 +32,12 @@ label with no comment: if the PR is open and its head is still the accepted one,
 back to waiting for the accept (`#<n> PR #<pr>: needs-you lifted at the merge; trying the merge
 again`), where the dispatcher checks your `accepted` label and the head again and merges; no new
 accept is asked. A push since the accept reviews it again instead. A comment resumes the worker
-as usual. A PR that merges without an accept keeps its `needs-you` until you act.
+as for any `needs-you`. A PR that merges without an accept keeps its `needs-you` until you act.
 A queue entry still waiting for checks `NO_CHECKS_MIN` after it was queued, with no
 `merge_group` run for its merge group (GitHub sometimes starts none), is dequeued and enqueued
 again once per head, which starts them; the log says so. Still stuck, `MERGE_WAIT_MIN` applies.
 Armed on a passed head whose newest `REVIEW_CHECKS` run was cancelled, that run is rerun once per
-head (`gate_rerun`; the log says so). The gate's concurrency group is per PR and head.
+head (`gate_rerun`; the log says so). The gate job has no concurrency group.
 A PR whose enqueue fails leaves the queue: `needs-you`.
 ### Contract PRs
 
@@ -167,32 +167,13 @@ on, the armed one, the last pass, or clean merges of main since it). On any othe
 its record, arms nothing, and says `` <head> has no review pass yet; checked (review or fix-check)
 first, and the accept carries over once it passes ``; that head's pass merges it.
 
-A comment by `USER_LOGIN` posted while a run of the unit was alive (start to
+A comment by `USER_LOGIN` posted while a run of the unit was alive (from the run's start to its
 end: the state's `started` for the live run, the spend log's end and `secs` for finished ones) is
 never your answer: the run holds the same login. It is logged once (`a comment by <login> at
 <time> was posted while a run was alive; not taken as the product owner's answer`) and left out
 of every answer, needs-work and plan-ok the dispatcher hands a worker. Once per such comment, the lead
 issue gets a comment asking you to post it again once the run ends, and the feed an ask of kind
 `live-comment`, settled by a later comment that is taken.
-
-### A PR that conflicts with main
-
-A PR that GitHub marks as conflicting with main (`mergeStateStatus` `DIRTY`), in any phase
-(waiting for CI or a fix round's push, waiting for your accept, in auto-merge or a direct merge;
-with `MERGE_MAIN_ANY_PHASE=0` only the last three), gets main merged into its branch by script, in
-the unit's worktree, without an AI run (auto-merge is disabled first). It is tried once per head,
-so a merge that leaves the PR still conflicting never loops. The push is a new head: a merge of
-main only needs no new review ([`reviews.md`](reviews.md)). Where git cannot merge it, the worker
-gets one merge run (not a fix round of `FIX_ATTEMPTS`) with the conflicting paths; a run that
-pushed nothing (its PR is still the passed head when the run ends: no second review), or a merge by script that could not run (no worktree, uncommitted changes, another branch
-checked out), is `needs-you`; a git error (a failed fetch or push) is tried again on the next
-passes and is `needs-you` after 3 in a row (a fixed bound, as for a red CI; not a setting) (`mm_err`). A PR only behind main (`BEHIND`) is left to the merge queue.
-A union-merged `CHANGELOG.md` (`.gitattributes`: `CHANGELOG.md merge=union`, in this repo and
-the template) keeps both PRs' lines and needs no merge run.
-GitHub runs no `pull_request` checks on a conflicting PR: one still without checks after
-`NO_CHECKS_MIN` gets the `needs-you` `no CI checks on PR #<pr>: it conflicts with main, so GitHub
-runs no checks; merge main into it or say how`. A draft whose contract PR merged gets main merged
-in by script ([contract PRs](#contract-prs)).
 
 ## Guards
 

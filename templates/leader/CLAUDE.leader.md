@@ -128,7 +128,7 @@ The three change lines come from the reviewer's summary, never from the worker o
 
 ## Your model
 
-`canccu-up` starts you on `LEADER_MODEL` (Sonnet under both host profiles). For a release, ask the
+`canccu-up` starts you on `LEADER_MODEL` (the host profile sets it). For a release, ask the
 product owner to restart you on Opus: `claude --model claude-opus-5-5`.
 
 ## Your limits
