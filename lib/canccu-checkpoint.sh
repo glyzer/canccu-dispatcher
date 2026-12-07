@@ -179,6 +179,8 @@ step_tick() {
   if [ -n "$r" ]; then
     [ "$(step_get "$m" ny_kind)" = stop ] && [ "$(step_get "$m" ny_reason)" = "$(oneline 300 "$r")" ] ||
       step_needs_you "$m" "$r" stop
+    # every pass: the step's issue can go while it is stopped
+    [ -n "$(step_issue "$m")" ] || step_ask "step-stop-$m" "$m" " stopped: $r"
     return 0
   fi
   if [ "$(step_get "$m" phase)" = needs-you ] && [ "$(step_get "$m" ny_kind)" = stop ]; then
@@ -186,6 +188,7 @@ step_tick() {
     # back to the plan's needs-you (it failed during the stop): its reason; else none
     [ -n "$r" ] && step_set "$m" ny_reason="$(step_get "$m" ny_next)" ny_next=
     log "step $(step_title "$m"): the stop is resolved; it goes on"; step_ny_clear "$m"
+    feed_settle "step-stop-$m" "the stop is resolved"
   fi
   pre5_tick "$m"
   xblock_tick "$m"; budget_tick "$m"; notes_tick "$m"; cadence_tick "$m" "$go"

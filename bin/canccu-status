@@ -99,6 +99,11 @@ for n in $(managed); do
     stopped) waiting+="  #$n · stopped by canccu-stop; canccu-run $n continues it"$'\n' ;;
   esac
 done
+# a step with no epic or checkpoint has no label to be listed by. A subshell, and only when a step
+# waits at all: the reads must not change what the lines above and below see
+if grep -qsE '^(phase=needs-you|(budget|xblock)_ny=1)' "$CANCCU_HOME"/steps/*; then
+  l=$(fetch && fetch_steps && step_noissue_lines); [ -n "$l" ] && waiting+=$l$'\n'
+fi
 printf 'awaiting accept (label the PR `accepted`, or canccu-ship <n>):\n%s' "${awaiting:-  none
 }"
 [ -n "$lawaiting" ] && printf '  leader has it:\n%s' "$lawaiting"

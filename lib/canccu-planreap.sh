@@ -131,6 +131,24 @@ step_ny_ask() {
   feed_open "step-ny-$1" po ask needs-you - - "https://github.com/$REPO/milestone/$1" "$pre$(oneline "$n" "$2")$post"
 }
 
+# step_ask <key> <m> <text>: the feed ask of a step with no epic or checkpoint, once while open
+step_ask() { feed_open "$1" po ask needs-you - - "https://github.com/$REPO/milestone/$2" "step $(step_title "$2")$3"; }
+
+# step_noissue_lines: for canccu-status, what the current steps with no epic or checkpoint wait on
+# a person for: with an issue its needs-you label lists it
+step_noissue_lines() {
+  local m t n x _
+  for m in $(current_step_ids); do
+    [ -z "$(step_issue "$m")" ] || continue
+    t=$(step_title "$m")
+    [ "$(step_get "$m" phase)" = needs-you ] && echo "  step $t · $(step_get "$m" ny_reason)"
+    [ -n "$(step_get "$m" budget_ny)" ] && echo "  step $t · reached STEP_BUDGET: no new run of it starts"
+    [ -n "$(step_get "$m" xblock_ny)" ] &&
+      while read -r n x _; do echo "  step $t · waits on #$x (it blocks #$n)"; done < <(cross_step_blocks "$m")
+  done
+  return 0
+}
+
 # plan_retry <m>: the lead removed needs-you from the epic: plan again with their comments
 plan_retry() {
   local m=$1 i c; i=$(step_issue "$m")

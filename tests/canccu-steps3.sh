@@ -98,5 +98,69 @@ out=$(PATH="$fb:$PATH" "$root/bin/canccu-dispatcher" plan --project web 77 2>&1)
 ok "plan (#372): no such step → refused" eq "$rc $(grep -c 'no step of milestone 77' <<<"$out")" "1 1"
 ok "plan (#372): no milestone → the usage" eq "$(PATH="$fb:$PATH" "$root/bin/canccu-dispatcher" plan --project web >/dev/null 2>&1; echo $?)" 2
 
+# ---------------------------------------------------------------- a stop with no epic or checkpoint (#401)
+
+status() { PATH="$fb:$PATH" CANCCU_WORKER="$fb/worker" COLUMNS=200 "$root/bin/canccu-status" 2>&1; }
+# ny_lines: what canccu-status lists under "needs you:"
+ny_lines() { status | awk '/^needs you:/ { f = 1; next } /^[^ ]/ { f = 0 } f'; }
+asks() { awk -F '\t' -v k="$1" '$4 == "ask" && $5 == k' "$CANCCU_HOME/events" 2>/dev/null; }
+# done_step <name>: step 12 was done, has no epic or checkpoint, and #101 joined it
+done_step() {
+  senv "$1" 1
+  echo '[]' > "$FAKE/cps.json"; issue 101 ready "" "3 Events" | issues
+  mkdir -p "$CANCCU_HOME/steps"; printf 'phase=done\ndone_at=%s\ntitle=3 Events\n' "$((NOW - 3600))" > "$CANCCU_HOME/steps/12"
+}
+
+done_step stop-noissue
+dispatch --once
+ny=$(asks needs-you)
+ok "stop, no issue (#401): one feed ask for the product owner, with the reason" \
+  eq "$(cut -f3,8,9 <<<"$ny")" "po	https://github.com/example-org/web/milestone/12	step 3 Events stopped: the step was done and has new open work: #101"
+dispatch --once
+ok "… written once" eq "$(asks needs-you | wc -l)" 1
+ok "… canccu-status lists it under needs you, with the reason" \
+  grep -q '^  step 3 Events · the step was done and has new open work: #101' <<<"$(ny_lines)"
+echo -n | issues
+dispatch --once
+ok "… the stop resolved: the ask is settled" \
+  grep -qE "	closed	.*	closes $(cut -f2 <<<"$ny"): the stop is resolved$" "$CANCCU_HOME/events"
+ok "… and the status line is gone" not grep -q '3 Events' <<<"$(ny_lines)"
+
+# a step stopped before the dispatcher had this ask gets it on the next pass
+done_step stop-noissue-old
+printf 'phase=needs-you\nny_kind=stop\nny_from=done\nny_reason=the step was done and has new open work: #101\ndone_at=%s\ntitle=3 Events\n' "$((NOW - 3600))" > "$CANCCU_HOME/steps/12"
+dispatch --once
+ok "stop, no issue (#401): a step already stopped gets its ask" eq "$(asks needs-you | wc -l)" 1
+
+# with a checkpoint nothing changes
+done_step stop-withissue
+cpi 95 OPEN "3 Events" | jq -s . > "$FAKE/cps.json"
+{ issue 95 checkpoint "" "3 Events"; issue 101 ready "" "3 Events"; } | issues
+dispatch --once
+ok "stop with a checkpoint (#401): no step ask, no step line under needs you" \
+  eq "$(asks needs-you | wc -l) $(ny_lines | grep -c '^  step ')" "0 0"
+
+# any other step needs-you with no issue: a wait on a later step's issue, the plan, the budget
+senv xblock-noissue 0
+echo '[]' > "$FAKE/cps.json"
+{ ms 12 "3 Events" 0; ms 13 "4 More" 0; } | jq -s . > "$FAKE/ms.json"
+{ issue 101 ready "" "3 Events"; issue 105 ready "" "4 More"; } | issues
+json dep101.json '[{"number": 105, "state": "open"}]'; route 'api repos/example-org/web/issues/101/dependencies/blocked_by' dep101.json
+dispatch --once; dispatch --once
+ny=$(asks needs-you)
+ok "cross-step wait, no issue (#401): one feed ask with the pair" \
+  eq "$(cut -f3,9 <<<"$ny")" "po	step 3 Events waits on #105 in step 4 More (it blocks #101)"
+ok "… canccu-status lists it" grep -q '^  step 3 Events · waits on #105 (it blocks #101)' <<<"$(ny_lines)"
+sed -i '/issues\/101\/dependencies/d' "$FAKE/routes"
+dispatch --once
+ok "… resolved: the ask is settled" grep -qE "	closed	.*	closes $(cut -f2 <<<"$ny"): " "$CANCCU_HOME/events"
+
+senv plan-noissue 0
+echo '[]' > "$FAKE/cps.json"; issue 101 ready "" "3 Events" | issues
+mkdir -p "$CANCCU_HOME/steps"; printf 'phase=needs-you\nny_kind=\nny_reason=the plan is invalid\nbudget_ny=1\ntitle=3 Events\n' > "$CANCCU_HOME/steps/12"
+out=$(ny_lines)
+ok "plan needs-you, no issue (#401): canccu-status lists it" grep -q '^  step 3 Events · the plan is invalid' <<<"$out"
+ok "budget hold, no issue (#401): canccu-status lists it" grep -q '^  step 3 Events · reached STEP_BUDGET' <<<"$out"
+
 echo "canccu-steps3 tests: $npass passed, $nfail failed"
 (( nfail == 0 ))
