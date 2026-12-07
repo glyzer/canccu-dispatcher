@@ -6,7 +6,7 @@
 
 # pr_gone <n> <pr>: the PR left the open list while the issue is open. The health pass's PR:
 # health_pr_closed (a close) or finish_unit (a merge) takes it from here. A merged plan-only PR:
-# plan_back. Another merged one: merged_left.
+# plan_back. Another merged one (a part of an issue included): merged_left.
 pr_gone() {
   local j
   is_step_run "$1" && return 0
@@ -26,11 +26,12 @@ pr_gone() {
 # close it ourselves (GitHub sometimes leaves it open, as after a 5xx on the merge call). A close
 # refused for good is left at once; one that keeps failing transiently, at the MERGE_WAIT_MIN bound. A member it does not name (or a named one
 # still open after that) never closes on its own; parking the unit would block the `ready` that
-# restarts it, so the unit is released and the member waits for a person with needs-you. The open
+# restarts it, so the unit is released and the member waits for a person with needs-you; one the PR
+# is a part of (part_of) is queued again instead. The open
 # list is capped: a member missing from it is confirmed with gh, and a gh error decides nothing
 # (the next pass tries again).
 merged_left() {
-  local k=$1 pr=$2 j=$3 m l r s left=() named=() closed=() at
+  local k=$1 pr=$2 j=$3 m l r s left=() named=() closed=() parts=() at br
   for m in $(members_of "$k"); do
     if _issue_open "$m"; then s=OPEN
     else s=$(ghj issue view "$m" -R "$REPO" --json state -q .state) && [ -n "$s" ] ||
@@ -38,6 +39,7 @@ merged_left() {
     fi
     if [ "$s" != OPEN ]; then closed+=("$m"); continue; fi
     if [ "$(jqr --argjson m "$m" 'any(.closingIssuesReferences[]?; .number == $m)' <<<"$j")" = true ]; then named+=("$m")
+    elif part_of "$m" "$j"; then parts+=("$m")
     else left+=("$m"); fi
   done
   if (( ${#named[@]} )); then
@@ -57,6 +59,17 @@ merged_left() {
     done
   fi
   unit_merged "$k" "$pr" "$(jqr '.title // ""' <<<"$j")" "${closed[@]}"
+  if (( ${#parts[@]} )); then
+    # the next part gets the same branch name: a squash-merged one left on GitHub refuses its push
+    br=$(jqr '.headRefName // ""' <<<"$j")
+    [ -n "$br" ] && { mut gh api -X DELETE "repos/$REPO/git/refs/heads/$br" >/dev/null || log "#$k: branch $br not deleted on GitHub (gone already?)"; }
+  fi
+  for m in "${parts[@]}"; do
+    r=(); for l in in-progress awaiting-accept needs-you; do has_label "$m" "$l" && r+=(--remove-label "$l"); done
+    mut gh issue edit "$m" -R "$REPO" --add-label ready "${r[@]}"
+    feed - info part-merged "$m" "$pr" "https://github.com/$REPO/issues/$m" "#$m: part PR #$pr merged; queued again" >/dev/null
+    log "#$k PR #$pr: a part merged; #$m back to the queue"
+  done
   for m in "${left[@]}"; do
     r=(); for l in in-progress awaiting-accept; do has_label "$m" "$l" && r+=(--remove-label "$l"); done
     mut gh issue edit "$m" -R "$REPO" --add-label needs-you "${r[@]}"
@@ -71,6 +84,14 @@ merged_left() {
   st_rm "$k"
   (( ${#left[@]} )) && log "#$k needs-you: PR #$pr merged but left $(printf '#%s, ' "${left[@]}" | sed 's/, $//') open; unit released"
   return 0
+}
+
+# part_of <n> <pr view json>: the PR body says it is one part of issue n: a "Part <k> of #n" line
+# and a `Refs #n`. Both: either alone also occurs in prose about another PR's work.
+part_of() {
+  guard 20 jq -e --arg n "$1" '(.body // "") | split("\n")
+    | any(test("^[\\s>*_-]*Part [0-9]+ of #\($n)\\b"; "i"))
+      and any(test("(^|\\s)[*_]*Refs[*_:]* +(#[0-9]+[, ]+)*#\($n)\\b"; "i"))' <<<"$2" >/dev/null
 }
 
 # contract_back <K> <pr>: the unit's contract-first PR merged (is_contract_pr); its issues stay

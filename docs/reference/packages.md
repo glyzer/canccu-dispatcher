@@ -78,7 +78,9 @@ in place each wave, and in the snapshot and `canccu-status`.
 
 A package whose dependencies are all merged starts while a slot is free, in plan order, after
 the fast lane (`CAP` counts packages, one run each). Every issue is checked again right before
-the start: a package with an issue that is no longer eligible is `refused`. Branch
+the start: a package with an issue that is no longer eligible is `refused`. An issue whose
+blockers could not be read (a failed GitHub read) is no refusal: its package is `blocked`, its
+issues stay held, and no planner starts from that pass. Branch
 `pkg-<m>-<name>` (a package of one keeps `<n>-<slug>`). A contract-first PR is on the branch
 plus `-contract`, for a package and a single issue alike; once it merged, a draft whose report said `Package work: done` is marked ready by script, with no run ([`merging.md`](merging.md#contract-prs)). Its budget is the issue's times its issue
 count, capped by `BUDGET_PACKAGE_MAX`; with `BUDGET_LINES=<N>` above 0, times its planned `lines`
