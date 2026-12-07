@@ -37,7 +37,7 @@ A queue entry still waiting for checks `NO_CHECKS_MIN` after it was queued, with
 `merge_group` run for its merge group (GitHub sometimes starts none), is dequeued and enqueued
 again once per head, which starts them; the log says so. Still stuck, `MERGE_WAIT_MIN` applies.
 Armed on a passed head whose newest `REVIEW_CHECKS` run was cancelled, that run is rerun once per
-head (`gate_rerun`; the log says so). The gate's concurrency group is per PR and head.
+head (`gate_rerun`; the log says so). The gate job has no concurrency group.
 A PR whose enqueue fails leaves the queue: `needs-you`.
 ### Contract PRs
 

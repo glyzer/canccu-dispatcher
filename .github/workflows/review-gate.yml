@@ -32,12 +32,9 @@ jobs:
       contents: read
       issues: read
       pull-requests: read
-    # per PR and head: only runs of the same head replace each other (each re-reads the verdict);
-    # a run of one head never cancels another's. One left cancelled on an armed head is rerun by
-    # the dispatcher once (gate_rerun).
-    concurrency:
-      group: review-gate-${{ github.event.pull_request.number || github.ref }}-${{ github.event.pull_request.head.sha || github.sha }}
-      cancel-in-progress: true
+    # No concurrency group: it cancels a run in progress (with cancel-in-progress false, still a
+    # pending one), and a body edit or a rerun then leaves `cancelled` as the newest result of an
+    # armed head. The job only reads, so runs of one head may overlap.
     steps:
       - name: Merge queue entry
         if: github.event_name == 'merge_group'
@@ -146,8 +143,7 @@ jobs:
             fi
             gh run rerun "$id" -R "$REPO" || { rc=1; continue; }
             echo "Re-ran review-gate run $id for ${head:0:7}."
-            # one at a time: these runs share the head, so the gate's per-head group cancels a run
-            # in progress when another starts
+            # one at a time, so that the newest run also finishes last
             sleep 5
             for _ in $(seq 1 40); do
               [ "$(gh api "repos/$REPO/actions/runs/$id" --jq .status)" = completed ] && break

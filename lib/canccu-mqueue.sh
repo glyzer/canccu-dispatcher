@@ -69,8 +69,8 @@ queue_kick() {
   log "#$n PR #$pr: the merge queue started no merge_group run in ${NO_CHECKS_MIN:-10} min; dequeued and enqueued again"
 }
 
-# gate_rerun <n> <pr> <head>: the review gate's newest run on the armed, passed head was cancelled (a
-# body edit's run cancelled it, or a rerun raced it): the required check stays red and auto-merge
+# gate_rerun <n> <pr> <head>: the review gate's newest run on the armed, passed head was cancelled (by
+# hand, by GitHub, or by a repo's older gate with a concurrency group): the required check stays red and auto-merge
 # waits until MERGE_WAIT_MIN for nothing. "Newest" is the highest run id, as GitHub counts it, never
 # the latest completedAt: a rerun of an older run can finish after the cancelled newer one (#388). That run reruns, once per head (gate_rerun): a second cancel
 # is someone's, and MERGE_WAIT_MIN still bounds the wait. 1: nothing to rerun.
