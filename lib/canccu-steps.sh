@@ -220,9 +220,11 @@ plan_packages() {
 }
 # package_status <m> <name>: merged, closed (its issues closed without a merged PR), needs-you,
 # running, refused (an issue of it is not eligible now: closed, not ready, managed, blocked, …;
-# never started), pending (every dependency merged) or blocked. Final: merged, closed, refused.
+# never started), pending (every dependency merged) or blocked (a dependency not merged, or an
+# issue whose blockers could not be read: a GitHub blip must not release its issues). Final:
+# merged, closed, refused.
 package_status() {
-  local m=$1 nm=$2 line k d i out
+  local m=$1 nm=$2 line k d i out rc unread=0
   line=$(plan_packages "$m" | awk -F '\t' -v n="$nm" '$1 == n'); [ -n "$line" ] || { echo unknown; return; }
   k=$(package_key "$m" "$nm" "$(cut -f2 <<<"$line")")
   if is_managed "$k" && [ "$(st_get "$k" step)" = "$m" ]; then
@@ -231,7 +233,11 @@ package_status() {
   # the package of this wave (a later wave never reuses a name: plan validation)
   out=$(awk -F '\t' -v k="$k" -v n="$nm" '$1 == k && $2 == n { o = $7 } END { print o }' "$CANCCU_HOME/steps/$m.packages" 2>/dev/null)
   case $out in merged|closed) echo "$out"; return ;; esac
-  for i in $(cut -f2 <<<"$line"); do eligible_issue "$m" "$i" || { echo refused; return; }; done
+  for i in $(cut -f2 <<<"$line"); do
+    eligible_issue "$m" "$i"; rc=$?
+    case $rc in 0) ;; 2) unread=1 ;; *) echo refused; return ;; esac
+  done
+  (( unread )) && { echo blocked; return; }
   for d in $(cut -f4 <<<"$line"); do [ "$(package_status "$m" "$d")" = merged ] || { echo blocked; return; }; done
   echo pending
 }
@@ -255,7 +261,7 @@ wave_can_start() { plan_states "$1" | cut -f2 | grep -qx pending; }
 # (plan_validate's running areas). Nothing left to plan: the wave just runs on (no idle step that
 # claims to plan)
 wave_rolls() {
-  [ "${WAVE_ROLLING:-0}" = 1 ] && ! wave_can_start "$1" && (( $(running_count) < CAP )) &&
+  [ "${WAVE_ROLLING:-0}" = 1 ] && ! wave_can_start "$1" && ! plan_unread "$1" && (( $(running_count) < CAP )) &&
     [ -n "$(planner_issues "$1" | head -1)" ]
 }
 # plan_states <m>: "<name>\t<status>\t<live 1|0>\t<issues>\t<unit key>" per package of the current plan, one
@@ -286,6 +292,15 @@ plan_states() {
 # blocked): they run in this plan or the next, so no planner is ever handed them
 held_issues() {
   plan_states "$1" | awk -F '\t' '$3 == 1 && ($2 == "pending" || $2 == "blocked") { gsub(" ", "\n", $4); print $4 }'
+}
+# plan_unread <m>: an issue of a live package not started has unreadable blockers this pass. No
+# planner starts from such a pass: it would plan around a package whose state is a guess.
+plan_unread() {
+  local i
+  for i in $(held_issues "$1"); do
+    eligible_issue "$1" "$i"; (( $? == 2 )) && return 0
+  done
+  return 1
 }
 # carried_packages <m>: the current plan's live packages (JSON array), each marked with the wave it
 # was planned in (carried_from), its depends_on cut to the other live ones (every dependency of a
