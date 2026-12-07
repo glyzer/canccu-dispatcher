@@ -128,11 +128,11 @@ step_ny_ask() {
   t=$(oneline "$n" "$(step_title "$1")")
   pre="step $t: "
   n=$(LC_ALL=C; echo $(( 197 - ${#pre} - ${#post} ))); (( n > 20 )) || n=20
-  feed_open "step-ny-$1" po ask needs-you - - "https://github.com/$REPO/milestone/$1" "$pre$(oneline "$n" "$2")$post"
+  step_ask "step-ny-$1" "$1" "$pre$(oneline "$n" "$2")$post"
 }
 
 # step_ask <key> <m> <text>: the feed ask of a step with no epic or checkpoint, once while open
-step_ask() { feed_open "$1" po ask needs-you - - "https://github.com/$REPO/milestone/$2" "step $(step_title "$2")$3"; }
+step_ask() { feed_open "$1" po ask needs-you - - "https://github.com/$REPO/milestone/$2" "$3"; }
 
 # step_noissue_lines: for canccu-status, what the current steps with no epic or checkpoint wait on
 # a person for: with an issue its needs-you label lists it
