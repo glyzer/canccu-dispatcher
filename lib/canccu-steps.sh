@@ -202,7 +202,7 @@ xblock_tick() {
   step_set "$m" xblock_ny=1
   [ -n "$i" ] && return 0
   read -r n x mx <<<"$pairs"
-  step_ask "step-xblock-$m" "$m" " waits on #$x in step $(step_title "$mx") (it blocks #$n)"
+  step_ask "step-xblock-$m" "$m" "step $(step_title "$m") waits on #$x in step $(step_title "$mx") (it blocks #$n)"
 }
 
 # ---------------------------------------------------------------- waves

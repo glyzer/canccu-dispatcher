@@ -180,7 +180,7 @@ step_tick() {
     [ "$(step_get "$m" ny_kind)" = stop ] && [ "$(step_get "$m" ny_reason)" = "$(oneline 300 "$r")" ] ||
       step_needs_you "$m" "$r" stop
     # every pass: the step's issue can go while it is stopped
-    [ -n "$(step_issue "$m")" ] || step_ask "step-stop-$m" "$m" " stopped: $r"
+    [ -n "$(step_issue "$m")" ] || step_ask "step-stop-$m" "$m" "step $(step_title "$m") stopped: $r"
     return 0
   fi
   if [ "$(step_get "$m" phase)" = needs-you ] && [ "$(step_get "$m" ny_kind)" = stop ]; then
