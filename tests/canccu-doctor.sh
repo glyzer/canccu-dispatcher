@@ -197,6 +197,11 @@ mkdir -p "$H/code/web/bin"; printf '#!/bin/sh\n' > "$H/code/web/bin/lint"; chmod
 echo 'PRE_PUSH_CMD=bin/lint' >> "$C/projects/web/config"; doctor
 ok "… a script of the repo is found in the clone" eq "$(line 'PRE_PUSH_CMD')" 0
 
+echo "PRE_PUSH_CMD=\"CI=1 NAME='a b' bin/lint --quiet\"" >> "$C/projects/web/config"; doctor
+ok "… leading NAME=value words are skipped (#415)" eq "$(line 'PRE_PUSH_CMD')" 0
+echo 'PRE_PUSH_CMD="CI=1 no-such-lint"' >> "$C/projects/web/config"; doctor
+ok "… and the command after them is the one checked" eq "$(line '^project web: PRE_PUSH_CMD: no-such-lint is not on PATH')" 1
+
 # the skills line (#43): the worker method or the host's WORKER_SKILLS, and whether the plugin is installed
 clean_host skills; doctor
 ok "skills: right after the profile line" eq "$(grep -A1 '^host: profile max$' "$E/out" | tail -1)" 'host: skills: worker method in plain words (WORKER_SKILLS is empty); superpowers plugin not installed'

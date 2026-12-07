@@ -116,19 +116,43 @@ step_needs_you() {
 Remove \`needs-you\` from this issue to plan again; your comments here go to the planner."
 }
 
+# byte_cut <n> <text>: <text> cut to <n> bytes plus "…", whatever the locale, never inside a
+# UTF-8 sequence. oneline counts characters, which overruns a budget in bytes.
+byte_cut() {
+  local LC_ALL=C i=$1 s=$2
+  if (( ${#s} > i )); then
+    while (( i > 0 )) && [[ ${s:i:1} == [$'\x80'-$'\xbf'] ]]; do i=$(( i - 1 )); done
+    s="${s:0:i}…"
+  fi
+  printf '%s' "$s"
+}
+# ask_fit <room> <floor> <a> <b>: cuts two parts of a feed ask to <room> bytes together, into
+# FIT_A and FIT_B: <a> gives way first, down to <floor>, then <b>. A cut part's "…" counts as 3.
+ask_fit() {
+  local n la lb
+  n=$(LC_ALL=C; a=$3 b=$4; echo "${#a} ${#b}"); read -r la lb <<<"$n"
+  n=$(( $1 - lb )); (( n > $2 )) || n=$2
+  FIT_A=$3
+  (( la <= n )) || FIT_A=$(byte_cut $(( n - 3 )) "$3")
+  n=$(LC_ALL=C; echo $(( $1 - ${#FIT_A} )))
+  FIT_B=$4
+  (( lb <= n )) || FIT_B=$(byte_cut $(( n > 3 ? n - 3 : 0 )) "$4")
+}
+# step_fit <m> <between> <reason> <after>: "step <title><between><reason><after>" within the 200
+# bytes (under LC_ALL=C) a feed line's text is cut at: the title gives way before the reason, and
+# <after> stays whole
+step_fit() {
+  local fixed="step $2$4" room
+  room=$(LC_ALL=C; echo $(( 200 - ${#fixed} )))
+  ask_fit "$room" 20 "$(step_title "$1")" "$(oneline 300 "$3")"
+  printf 'step %s%s%s%s' "$FIT_A" "$2" "$FIT_B" "$4"
+}
+
 # step_ny_ask <m> <reason>: a step's needs-you with no epic or checkpoint to say it on: a feed ask
-# (the lead's only sign of it) naming the command that frees it (lead_plan). A feed line's text
-# is cut at 200 (bytes, under LC_ALL=C): the reason is cut so the command stays whole, its "…"
-# counted as 3.
+# (the lead's only sign of it) naming the command that frees it (lead_plan)
 step_ny_ask() {
-  local pre post n t
-  post="; no epic or checkpoint to answer on: run canccu-dispatcher plan --project $CANCCU_PROJECT $1 to plan again"
-  # the title gives way before the command does: the reason keeps 20 characters, the title the rest
-  n=$(LC_ALL=C; echo $(( 197 - ${#post} - 20 - 7 - 3 ))); (( n > 10 )) || n=10
-  t=$(oneline "$n" "$(step_title "$1")")
-  pre="step $t: "
-  n=$(LC_ALL=C; echo $(( 197 - ${#pre} - ${#post} ))); (( n > 20 )) || n=20
-  step_ask "step-ny-$1" "$1" "$pre$(oneline "$n" "$2")$post"
+  step_ask "step-ny-$1" "$1" "$(step_fit "$1" ": " "$2" \
+    "; no epic or checkpoint to answer on: run canccu-dispatcher plan --project $CANCCU_PROJECT $1 to plan again")"
 }
 
 # step_ask <key> <m> <text>: the feed ask of a step with no epic or checkpoint, once while open

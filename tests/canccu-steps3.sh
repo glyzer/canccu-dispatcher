@@ -86,6 +86,12 @@ long=$(awk -F '\t' '$5 == "needs-you" && $9 ~ /^step UUU/ { print $9 }' "$CANCCU
 ok "step_ny_ask (#391): a long title and a reason over 20 characters stay within 200 bytes" eq "$(LC_ALL=C; echo $(( ${#long} <= 200 )) )" 1
 ok "… and the text ends in the command" grep -qF 'to plan again' <<<"${long: -13}"
 
+# #415: the title gives way before the reason does
+(PATH="$fb:$PATH"; . "$root/lib/canccu-common.sh"; step_title() { printf 'V%.0s' {1..150}; }; step_ny_ask 57 "the plan of wave 1 is invalid: unknown issue #4711") >/dev/null 2>&1
+long=$(awk -F '\t' '$5 == "needs-you" && $9 ~ /^step VVV/ { print $9 }' "$CANCCU_HOME/events")
+ok "step_ny_ask (#415): a long title leaves the reason and its issue number" grep -qF ': the plan of wave 1 is invalid: unknown issue #4711; no epic' <<<"$long"
+ok "… and the command, within 200 bytes" eq "$(LC_ALL=C; echo $(( ${#long} <= 200 )))${long: -13}" "1to plan again"
+
 out=$(PATH="$fb:$PATH" "$root/bin/canccu-dispatcher" plan --project web 12 2>&1); rc=$?
 ok "plan (#372): canccu-dispatcher plan frees the step" eq "$rc $(sed -n 's/^phase=//p' "$CANCCU_HOME/steps/12")" "0 idle"
 ok "… it says so" grep -q 'step 3 Events: needs-you cleared (canccu-dispatcher plan); planning again' <<<"$out"
@@ -126,6 +132,25 @@ ok "… the stop resolved: the ask is settled" \
   grep -qE "	closed	.*	closes $(cut -f2 <<<"$ny"): the stop is resolved$" "$CANCCU_HOME/events"
 ok "… and the status line is gone" not grep -q '3 Events' <<<"$(ny_lines)"
 
+# #415: a long title never costs the stop's reason its issue number
+LT=$(printf 'W%.0s' {1..250})
+done_step stop-long
+{ ms 12 "$LT" 0; } | jq -s . > "$FAKE/ms.json"; issue 101 ready "" "$LT" | issues
+dispatch --once
+t=$(asks needs-you | cut -f9)
+ok "stop ask (#415): a long title, the reason and #101 survive within 200" \
+  eq "$(grep -c 'stopped: the step was done and has new open work: #101$' <<<"$t") $(LC_ALL=C; echo $(( ${#t} <= 200 )))" "1 1"
+
+# the room is in bytes: a title of multi-byte characters must be cut in bytes too
+LT="3 Gate — stop — $(printf 'é%.0s' {1..190})"
+done_step stop-utf8
+{ ms 12 "$LT" 0; } | jq -s . > "$FAKE/ms.json"; issue 101 ready "" "$LT" | issues
+LC_ALL=C.UTF-8 dispatch --once
+t=$(asks needs-you | cut -f9)
+ok "stop ask (#415): a non-ASCII long title leaves the reason and #101" \
+  eq "$(grep -c 'stopped: the step was done and has new open work: #101$' <<<"$t") $(LC_ALL=C; echo $(( ${#t} <= 200 )))" "1 1"
+ok "… and no character is split" iconv -f UTF-8 -t UTF-8 -o /dev/null <<<"$t"
+
 # a step stopped before the dispatcher had this ask gets it on the next pass
 done_step stop-noissue-old
 printf 'phase=needs-you\nny_kind=stop\nny_from=done\nny_reason=the step was done and has new open work: #101\ndone_at=%s\ntitle=3 Events\n' "$((NOW - 3600))" > "$CANCCU_HOME/steps/12"
@@ -154,6 +179,18 @@ ok "… canccu-status lists it" grep -q '^  step 3 Events · waits on #105 (it b
 sed -i '/issues\/101\/dependencies/d' "$FAKE/routes"
 dispatch --once
 ok "… resolved: the ask is settled" grep -qE "	closed	.*	closes $(cut -f2 <<<"$ny"): " "$CANCCU_HOME/events"
+
+# #415: two long titles share the room; both issue numbers survive
+senv xblock-long 0
+echo '[]' > "$FAKE/cps.json"
+A="3 $(printf 'A%.0s' {1..150})" B="4 $(printf 'B%.0s' {1..150})"
+{ ms 12 "$A" 0; ms 13 "$B" 0; } | jq -s . > "$FAKE/ms.json"
+{ issue 101 ready "" "$A"; issue 105 ready "" "$B"; } | issues
+json dep101.json '[{"number": 105, "state": "open"}]'; route 'api repos/example-org/web/issues/101/dependencies/blocked_by' dep101.json
+dispatch --once
+t=$(asks needs-you | cut -f9)
+ok "cross-step ask (#415): long titles, both numbers survive within 200" \
+  eq "$(grep -cE '^step 3 A{20,}… waits on #105 in step 4 B{20,}… \(it blocks #101\)$' <<<"$t") $(LC_ALL=C; echo $(( ${#t} <= 200 )))" "1 1"
 
 senv plan-noissue 0
 echo '[]' > "$FAKE/cps.json"; issue 101 ready "" "3 Events" | issues

@@ -28,17 +28,26 @@ _rc_blob() { { printf 'blob %s\0' "$(stat -c %s "$1")"; cat "$1"; } | sha1sum | 
 # heading the prompts name in it. A heading line at any # level that holds the text counts: a
 # repo's own CLAUDE.md may say "### `<n>` — take issue n" or name all three in one heading.
 _rc_md() {
-  local f=$1 s="templates/repo/$2.snippet.md" text
+  local f=$1 s="templates/repo/$2.snippet.md" text size body
   shift 2
-  if ! _rc_get api "repos/$REPO/contents/$f?ref=$BASE_BRANCH" --jq .content; then
+  if ! _rc_get api "repos/$REPO/contents/$f?ref=$BASE_BRANCH" --jq '.size, .content'; then
     if _rc_404; then _rc missing "$f is not on $BASE_BRANCH: make it from $s: $RC_DOCS/repo-contract.md"
     else _rc_unknown "$f"; fi
     return 0
   fi
-  # the API gives no content for a file over 1 MB: that says nothing of its sections
-  [ -n "$RC_OUT" ] || { RC_ERR="no content: a file over 1 MB?"; _rc_unknown "$f"; return 0; }
-  # a "#" line in a fenced block is a shell comment, not a heading
-  text=$(base64 -d <<<"$RC_OUT" 2>/dev/null | awk '/^[[:space:]]*```/ { fence = !fence; next } !fence' | grep -E '^#{1,6}[[:space:]]')
+  # the first line is the size. The API gives no content for a file over 1 MB, which says nothing
+  # of its sections; an empty file (size 0) has none
+  size=${RC_OUT%%$'\n'*} body=${RC_OUT#"$size"}
+  [ -n "${body//[[:space:]]/}" ] || [ "$size" = 0 ] || { RC_ERR="no content: a file over 1 MB?"; _rc_unknown "$f"; return 0; }
+  # a "#" line in a fenced block is a shell comment, not a heading. A fence ends only at its own
+  # mark, at least as long as the one that opened it
+  text=$(base64 -d <<<"$body" 2>/dev/null | awk '
+    match($0, /^[[:space:]]*(```+|~~~+)/) {
+      m = substr($0, 1, RLENGTH); sub(/^[[:space:]]*/, "", m)
+      if (open == "") { open = m; next }
+      if (index(m, open) == 1 && substr($0, RLENGTH + 1) ~ /^[[:space:]]*$/) { open = ""; next }
+    }
+    open == ""' | grep -E '^#{1,6}[[:space:]]')
   while [ $# -ge 2 ]; do
     grep -qF -- "$2" <<<"$text" || _rc "$1" "$f has no section $2: copy it from $s: $RC_DOCS/repo-contract.md"
     shift 2

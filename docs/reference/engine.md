@@ -92,8 +92,9 @@ under `PRE_PUSH_MAX_SEC` with the files changed against `origin/<base>` (deleted
 its arguments and in `CANCCU_CHANGED_FILES`, one per line; a failure or a timeout refuses the push
 with the last 80 lines of its output. A run without the setting removes the hook. The run's Claude
 session also gets a `PreToolUse` guard on Bash that refuses `git push`/`git commit` with
-`--no-verify` (or `commit -n`) and logs `#<n>: warning: the worker tried git --no-verify; refused`
-to `dispatch.log`; the worker prompt says a refused push means fix first, then push again. The
+`--no-verify` (or `commit -n`) or a `-c core.hooksPath=` override, also inside a `bash -c` string
+or `$(…)`, and logs `#<n>: warning: the worker tried git --no-verify; refused` (or
+`git -c core.hooksPath`) to `dispatch.log`. The guard is best-effort, not a shell parser; the worker prompt says a refused push means fix first, then push again. The
 doctor shows the command per project and flags one that is not on `PATH` nor in the clone.
 
 ## Follow-up runs
