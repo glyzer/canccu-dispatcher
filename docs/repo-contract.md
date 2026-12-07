@@ -35,11 +35,18 @@ ones missing, with their fix
 
 [`templates/repo/.github/workflows/review-gate.yml`](../templates/repo/.github/workflows/review-gate.yml)
 runs [`templates/repo/.github/scripts/review-gate`](../templates/repo/.github/scripts/review-gate)
-on every PR event and every PR comment. The script it runs is the base branch's copy, never the
-PR's, so a PR that changes the script is judged by the one already merged, and the PR that first
-adds the gate fails it (merge that one yourself, before the ruleset). The workflow file itself is
-still the PR's: GitHub reads a `pull_request` workflow from the PR, so read every change under
-`.github/` before you accept it. Its job `review-gate` is the required check (the default of
+on every PR event and every PR comment. The workflow file and the script both come from the base
+branch, never from the PR, so a PR that changes either is judged by what is already merged. The
+workflow runs on `pull_request_target`, which GitHub reads from the default branch, and it only
+fetches the PR's commits, never checking them out or running them. So the PR that first adds the
+gate gets no `review-gate` check (merge that one yourself, before the ruleset). A PR can still add
+another workflow with a job of that name: read every change under `.github/` before you accept it.
+
+In a public repo GitHub blocks `pull_request_target` by default. Allow it under Settings → Actions
+→ Policies, with an event policy for `.github/workflows/review-gate.yml` that permits
+`pull_request_target`, `issue_comment` and `merge_group`; without it the check never reports.
+
+Its job `review-gate` is the required check (the default of
 the rules' `REVIEW_CHECKS`): do not rename it.
 
 The gate passes only when the newest comment by `REVIEWER_LOGIN` that holds `Review verdict:` ends

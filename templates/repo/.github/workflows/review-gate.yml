@@ -8,11 +8,15 @@ name: Review gate
 # reviewer identity (repo variable REVIEWER_LOGIN) says `pass` for the PR's current head, or for
 # a head that only clean merges of the base branch have been added to since.
 # Comments by anyone else are ignored; with the variable unset the gate fails.
-# The script is the base branch's, never the PR's copy, so a PR cannot rewrite the script that judges it.
+# Neither this file nor the script is the PR's copy, so a PR cannot rewrite what judges it:
+# pull_request_target takes the workflow from the default branch, and the script comes from the
+# base branch. That event is trusted with the base repo's context, so no step may check out or run
+# anything of the PR's; its commits are only fetched, as git objects.
+# A public repo needs an Actions event policy that allows pull_request_target for this file.
 # No secrets, no LLM: the GITHUB_TOKEN only reads, except `actions: write` in the rerun job,
 # and comment text is matched with jq, never executed.
 on:
-  pull_request:
+  pull_request_target:
     # edited: a base-branch change keeps the head SHA, so the gate re-checks it.
     types: [opened, synchronize, reopened, ready_for_review, edited]
   issue_comment:
@@ -40,14 +44,14 @@ jobs:
         if: github.event_name == 'merge_group'
         run: echo "::notice title=review-gate::Merge queue entry; the PR passed review-gate before it was queued."
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request_target'
         with:
           # the full history and files: the gate re-does the merges of the base branch since the
           # verdict, and a sparse checkout would leave out the file contents they need
           fetch-depth: 0
           persist-credentials: false
       - name: Take the gate script from the base branch
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request_target'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
@@ -59,12 +63,23 @@ jobs:
             exit 1
           fi
           chmod +x "$RUNNER_TEMP/gate/review-gate"
+      - name: Fetch the PR's commits
+        if: github.event_name == 'pull_request_target'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          # objects only, for the carry-over check. The token is handed to this one fetch: a
+          # private repo needs it, and the checkout keeps none.
+          git -c credential.helper= \
+            -c 'credential.helper=!f() { echo username=x-access-token; echo "password=$GH_TOKEN"; }; f' \
+            fetch --no-tags --no-recurse-submodules origin "refs/pull/$PR/head"
       - name: Self-test the gate
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request_target'
         run: |
           "$RUNNER_TEMP/gate/review-gate" --self-test
       - name: Check the newest review verdict
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request_target'
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -113,7 +128,7 @@ jobs:
           # the PR never merges. Only this PR's runs: same head SHA, branch and repo, and this PR
           # number when GitHub lists one (it lists none for fork PRs).
           runs() {
-            gh api "repos/$REPO/actions/workflows/review-gate.yml/runs?event=pull_request&head_sha=$head&per_page=50" |
+            gh api "repos/$REPO/actions/workflows/review-gate.yml/runs?event=pull_request_target&head_sha=$head&per_page=50" |
               jq -r --argjson pr "$PR" --arg ref "$href" --arg hrepo "$hrepo" '
                 [ .workflow_runs[]
                   | select(.head_branch == $ref and .head_repository.full_name == $hrepo)
