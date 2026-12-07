@@ -116,6 +116,16 @@ step_needs_you() {
 Remove \`needs-you\` from this issue to plan again; your comments here go to the planner."
 }
 
+# byte_cut <n> <text>: <text> cut to <n> bytes plus "…", whatever the locale, never inside a
+# UTF-8 sequence. oneline counts characters, which overruns a budget in bytes.
+byte_cut() {
+  local LC_ALL=C i=$1 s=$2
+  if (( ${#s} > i )); then
+    while (( i > 0 )) && [[ ${s:i:1} == [$'\x80'-$'\xbf'] ]]; do i=$(( i - 1 )); done
+    s="${s:0:i}…"
+  fi
+  printf '%s' "$s"
+}
 # ask_fit <room> <floor> <a> <b>: cuts two parts of a feed ask to <room> bytes together, into
 # FIT_A and FIT_B: <a> gives way first, down to <floor>, then <b>. A cut part's "…" counts as 3.
 ask_fit() {
@@ -123,10 +133,10 @@ ask_fit() {
   n=$(LC_ALL=C; a=$3 b=$4; echo "${#a} ${#b}"); read -r la lb <<<"$n"
   n=$(( $1 - lb )); (( n > $2 )) || n=$2
   FIT_A=$3
-  (( la <= n )) || FIT_A=$(oneline $(( n - 3 )) "$3")
+  (( la <= n )) || FIT_A=$(byte_cut $(( n - 3 )) "$3")
   n=$(LC_ALL=C; echo $(( $1 - ${#FIT_A} )))
   FIT_B=$4
-  (( lb <= n )) || FIT_B=$(oneline $(( n > 3 ? n - 3 : 0 )) "$4")
+  (( lb <= n )) || FIT_B=$(byte_cut $(( n > 3 ? n - 3 : 0 )) "$4")
 }
 # step_fit <m> <between> <reason> <after>: "step <title><between><reason><after>" within the 200
 # bytes (under LC_ALL=C) a feed line's text is cut at: the title gives way before the reason, and

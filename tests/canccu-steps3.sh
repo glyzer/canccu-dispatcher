@@ -141,6 +141,16 @@ t=$(asks needs-you | cut -f9)
 ok "stop ask (#415): a long title, the reason and #101 survive within 200" \
   eq "$(grep -c 'stopped: the step was done and has new open work: #101$' <<<"$t") $(LC_ALL=C; echo $(( ${#t} <= 200 )))" "1 1"
 
+# the room is in bytes: a title of multi-byte characters must be cut in bytes too
+LT="3 Gate — stop — $(printf 'é%.0s' {1..190})"
+done_step stop-utf8
+{ ms 12 "$LT" 0; } | jq -s . > "$FAKE/ms.json"; issue 101 ready "" "$LT" | issues
+LC_ALL=C.UTF-8 dispatch --once
+t=$(asks needs-you | cut -f9)
+ok "stop ask (#415): a non-ASCII long title leaves the reason and #101" \
+  eq "$(grep -c 'stopped: the step was done and has new open work: #101$' <<<"$t") $(LC_ALL=C; echo $(( ${#t} <= 200 )))" "1 1"
+ok "… and no character is split" iconv -f UTF-8 -t UTF-8 -o /dev/null <<<"$t"
+
 # a step stopped before the dispatcher had this ask gets it on the next pass
 done_step stop-noissue-old
 printf 'phase=needs-you\nny_kind=stop\nny_from=done\nny_reason=the step was done and has new open work: #101\ndone_at=%s\ntitle=3 Events\n' "$((NOW - 3600))" > "$CANCCU_HOME/steps/12"
