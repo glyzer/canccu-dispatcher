@@ -10,7 +10,9 @@ runs the same files: `tests/canccu-ci.sh` fails when its copies differ.
 - `.github/workflows/review-gate.yml`: the workflow. Its job `review-gate` is the check a
   ruleset requires (the default of `REVIEW_CHECKS`); do not rename it.
 - `.github/scripts/review-gate`: the gate. `review-gate --self-test` runs its offline tests; the
-  workflow runs them first on every PR.
+  workflow runs them first on every PR. The workflow runs the base branch's copy of the script,
+  not the PR's: a change to it takes effect once merged, and the PR that first adds the gate fails
+  it, so merge that one before the ruleset requires the check.
 
 The gate passes only when the newest comment by the reviewer identity that holds
 `Review verdict:` ends in exactly `Review verdict: pass <full head sha>` for the PR's current

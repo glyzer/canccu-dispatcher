@@ -35,7 +35,11 @@ ones missing, with their fix
 
 [`templates/repo/.github/workflows/review-gate.yml`](../templates/repo/.github/workflows/review-gate.yml)
 runs [`templates/repo/.github/scripts/review-gate`](../templates/repo/.github/scripts/review-gate)
-on every PR event and every PR comment. Its job `review-gate` is the required check (the default of
+on every PR event and every PR comment. The script it runs is the base branch's copy, never the
+PR's, so a PR that changes the script is judged by the one already merged, and the PR that first
+adds the gate fails it (merge that one yourself, before the ruleset). The workflow file itself is
+still the PR's: GitHub reads a `pull_request` workflow from the PR, so read every change under
+`.github/` before you accept it. Its job `review-gate` is the required check (the default of
 the rules' `REVIEW_CHECKS`): do not rename it.
 
 The gate passes only when the newest comment by `REVIEWER_LOGIN` that holds `Review verdict:` ends

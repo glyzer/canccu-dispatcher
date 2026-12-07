@@ -8,6 +8,7 @@ name: Review gate
 # reviewer identity (repo variable REVIEWER_LOGIN) says `pass` for the PR's current head, or for
 # a head that only clean merges of the base branch have been added to since.
 # Comments by anyone else are ignored; with the variable unset the gate fails.
+# The script is the base branch's, never the PR's copy, so a PR cannot rewrite its own check.
 # No secrets, no LLM: the GITHUB_TOKEN only reads, except `actions: write` in the rerun job,
 # and comment text is matched with jq, never executed.
 on:
@@ -48,9 +49,23 @@ jobs:
           # verdict, and a sparse checkout would leave out the file contents they need
           fetch-depth: 0
           persist-credentials: false
+      - name: Take the gate script from the base branch
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          # outside the checkout, under its own name: the self-test calls itself as review-gate.
+          # No fallback to the PR's copy when the base has none.
+          mkdir -p "$RUNNER_TEMP/gate"
+          if ! git show "$BASE_SHA:.github/scripts/review-gate" > "$RUNNER_TEMP/gate/review-gate"; then
+            echo "::error title=review-gate::the base branch has no .github/scripts/review-gate. The PR that adds the gate cannot pass it: a maintainer merges it before requiring the check."
+            exit 1
+          fi
+          chmod +x "$RUNNER_TEMP/gate/review-gate"
       - name: Self-test the gate
         if: github.event_name == 'pull_request'
-        run: .github/scripts/review-gate --self-test
+        run: |
+          "$RUNNER_TEMP/gate/review-gate" --self-test
       - name: Check the newest review verdict
         if: github.event_name == 'pull_request'
         env:
@@ -64,7 +79,7 @@ jobs:
           gh api --paginate "repos/$REPO/issues/$PR/comments" | jq -s 'add // []' > "$RUNNER_TEMP/comments.json"
           gh api --paginate "repos/$REPO/issues/$PR/timeline" | jq -s 'add // []' > "$RUNNER_TEMP/timeline.json"
           head=$(gh api "repos/$REPO/pulls/$PR" --jq .head.sha)
-          .github/scripts/review-gate "$RUNNER_TEMP/comments.json" "$head" "$RUN_HEAD" "$RUNNER_TEMP/timeline.json"
+          "$RUNNER_TEMP/gate/review-gate" "$RUNNER_TEMP/comments.json" "$head" "$RUN_HEAD" "$RUNNER_TEMP/timeline.json"
 
   # A comment event runs on the default branch, so its own check would not land on the PR.
   # Instead, re-run the review-gate runs of the PR's head, which then read the comments again.
