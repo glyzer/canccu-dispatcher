@@ -313,6 +313,33 @@ ok "… logged" grep -qF '#5 needs-you: PR #50 merged but left #5 open; unit rel
 : > "$FAKE/routes"; dispatch --once
 ok "… with \`ready\` and without needs-you, the next pass starts it as a new unit" eq "$(started 5 && echo started) $(st 5 phase)" "started work"
 
+# #318: a merged "Part <n> of #<issue>" PR with `Refs #<issue>` queues the issue again
+PART5='{"state": "MERGED", "title": "Add a thing", "body": "Part 1 of #5\r\nRefs #5", "closingIssuesReferences": [], "headRefName": "5-thing"}'
+gone_env merged-part 5 "$PART5"
+{ issue 5 in-progress,awaiting-accept,fast; } | issues
+dispatch --once
+ok "a merged part (#318) → \`ready\` again, in-progress and awaiting-accept off" \
+  has gh.log "issue edit 5 -R example-org/web --add-label ready --remove-label in-progress --remove-label awaiting-accept"
+ok "… no needs-you" eq "$(grep -c needs-you "$FAKE/gh.log")" 0
+ok "… released, and its merged branch deleted on GitHub" \
+  eq "$(test -e "$CANCCU_HOME/state/5" && echo state)$(test -e "$WORKERS_DIR/web-5.id" && echo sid) $(grep -c '^api -X DELETE repos/example-org/web/git/refs/heads/5-thing' "$FAKE/gh.log")" " 1"
+ok "… the feed records it" grep -qF "	-	info	part-merged	5	50	https://github.com/example-org/web/issues/5	#5: part PR #50 merged; queued again" "$CANCCU_HOME/events"
+ok "… and the log" grep -qF '#5 PR #50: a part merged; #5 back to the queue' "$CANCCU_HOME/dispatch.log"
+{ issue 5 ready,fast; } | issues
+: > "$FAKE/routes"; dispatch --once
+ok "… the next pass starts a new worker for it" eq "$(started 5 && echo started) $(st 5 phase)" "started work"
+
+gone_env merged-part-norefs 5 '{"state": "MERGED", "title": "Add a thing", "body": "Part 1 of #5", "closingIssuesReferences": [], "headRefName": "5-thing"}'
+{ issue 5 in-progress; } | issues
+dispatch --once
+ok "a part line without \`Refs\` (#318) → needs-you as before" eq "$(grep -c "$NY5" "$FAKE/gh.log")" 1
+
+gone_env merged-part-other pkg-1-a '{"state": "MERGED", "title": "Package a", "body": "Part 2 of #5\nRefs #5, #6\nPart 1 of #60", "closingIssuesReferences": [], "headRefName": "pkg-1-a"}' pkg=a "members=5 6" branch=pkg-1-a
+{ issue 5 in-progress; issue 6 in-progress; } | issues
+dispatch --once
+ok "in a package (#318) only the member the part names is queued; the other needs you" \
+  eq "$(grep -c '^issue edit 5 .*--add-label ready' "$FAKE/gh.log") $(grep -c '^issue edit 5 .*needs-you' "$FAKE/gh.log") $(grep -c '^issue edit 6 .*--add-label needs-you' "$FAKE/gh.log") $(grep -c '^issue edit 6 .*--add-label ready' "$FAKE/gh.log")" "1 0 1 0"
+
 gone_env merged-left-dry 5 "$NOCLOSE"
 { issue 5 in-progress; } | issues
 dispatch --dry-run

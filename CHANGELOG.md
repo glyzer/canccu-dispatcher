@@ -6,6 +6,10 @@ Every release of canccu-dispatcher, newest first. The version is in `VERSION`;
 
 ## Unreleased
 
+- A failed read of an issue's blockers no longer releases a step package's held issues to the
+  planner: the package is `blocked` and no planner starts in that pass (#312).
+- A merged `Part <n> of #<issue>` PR with `Refs #<issue>` queues the issue again (`ready`) instead
+  of `needs-you`; the feed gets a `part-merged` line (#318).
 - The `review-gate` job has no concurrency group, so a body edit or a verdict's rerun no longer
   leaves `cancelled` as the newest result of a head (#417). Copy
   `.github/workflows/review-gate.yml` from `templates/repo/.github/` again to get it in your repo.

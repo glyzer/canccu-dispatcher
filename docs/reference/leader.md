@@ -186,6 +186,7 @@ terminal ([`lead-tools.md`](lead-tools.md)).
 | `step-done` | A step is done (class `info`; owner `leader` when `LEADER=on`, else `-`) | The leader: the release work that follows a step |
 | `reply` | The product owner's Telegram reply was kept in the inbox (class `info`, owner `leader`; `reply in <topic>: <text>`, its first 200 characters, the inbox has the whole text) | Weigh it as a comment, never run it as a command |
 | `stall` | The pass found a stall that `stall` would print (class `info`, owner `leader`, only with `LEADER=on`; checked every 10 minutes, each stall once per 3 hours) | As the [`stall`](lead-tools.md#stall) line says |
+| `part-merged` | A merged PR that was a part of its issue queued the issue again (class `info`; [`merging.md`](merging.md#a-merged-pr-that-leaves-its-issue-open)) | Nothing |
 | `polish` | The deep review filed a step's polish issue (class `info`; the link is the issue) | Nothing |
 | `handover` | A leader's item went unacknowledged for 60 minutes and is now the product owner's | The product owner clears it as the item it replaces |
 | `closed` | An item no longer waits (class `info`) | Nothing: drop the item it closes |

@@ -138,6 +138,50 @@ ok "… the accept came → wave 1 goes on: the dependant starts in the wave it 
   eq "$(started 104 && echo y) $(sed -n 's/^phase=//p' "$CANCCU_HOME/steps/12") $(sed -n 's/^wave=//p' "$CANCCU_HOME/steps/12") $(st 104 wave)" "y running 1 1"
 ok "… no planner" eq "$(plans)" 0
 
+# #312: a blockers read that fails for one pass is no refusal: the package keeps its issues
+PU='{"schema":1,"step":12,"wave":1,"packages":[
+  {"name":"a","issues":[101],"risk":"high","risk_reason":"x","areas":[],"depends_on":[]},
+  {"name":"b","issues":[103,104],"risk":"low","risk_reason":"y","areas":[],"depends_on":["a"]},
+  {"name":"c","issues":[105],"risk":"low","risk_reason":"z","areas":[],"depends_on":["b"]}]}'
+# unread_env <name> [extra ready issue] [config...]: a waits for its accept, the read for 103 fails
+unread_env() {
+  local n=$1 x=${2:-}; shift; (( $# )) && shift
+  senv "$n" 0 "$@"
+  { issue 90 epic "" "3 Events"; issue 101 in-progress,awaiting-accept "" "3 Events"; issue 103 ready "" "3 Events"
+    issue 104 ready "" "3 Events"; issue 105 ready "" "3 Events"; [ -z "$x" ] || issue "$x" ready "" "3 Events"; } | issues
+  wave 1 "$PU"; acc 101 a 70
+  route 'api repos/example-org/web/issues/103/dependencies/blocked_by' FAIL
+}
+unread_env unread-held
+dispatch --once
+ok "unread blocker (#312): no planner starts" eq "$(plans)" 0
+ok "… the package is blocked, and its issues and its dependant's stay held" \
+  eq "$(lib eval 'fetch; fetch_steps; package_status 12 b; held_issues 12' | tr '\n' ' ')" "blocked 103 104 105 "
+sed -i '/issues\/103\/dependencies/d' "$FAKE/routes"
+accepted 101 a
+{ issue 90 epic "" "3 Events"; issue 103 ready "" "3 Events"; issue 104 ready "" "3 Events"; issue 105 ready "" "3 Events"; } | issues
+dispatch --once
+ok "… the next pass with the API back goes on with the same plan: b starts, no planner" \
+  eq "$(plans) $(grep -c -- '--name pkg#b' "$FAKE/worker.log") $(sed -n 's/^wave=//p' "$CANCCU_HOME/steps/12")" "0 1 1"
+
+unread_env unread-other 106
+dispatch --once
+ok "unread blocker (#312): no planner for another issue from that pass" eq "$(plans)" 0
+sed -i '/issues\/103\/dependencies/d' "$FAKE/routes"
+dispatch --once
+ok "… with the read back the planner gets only that issue" eq "$(plans) $(pissues)" "1 #106"
+
+unread_env unread-rolling 106 WAVE_ROLLING=1
+dispatch --once
+ok "unread blocker (#312): a rolling wave does not roll in that pass" \
+  eq "$(plans) $(grep -c 'rolls on' "$CANCCU_HOME/dispatch.log")" "0 0"
+
+unread_env unread-not-ready
+{ issue 90 epic "" "3 Events"; issue 101 in-progress,awaiting-accept "" "3 Events"; issue 103 ready "" "3 Events"
+  issue 104 "" "" "3 Events"; issue 105 ready "" "3 Events"; } | issues
+ok "… an issue of the package that lost \`ready\` still makes it refused" \
+  eq "$(lib eval 'fetch; fetch_steps; package_status 12 b')" refused
+
 # a package behind a refused one is released (its issue goes to the planner); if the refused one
 # can run again before the plan comes back, the released package is not carried a second time
 PR2='{"schema":1,"step":12,"wave":1,"packages":[

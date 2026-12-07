@@ -67,12 +67,19 @@ PR) never parks the unit. An open issue the PR's `Closes` lines name is closed b
 later: the dispatcher waits for that (`gone_at`). One GitHub left open after `MERGE_CLOSE_MIN`
 the dispatcher closes itself, with a comment; a close that fails is tried again on the next pass,
 at most until `MERGE_WAIT_MIN`. An open issue the PR does not name, or a named one it could not
-close by then, gets `needs-you` (and loses `in-progress` and `awaiting-accept`) with a comment, and
+close by then, gets `needs-you` (unless the PR is a part of it, below) (and loses `in-progress` and `awaiting-accept`) with a comment, and
 the unit is released as after any merge: `merged.log`, its worktree, branch and session id gone,
 the closed issues advanced, a package counted as merged in its step. Each such issue gets one feed
 ask of kind `needs-you`. The issue stays out of the
 queue while it has `needs-you`. Done: close it. Work left: remove `needs-you` and add `ready`, and
 a new worker starts from main.
+
+**A part of an issue.** A merged PR whose body has a line `Part <n> of #<issue>` and a
+`Refs #<issue>` is a finished part, not a stop: the issue stays open, loses `in-progress`,
+`awaiting-accept` and `needs-you`, and gets `ready` (its other labels and milestone stay, so the
+same lane). The unit is released as above, the PR's branch is deleted on GitHub, the feed gets a
+`part-merged` line, and a new worker starts the next part from main. The last part says
+`Closes #<issue>` and ends it. A part PR, which closes nothing, still waits for your accept.
 
 **Without auto-merge** (the repo does not allow it) the dispatcher merges directly, with
 `gh pr merge <pr> <method> --match-head-commit <head>` (`--squash` if the settings cannot be
