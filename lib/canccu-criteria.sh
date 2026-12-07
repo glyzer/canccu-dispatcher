@@ -124,6 +124,7 @@ criteria_settle() {
         print a[i]
         if (i == hb) print ENVIRON["CR_ITEMS"]
       }
+      if (!hb && !hc) { print "Blocking:"; print ENVIRON["CR_ITEMS"] }
       print l; print vl
     }' "$f" > "$f.tmp" && mv "$f.tmp" "$f" || { log "cannot rewrite the verdict of $f"; return 0; }
   log "#$n PR #$pr: the review passed with acceptance criteria${open:+ not met ($open)}${miss:+ not answered ($miss)}; verdict changes"

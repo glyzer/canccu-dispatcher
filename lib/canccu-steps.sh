@@ -202,7 +202,11 @@ xblock_tick() {
   step_set "$m" xblock_ny=1
   [ -n "$i" ] && return 0
   read -r n x mx <<<"$pairs"
-  step_ask "step-xblock-$m" "$m" "step $(step_title "$m") waits on #$x in step $(step_title "$mx") (it blocks #$n)"
+  # the two titles share the room the numbers leave
+  local mid=" waits on #$x in step " end=" (it blocks #$n)" room
+  room=$(LC_ALL=C; t="step $mid$end"; echo $(( 200 - ${#t} )))
+  ask_fit "$room" $(( room / 2 )) "$(step_title "$m")" "$(step_title "$mx")"
+  step_ask "step-xblock-$m" "$m" "step $FIT_A$mid$FIT_B$end"
 }
 
 # ---------------------------------------------------------------- waves

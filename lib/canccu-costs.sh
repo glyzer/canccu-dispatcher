@@ -85,7 +85,7 @@ costs_report() {
     esac
   done
   local runs; runs=$(costs_runs "$since")
-  [ -n "$runs" ] || { echo "costs ($label): no runs in the spend log"; return 0; }
+  [ -n "$runs" ] || { echo "costs ($label): no runs in the spend log"; costs_leader "$since"; return 0; }
   awk -F '\t' -v label="$label" -v top="$top" "$COSTS_KIND_AWK"'
     function money(v) { return sprintf("$%.2f", v) }
     {
@@ -101,7 +101,7 @@ costs_report() {
         lb = ($7 != "" ? "review:" ($7 == "old" ? "full" : $7) : ty)
         if ($7 == "old") nomode++
         if (!(lb in mcost)) { mord[++nm] = lb; mcost[lb] = 0 }
-        if (c ~ /^[0-9]+(\.[0-9]+)?$/) mcost[lb] += c
+        if (c ~ /^[0-9]+(\.[0-9]+)?$/) mcost[lb] += c; else mlost++
         mruns[lb]++
         if (!(u in munit)) { munit[u] = 1; nmu++ }
       }
@@ -123,7 +123,7 @@ costs_report() {
       print "by kind:"
       for (i = 1; i <= nkk; i++) printf "  %-16s %4d issue%s  %9s\n", kord[i], kn[kord[i]], (kn[kord[i]] == 1 ? " " : "s"), money(kcost[kord[i]])
       if (nmu) {
-        printf "cost per merged unit (%d merged unit%s):\n", nmu, (nmu == 1 ? "" : "s")
+        printf "cost per merged unit (%d merged unit%s)%s:\n", nmu, (nmu == 1 ? "" : "s"), (mlost ? sprintf(" (%d lost, so at least)", mlost) : "")
         for (i = 1; i <= nm; i++) printf "  %-17s %9s %4d run%s\n", mord[i], money(mcost[mord[i]] / nmu), mruns[mord[i]], (mruns[mord[i]] == 1 ? "" : "s")
         if (nomode) printf "%d review%s had no mode: counted as full\n", nomode, (nomode == 1 ? "" : "s")
       }
@@ -132,14 +132,15 @@ costs_report() {
 }
 
 # costs_leader <since epoch>: the leader's cost per day (newest first, from the days since then):
-# the sum of the costUSD of its transcripts (leader_transcripts), or why there is none
+# the sum of the costUSD of its transcripts (leader_transcripts), or why there is none. claude
+# writes one line per content block of a message, so each message id counts once
 costs_leader() {
   local d files day; d=$(leader_transcripts)
   files=$(compgen -G "$d/*.jsonl" 2>/dev/null) || { echo "leader: no transcripts found"; return 0; }
   day=$(date -u -d "@${1:-0}" +%F)
   # shellcheck disable=SC2086  # the file names hold no spaces: claude names them by session id
-  jq -Rr 'fromjson? | select(type == "object" and (.costUSD | type) == "number") | "\((.timestamp // "")[:10])\t\(.costUSD)"' $files 2>/dev/null |
-    awk -F '\t' -v since="$day" '$1 >= since { c[$1] += $2; n++ }
+  jq -Rr 'fromjson? | select(type == "object" and (.costUSD | type) == "number") | "\((.timestamp // "")[:10])\t\(.costUSD)\t\(.message.id? // "")"' $files 2>/dev/null |
+    awk -F '\t' -v since="$day" '$1 >= since && ($3 == "" || !seen[$3]++) { c[$1] += $2; n++ }
       END { if (!n) { print "leader: transcripts found, no cost in them (canccu-status --kpi has the tokens)"; exit }
             for (k in c) print k, c[k] | "sort -r"; close("sort -r") }' |
     awk '/^leader:/ { print; next } { s = s (s == "" ? "leader per day: " : " · ") $1 sprintf(" $%.2f", $2) } END { if (s != "") print s }'

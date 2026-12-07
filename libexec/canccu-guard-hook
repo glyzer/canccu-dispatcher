@@ -1,18 +1,47 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # libexec/canccu-guard-hook — a PreToolUse hook on Bash that libexec/canccu-worker gives a worker
-# run while PRE_PUSH_CMD is on (#328): `--no-verify` on git push or git commit skips the pre-push
-# check, so it is refused, and the dispatch log gets a warning with the run's key.
+# run while PRE_PUSH_CMD is on (#328): `--no-verify` or a `-c core.hooksPath=` override on git push
+# or git commit skips the pre-push check, so it is refused, and the dispatch log gets a warning with
+# the run's key. Best-effort: it reads the command's text and is no shell parser (an alias, a
+# script or a variable gets past it).
 set -uo pipefail
 cmd=$(jq -r '.tool_input.command // ""' 2>/dev/null) || exit 0
-# the words of each git push or commit, quoted strings dropped (a message may name the flag)
-words=$(sed -E "s/'[^']*'//g; s/\"[^\"]*\"//g" <<<"$cmd" | tr ';&|\n' '\n\n\n\n' |
-  grep -E '(^|[[:space:]])git([[:space:]]+-[^[:space:]]+([[:space:]]+[^-[:space:]][^[:space:]]*)?)*[[:space:]]+(push|commit)([[:space:]]|$)')
-hit=0
-grep -qE '(^|[[:space:]])--no-verify([[:space:]=]|$)' <<<"$words" && hit=1
-grep -E '[[:space:]]commit([[:space:]]|$)' <<<"$words" | grep -qE '[[:space:]]-[a-zA-Z]*n[a-zA-Z]*([[:space:]]|$)' && hit=1
-(( hit )) || exit 0
+
+DQ='"([^"\\]|\\.)*"' SQ="'[^']*'"
+# a shell's -c with its quoted command
+SHC="(^|[^[:alnum:]_-])(ba|da|z)?sh([[:space:]]+-[[:alpha:]]+)*[[:space:]]+-[[:alpha:]]*c[[:space:]]+($SQ|$DQ)"
+SUBST='\$\(([^()]*)\)'
+hit=""
+
+# scan <command text>: sets hit to what it found, here or in its bash -c strings and $(…)
+scan() {
+  local s=$1 rest inner words
+  rest=$s
+  while [[ $rest =~ $SHC ]]; do
+    inner=${BASH_REMATCH[4]}; rest=${rest#*"${BASH_REMATCH[0]}"}
+    scan "${inner:1:${#inner}-2}"
+  done
+  # single-quoted text expands nothing: its $(…) is no command
+  rest=$(sed -zE "s/($DQ)|$SQ/\1/g" <<<"$s")
+  while [[ $rest =~ $SUBST ]]; do
+    inner=${BASH_REMATCH[1]}; rest=${rest//"${BASH_REMATCH[0]}"/_}
+    s=${s//"\$($inner)"/_}
+    scan "$inner"
+  done
+  # the words of each git push or commit, quoted strings dropped (a message may name the flag),
+  # but a quoted -c core.hooksPath is kept
+  words=$(sed -zE "s/(-c[[:space:]]+)[\"'](core\.hookspath=)[^\"']*[\"']/\1\2/gI; s/$SQ|$DQ//g" <<<"$s" |
+    tr '\0;&|()' '\n\n\n\n\n\n' |
+    grep -E '(^|[[:space:]])git([[:space:]]+-[^[:space:]]+([[:space:]]+[^-[:space:]][^[:space:]]*)?)*[[:space:]]+(push|commit)([[:space:]]|$)')
+  grep -qiE '[[:space:]]-c[[:space:]]+core\.hookspath(=|[[:space:]]|$)' <<<"$words" && hit='-c core.hooksPath'
+  grep -qE '(^|[[:space:]])--no-verify([[:space:]=]|$)' <<<"$words" && hit=--no-verify
+  grep -E '[[:space:]]commit([[:space:]]|$)' <<<"$words" | grep -qE '[[:space:]]-[a-zA-Z]*n[a-zA-Z]*([[:space:]]|$)' && hit=--no-verify
+}
+
+scan "$cmd"
+[ -n "$hit" ] || exit 0
 [ -n "${CANCCU_HOME:-}" ] &&
-  printf '%s #%s: warning: the worker tried git --no-verify; refused\n' "$(date -u '+%FT%TZ')" "${CANCCU_RUN_KEY:-?}" >> "$CANCCU_HOME/dispatch.log"
-jq -nc --arg r 'Refused: --no-verify skips the pre-push check. A refused push means: fix what it shows first, then push again. Never use `--no-verify`.' \
+  printf '%s #%s: warning: the worker tried git %s; refused\n' "$(date -u '+%FT%TZ')" "${CANCCU_RUN_KEY:-?}" "$hit" >> "$CANCCU_HOME/dispatch.log"
+jq -nc --arg r "Refused: $hit skips the pre-push check. A refused push means: fix what it shows first, then push again. Never use \`$hit\`." \
   '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: $r}}'
