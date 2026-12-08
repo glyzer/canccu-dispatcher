@@ -6,6 +6,9 @@ Every release of canccu-dispatcher, newest first. The version is in `VERSION`;
 
 ## Unreleased
 
+- An idle project says so (#430): a `queue-empty` feed line when nothing runs, is ready or waits on
+  anyone for `IDLE_ALARM_MIN`, a `queue low` line when a step's wave has nothing ready behind it, an
+  `idle` line for a unit nobody is asked about, and `idle since` in `canccu-status`.
 - What users see is accepted once per wave (#433). New: `VISIBLE_ACCEPT`, default `wave`: a step's
   user-visible PRs merge without a per-PR accept and are listed in one `ask wave-accept`, answered
   with `canccu-ship --wave` or the checkpoint's `accepted` label; no step tag is made before.

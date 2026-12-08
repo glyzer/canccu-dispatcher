@@ -71,8 +71,9 @@ Every event has one class:
 | `needs-you` | `ask` | §1 (`po` for a step's needs-you and the brake) | a unit or a step needs a person |
 | `run-ended` | `ask` | §1 | a run ended with nothing to show |
 | `pr-needs-you` | `ask` | §1 | a PR of ours is labelled `needs-you` |
-| `idle` | `ask` | §1 | a unit sits in a phase with nothing running |
+| `idle` | `ask` | §1 | a unit sits in a phase with nothing running; unit `-`: nothing has run and nobody is asked about a unit |
 | `checkpoint` | `ask` | `po` | a step's checkpoint waits |
+| `queue-empty` | `ask` | `leader` with `LEADER=on`, else `po` | nothing runs, is ready or waits on anyone for `IDLE_ALARM_MIN`, or (text `queue low`) a step's wave has nothing ready behind it; once per spell |
 | `wave-accept` | `ask` | `po` | a wave's user-visible changes wait for their one accept |
 | `live-comment` | `ask` | `po` | a product owner's comment came while a run was alive and was not taken |
 | `handover` | `ask` | `po` | §1 rule 7 |
