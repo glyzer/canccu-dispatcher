@@ -11,7 +11,9 @@ TYPE_JQ='def typed($u): (.body // "" | split("\n")) as $l
   | ([ (if (.author.login // "") == $u then ("epic", "checkpoint", "follow-up") as $t
           | select($l | any(test("^\\s*Type:\\s*\($t)\\s*$"; "i"))) | $t else empty end),
        (select($l | any(test("^\\s*Accept:\\s*po\\s*$"; "i"))) | "manual-accept") ]) as $v
-  | .labels = ((.labels // []) as $h | $h + [$v[] | . as $n | select([$h[].name] | index($n) | not) | {name: $n}]);'
+  | .labels = ((.labels // []) as $h | $h + [$v[] | . as $n | select([$h[].name] | index($n) | not) | {name: $n}])
+  # the claim issue is never work, whatever is put on it
+  | if .body // "" | contains("<!-- canccu-claim -->") then .labels |= map(select(.name != "ready")) else . end;'
 # typed_issues: a JSON list of issues (body, author, labels) with the labels their lines stand for
 typed_issues() { guard 20 jq -c --arg u "$USER_LOGIN" "$TYPE_JQ"' map(typed($u))'; }
 

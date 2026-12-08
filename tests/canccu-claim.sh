@@ -28,7 +28,7 @@ ready5; echo '[]' > "$FAKE/claim.json"; rm -f "$CANCCU_ROOT/host-id"
 dispatch --once
 id=$(cat "$CANCCU_ROOT/host-id" 2>/dev/null)
 ok "claim: the host id is written once, 16 random hex characters" grep -qxE '[0-9a-f]{16}' <<<"$id"
-ok "… no claim issue: it is created, titled and labelled" has gh.log "issue create -R example-org/web --title Dispatcher claim --label dispatcher-claim --body-file"
+ok "… no claim issue: it is created and titled, with no label" has gh.log "issue create -R example-org/web --title Dispatcher claim --body-file"
 ok "… and pinned" has gh.log "issue pin 900 -R example-org/web"
 ok "… its body holds the host id, the label and the time" \
   eq "$(body 900 | grep -E '^(host|label|at):')" "host: $id
@@ -187,10 +187,10 @@ dispatch --once
 ok "gh error: a take whose write fails does not act" eq "$(grep -c . "$FAKE/worker.log")" 0
 
 # a repo without the label: the create is tried again after the label is made
-env_new claim-nolabel
+env_new claim-create-fails
 ready5; echo '[]' > "$FAKE/claim.json"; echo 'fail:issue create' >> "$FAKE/routes"
 dispatch --once
-ok "claim: a failed create makes the label and tries again" eq "$(grep -c '^issue create ' "$FAKE/gh.log") $(grep -c '^label create dispatcher-claim' "$FAKE/gh.log")" "2 1"
+ok "claim: a failed create is a gh error: no label made, nothing starts" eq "$(grep -c '^label create dispatcher-claim' "$FAKE/gh.log") $(started 5 && echo started)" "0 "
 # a create whose answer names no issue and a re-read that lists none: a gh error, not "claimed by host"
 env_new claim-nourl
 ready5; echo '[]' > "$FAKE/claim.json"; printf 'nourl:issue create\nlag:issue create\n' >> "$FAKE/routes"
@@ -201,22 +201,20 @@ ok "… and nothing starts" not started 5
 # ---------------------------------------------------------------- the queue and canccu-init
 
 env_new claim-queue
-{ issue 99 dispatcher-claim,ready; issue 98 dispatcher-claim; } | issues
+{ issue 99 ready "<!-- canccu-claim -->"; issue 98 "" "<!-- canccu-claim -->"; } | issues
 dispatch --once
 ok "queue: the claim issue is never runnable" not started 99
 ok "… nor waiting for the product owner" not grep -q '"issue": 98' <<<"$(jq '.queue' "$CANCCU_HOME/status.json")"
-ok "… the label is created where missing" not grep -q '^label create dispatcher-claim' "$FAKE/gh.log"
-jq 'map(select(.name != "dispatcher-claim"))' "$FAKE/labels.json" > "$FAKE/x" && mv "$FAKE/x" "$FAKE/labels.json"
-dispatch --once
-ok "… (created when missing)" has gh.log "label create dispatcher-claim -R example-org/web"
 
 penv claim-init
+echo '[]' > "$FAKE/search.json"; route 'issue list *--search*' search.json
 json repoview.json '{"defaultBranchRef": {"name": "main"}}'; route 'repo view example-org/web*' repoview.json
 claim_json "$HOST_OTHER" "lab-2" "$(at -5)"
 PATH="$fb:$PATH" "$root/bin/canccu-init" web example-org/web > "$E/out" 2>&1; rc=$?
 ok "canccu-init: a repo another host claims: a warning first" grep -qF "warning: example-org/web is claimed by host lab-2 ($HOST_OTHER)" "$E/out"
 ok "… the project is still added" eq "$rc $([ -f "$CANCCU_ROOT/projects/web/config" ] && echo added)" "0 added"
 penv claim-init-free
+echo '[]' > "$FAKE/search.json"; route 'issue list *--search*' search.json
 json repoview.json '{"defaultBranchRef": {"name": "main"}}'; route 'repo view example-org/web*' repoview.json
 claim_json "$HOST_OTHER" "lab-2" "$(at -40)"
 PATH="$fb:$PATH" "$root/bin/canccu-init" web example-org/web > "$E/out" 2>&1

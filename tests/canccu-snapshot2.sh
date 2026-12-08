@@ -72,10 +72,10 @@ ok "snapshot: step_overview: every open milestone in order, its place and work i
   "11:done:3/3 12:current:1/6 13:next:0/4 14:later:0/0 15:later:0/2"
 ok "snapshot: step_overview: the current step's open work issues, their status and package (no epic)" \
   eq "$(sj '[.step_overview[] | select(.milestone == 12) | .issues[] | "\(.issue):\(.status):\(.package):\(.waits_on)"] | join(" ")')" \
-  "101:running:pkg-12-auth:null 103:running:pkg-12-auth:null 104:blocked:104:depends on auth 107:blocked:null:blocked by 104 108:next-wave:null:the next wave of step 3 (label fast to run it now)"
+  "101:running:pkg-12-auth:null 103:running:pkg-12-auth:null 104:blocked:104:depends on auth 107:blocked:null:blocked by 104 108:next-wave:null:the next wave of step 3 (remove its milestone to run it now)"
 ok "#236: a ready step issue outside the running wave does not start in the fast lane" not grep -q -- '--key 108 ' "$FAKE/worker.log"
 ok "#236: canccu-status lists it under its step: it waits for the next wave, and how to run it now" \
-  grep -qxF '  #108 · Issue 108 · waiting for the next wave of step 3 (label fast to run it now)' <<<"$(PATH="$fb:$PATH" "$root/bin/canccu-status" 2>&1)"
+  grep -qxF '  #108 · Issue 108 · waiting for the next wave of step 3 (remove its milestone to run it now)' <<<"$(PATH="$fb:$PATH" "$root/bin/canccu-status" 2>&1)"
 ok "snapshot: step_overview: the next step's issues, ready or waiting" \
   eq "$(sj '[.step_overview[] | select(.milestone == 13) | .issues[] | "\(.issue):\(.status):\(.waits_on)"] | join(" ")')" \
   "110:ready:null 111:blocked:no ready label 112:blocked:labelled blocked 113:blocked:blocked by 110"
