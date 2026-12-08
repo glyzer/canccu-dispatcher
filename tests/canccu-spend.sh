@@ -12,17 +12,12 @@
 unset "${!WORKER_@}"
 
 ms() { jq -nc --argjson n "$1" --arg t "$2" --argjson c "${3:-0}" '{number: $n, title: $t, open_issues: 0, closed_issues: $c, due_on: null}'; }
-# henv <name> [config...]: step "3 Events" (milestone 12) has every work issue closed, so its
-# health pass starts on the next pass
+# henv <name> [config...]: a health pass an older release left in flight (#431), resumed
 henv() {
-  local n=$1; shift
-  env_new "$n" "$@"
-  ms 12 "3 Events" 3 | jq -s . > "$FAKE/ms.json"
-  jq -nc '{number: 95, title: "Checkpoint 95", state: "OPEN", milestone: {title: "3 Events"}, labels: [{name: "checkpoint"}]}' | jq -s . > "$FAKE/cps.json"
-  json c90.json '{"comments": []}'; route 'issue view 90 *' c90.json; route 'api -X PATCH *' empty.json
-  { issue 90 epic "" "3 Events"; } | issues
-  touch "$FAKE/comment-urls"
+  env_new "$@"
+  state pkg-12-health health=1 step=12 phase=work
 }
+hrun() { lib eval 'run_worker pkg-12-health go "10 1 5"' > "$E/out" 2>&1; }
 # hline: the health pass's start in worker.log; henv_of <var>: its value in that start's environment
 hline() { grep -F -- '--key pkg-12-health' "$FAKE/worker.log"; }
 henv_of() { awk -v v="$1" '/^=== / { h = ($0 ~ /--key pkg-12-health/) } h && index($0, v "=") == 1 { sub(/^[^=]*=/, ""); print }' "$FAKE/worker.envdump"; }
@@ -30,18 +25,18 @@ henv_of() { awk -v v="$1" '/^=== / { h = ($0 ~ /--key pkg-12-health/) } h && ind
 # ---------------------------------------------------------------- the health pass's model and effort (#75)
 
 henv health-set MODEL=claude-opus-5-5 HEALTH_MODEL=claude-haiku-5-5 HEALTH_EFFORT=low
-dispatch --once
+hrun
 ok "health: HEALTH_MODEL is the health pass's model" grep -qF -- '--model claude-haiku-5-5' <<<"$(hline)"
 ok "… HEALTH_EFFORT its effort" eq "$(henv_of WORKER_EFFORT)" low
 ok "… its run type is health" eq "$(henv_of WORKER_RUN_TYPE)" health
 
 henv health-unset MODEL=claude-opus-5-5
-dispatch --once
+hrun
 ok "health: no HEALTH_MODEL → MODEL" grep -qF -- '--model claude-opus-5-5' <<<"$(hline)"
 ok "… no HEALTH_EFFORT → no effort, as before" eq "$(henv_of WORKER_EFFORT)" ""
 
 henv health-bad HEALTH_EFFORT=fast
-dispatch --once
+hrun
 ok "health: an effort claude does not know is not passed" eq "$(henv_of WORKER_EFFORT)" ""
 ok "… and said" grep -q 'HEALTH_EFFORT is not an effort level' "$CANCCU_HOME/dispatch.log"
 
