@@ -10,9 +10,12 @@ runs the same files: `tests/canccu-ci.sh` fails when its copies differ.
 - `.github/workflows/review-gate.yml`: the workflow. Its job `review-gate` is the check a
   ruleset requires (the default of `REVIEW_CHECKS`); do not rename it.
 - `.github/scripts/review-gate`: the gate. `review-gate --self-test` runs its offline tests; the
-  workflow runs them first on every PR. The workflow runs the base branch's copy of the script,
-  not the PR's: a change to it takes effect once merged, and the PR that first adds the gate fails
-  it, so merge that one before the ruleset requires the check.
+  workflow runs them first on every PR.
+
+The workflow file and the script both come from the base branch, never from the PR (the workflow
+runs on `pull_request_target`, read from the default branch): a change to either takes effect once
+merged. The PR that first adds the gate gets no `review-gate` check, so merge that one before the
+ruleset requires it.
 
 The gate passes only when the newest comment by the reviewer identity that holds
 `Review verdict:` ends in exactly `Review verdict: pass <full head sha>` for the PR's current
@@ -22,12 +25,15 @@ were added since; for that the workflow checks out the full history. That is the
 canccu-dispatcher's reviewer writes last (`changes` instead of `pass` fails the gate). Comments
 by anyone else are ignored, and comment text is matched, never run.
 
-Setup, by a maintainer (`canccu-init` prints these steps in its checklist):
+Setup, by a maintainer (`canccu-init` prints these steps, bar the third, in its checklist):
 
 1. Set the repo variable `REVIEWER_LOGIN` to the reviewer account's login (Settings → Secrets
    and variables → Actions → Variables). Unset, the gate fails every PR.
 2. Add both files through a PR.
-3. Require the checks `CI` and `review-gate` in a ruleset on the default branch.
+3. Public repos only: allow the event, which GitHub blocks by default there (Settings → Actions →
+   Policies: an event policy for `.github/workflows/review-gate.yml` that permits
+   `pull_request_target`, `issue_comment` and `merge_group`).
+4. Require the checks `CI` and `review-gate` in a ruleset on the default branch.
 
 The workflow token only reads, except `actions: write` in the job that re-runs the gate when the
 reviewer posts a verdict. That job re-runs every gate run of the PR's head, one at a time: a push

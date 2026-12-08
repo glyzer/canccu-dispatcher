@@ -153,6 +153,19 @@ for f in "$W/review-gate.yml" "$TR/workflows/review-gate.yml"; do
     eq "$(grep -c '^    runs-on:' "$T/gate-job") $(grep -cE '^ *(concurrency|cancel-in-progress):' "$T/gate-job") $(grep -c '^concurrency:' "$f")" "1 0 0"
 done
 ok "the gate's job keeps the required-check name review-gate" grep -qx '    name: review-gate' "$TR/workflows/review-gate.yml"
+# #410: pull_request_target, so GitHub never reads the workflow from the PR; the job then must not
+# check out or run anything of the PR's
+G=$TR/workflows/review-gate.yml
+on=$(sed -n '/^on:/,/^permissions:/p' "$G" | grep -vE '^ *#')
+ok "gate trigger: pull_request_target, never pull_request" \
+  eq "$(grep -E '^  [a-z_]+:' <<<"$on" | tr -d ' ' | tr '\n' ' ')" "pull_request_target: issue_comment: merge_group: "
+ok "… with the same activity types" grep -qxF '    types: [opened, synchronize, reopened, ready_for_review, edited]' <<<"$on"
+job_gate=$(awk '/^  review-gate:/ { f = 1 } /^  rerun-on-verdict:/ { exit } f' "$G")
+ok "gate job: every PR step runs on pull_request_target" \
+  eq "$(grep -c "if: github.event_name == 'pull_request_target'" <<<"$job_gate") $(grep -c "== 'pull_request'" <<<"$job_gate")" "5 0"
+ok "gate job: the checkout is the default one, never the PR's ref, and keeps no token" \
+  eq "$(grep -cE '^ *(ref|repository):' <<<"$job_gate") $(grep -c 'persist-credentials: false' <<<"$job_gate") $(grep -c 'uses:' <<<"$job_gate")" "0 1 1"
+ok "gate job: the token only reads" eq "$(grep -cE ': write$' <<<"$job_gate")" 0
 # the rerun job's script, run against a fake gh: two gate runs for the head (a push and a body
 # edit), the older one red, and one of another branch
 rr=$T/rerun; mkdir -p "$rr/bin"
@@ -175,6 +188,8 @@ jq -n '{workflow_runs: [
 RR=$rr PATH="$rr/bin:$PATH" REPO=example-org/web PR=50 bash "$rr/script" > "$rr/out" 2>&1
 ok "gate rerun: every run of the head is re-run, oldest first, not another branch's" \
   eq "$(grep '^run rerun' "$rr/gh.log" | tr '\n' '|')" "run rerun 11 -R example-org/web|run rerun 12 -R example-org/web|"
+ok "gate rerun: lists the runs of the pull_request_target event" \
+  grep -qF 'review-gate.yml/runs?event=pull_request_target&head_sha=' "$rr/gh.log"
 ok "… each one waited for before the next" \
   eq "$(grep -E '^(run rerun|api repos/example-org/web/actions/runs/)' "$rr/gh.log" | sed -E 's/ (-R|--jq) .*//' | tr '\n' '|')" \
   "run rerun 11|api repos/example-org/web/actions/runs/11|run rerun 12|api repos/example-org/web/actions/runs/12|"
@@ -194,22 +209,28 @@ case "$*" in
 esac
 GH
 chmod +x "$gj/bin/gh"
-gg() { git -C "$gj/repo" -c user.name=octo -c user.email=octo@example.com -c commit.gpgsign=false "$@" >/dev/null 2>&1; }
-git init -q "$gj/repo"; gg checkout -b main
-echo x > "$gj/repo/x"; gg add .; gg commit -m root; bare=$(git -C "$gj/repo" rev-parse HEAD)
-mkdir -p "$gj/repo/.github/scripts"; cp "$TR/scripts/review-gate" "$gj/repo/.github/scripts/"
-gg add .; gg commit -m gate; base=$(git -C "$gj/repo" rev-parse HEAD)
+gg() { git -C "$gj/src" -c user.name=octo -c user.email=octo@example.com -c commit.gpgsign=false "$@" >/dev/null 2>&1; }
+rev() { git -C "$gj/src" rev-parse "$1"; }
+git init -q "$gj/src"; gg checkout -b main
+echo x > "$gj/src/x"; gg add .; gg commit -m root; bare=$(rev HEAD)
+mkdir -p "$gj/src/.github/scripts"; cp "$TR/scripts/review-gate" "$gj/src/.github/scripts/"
+gg add .; gg commit -m gate
 gg checkout -b pr
-printf '#!/bin/sh\necho "the PR script ran"\n' > "$gj/repo/.github/scripts/review-gate"
-gg commit -am "own gate"; head=$(git -C "$gj/repo" rev-parse HEAD)
-# gaterun <base sha> <verdict word>: the steps as Actions runs them, stopping at the first failure
+printf '#!/bin/sh\necho "the PR script ran"\n' > "$gj/src/.github/scripts/review-gate"
+gg commit -am "own gate"; own=$(rev HEAD)
+gg checkout main; echo m > "$gj/src/m"; gg add m; gg commit -m M1; base=$(rev HEAD)
+gg checkout pr; gg merge --no-edit main; head=$(rev HEAD)
+# as on GitHub: the checkout has the base branch only, the PR's commits only under refs/pull
+git init -q --bare "$gj/origin.git"; gg push "$gj/origin.git" main "pr:refs/pull/50/head"
+# gaterun <base sha> <verdict word> [verdict sha]: the steps as Actions runs them, stopping at the first failure
 gaterun() {
   local s env
-  jq -n --arg b "Review verdict: $2 $head" '[{created_at: "2030-01-01T00:00:00Z", user: {login: "review-bot"}, body: $b}]' > "$gj/comments.json"
-  rm -rf "$gj/tmp"; mkdir "$gj/tmp"
+  jq -n --arg b "Review verdict: $2 ${3:-$head}" '[{created_at: "2030-01-01T00:00:00Z", user: {login: "review-bot"}, body: $b}]' > "$gj/comments.json"
+  rm -rf "$gj/tmp" "$gj/repo"; mkdir "$gj/tmp"
+  git clone -q --branch main "file://$gj/origin.git" "$gj/repo"
   for s in "$gj"/step*; do
     # as in the workflow, only the check step has GATE_BASE: the self-test must not inherit it
-    env=(); ! grep -q 'comments.json' "$s" || env=(GATE_BASE=refs/heads/main)
+    env=(); ! grep -q 'comments.json' "$s" || env=(GATE_BASE=refs/remotes/origin/main)
     (cd "$gj/repo" && GJ=$gj PATH="$gj/bin:$PATH" RUNNER_TEMP=$gj/tmp GITHUB_STEP_SUMMARY='' REPO=example-org/web PR=50 \
       HEAD_SHA=$head RUN_HEAD=$head BASE_SHA=$1 REVIEWER_LOGIN=review-bot env "${env[@]}" bash -e "$s") || return
   done > "$gj/out" 2>&1
@@ -219,6 +240,9 @@ ok "… by the base's verdict rules" grep -qF "is 'changes', not 'pass'" "$gj/ou
 ok "… and the PR's script never ran" not grep -qF 'the PR script ran' "$gj/out"
 ok "gate job: a pass verdict passes through the base's script" gaterun "$base" pass
 ok "… after its self-test" grep -qE '^ok +pass on head passes' "$gj/out"
+ok "… and the PR's tree is never checked out" eq "$(git -C "$gj/repo" rev-parse HEAD)" "$base"
+ok "gate job: a pass carries over a clean merge of main, from the fetched commits" gaterun "$base" pass "$own"
+ok "… and says so" grep -qF "carries over ${head:0:7}: merges of main only" "$gj/out"
 ok "gate job: a base without the script fails, never falling back to the PR's" not gaterun "$bare" pass
 ok "… and says why" grep -qF 'the base has no gate script; merge or retarget onto a base that has it' "$gj/out"
 ok "gate job: the base sha is the PR's base" grep -qxF '          BASE_SHA: ${{ github.event.pull_request.base.sha }}' "$TR/workflows/review-gate.yml"

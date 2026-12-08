@@ -6,6 +6,13 @@ Every release of canccu-dispatcher, newest first. The version is in `VERSION`;
 
 ## Unreleased
 
+- `review-gate` runs on `pull_request_target`, so its workflow file, like its script, is never the
+  PR's copy (#410). Copy `.github/workflows/review-gate.yml` from `templates/repo/.github/` again to
+  get it in your repo, and then:
+  - in a public repo, first allow the event (Settings → Actions → Policies, for that workflow file:
+    `pull_request_target`, `issue_comment`, `merge_group`), or the check never reports;
+  - the PR that makes the change gets no `review-gate` check: merge it with a ruleset bypass;
+  - a PR already open gets its first run of the new gate on its next push or body edit.
 - A failed read of an issue's blockers no longer releases a step package's held issues to the
   planner: the package is `blocked` and no planner starts in that pass (#312).
 - A merged `Part <n> of #<issue>` PR with `Refs #<issue>` queues the issue again (`ready`) instead
