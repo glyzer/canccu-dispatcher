@@ -157,6 +157,13 @@ dispatch --once
 ok "a wait that names no blocker becomes needs-you" eq "$(st 5 phase)" needs-you
 ok "… labelled" has gh.log "issue edit 5 -R example-org/web --add-label needs-you"
 
+env_new labels-accept-given
+{ issue 5; } | issues
+pr 50 5 "$HA" green accepted | prs
+state 5 phase=accept pr=50
+dlib "fetch; accept_ny_tick"
+ok "a PR already accepted waits for nobody: no needs-you" hasnt gh.log "--add-label needs-you"
+
 # ---------------------------------------------------------------- the claim
 env_new labels-claim
 rm -f "$FAKE/claim.json"; echo '[]' > "$FAKE/claim.json"

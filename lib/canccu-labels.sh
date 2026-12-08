@@ -100,7 +100,7 @@ accept_ny_tick() {
   local k pr have want
   for k in $(managed); do
     pr=$(st_get "$k" pr) have=$(st_get "$k" accept_ny) want=""
-    [ "$(st_get "$k" phase)" = accept ] && [ -n "$pr" ] && [ "$(need_owner "$k" accept)" = po ] && want=$pr
+    [ "$(st_get "$k" phase)" = accept ] && [ -n "$pr" ] && [ "$(need_owner "$k" accept)" = po ] && ! pr_has_label "$pr" accepted && want=$pr
     [ "$have" != "$want" ] || continue
     [ -z "$have" ] || accept_ny_drop "$k"
     [ -n "$want" ] && pr_is_open "$want" && ! pr_has_label "$want" needs-you || continue
