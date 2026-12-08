@@ -372,7 +372,7 @@ route 'api repos/example-org/web/issues/106/dependencies/blocked_by' deps106.jso
 wave 1 "$P2"; state pkg-12-a pkg=a step=12 wave=1 "members=101 103" branch=pkg-12-a phase=needs-you
 mkdir -p "$CANCCU_HOME/blocked"; : > "$CANCCU_HOME/blocked/106"   # the dispatcher's own labels
 dispatch --once
-ok "waves: an issue unblocked mid-step (blockers closed, no merge) → ready" has gh.log "issue edit 106 -R example-org/web --remove-label blocked --add-label ready"
+ok "waves: an issue unblocked mid-step (blockers closed, no merge) → ready" has gh.log "issue edit 106 -R example-org/web --add-label ready"
 ok "… and the next wave's planner includes it (not #104: it waits for its needs-you dependency)" eq "$(plans) $(pissues)" "1 #106"
 
 senv waves-idle 0
@@ -419,11 +419,11 @@ ok "… phase health" eq "$(sed -n 's/^phase=//p' "$CANCCU_HOME/steps/12")" heal
 rm -f "$WORKERS_DIR/web-pkg-12-health.lock"; last pkg-12-health done $'all clean\nHealth: nothing to do'
 dispatch --once
 ok "health: nothing to do → skipped, then the checkpoint: needs-you and the summary" \
-  eq "$(sed -n 's/^health=//p' "$CANCCU_HOME/steps/12") $(grep -c '^issue edit 95 -R example-org/web --add-label needs-you' "$FAKE/gh.log") $(grep -c '^issue comment 95 .*Checkpoint.*Label this issue `checkpoint-ok`' "$FAKE/gh.log")" "skipped 1 1"
+  eq "$(sed -n 's/^health=//p' "$CANCCU_HOME/steps/12") $(grep -c '^issue edit 95 -R example-org/web --add-label needs-you' "$FAKE/gh.log") $(grep -c '^issue comment 95 .*Checkpoint.*Label this issue `accepted`' "$FAKE/gh.log")" "skipped 1 1"
 ok "… the summary comment's link is kept for the monitor" \
   eq "$(sed -n 's/^checkpoint_url=//p' "$CANCCU_HOME/steps/12")" "https://github.com/example-org/web/issues/95#issuecomment-95"
 ok "… the dispatcher's checkpoint line ends with it" \
-  grep -qE 'step 3 Events: checkpoint #95 waits for checkpoint-ok · https://github.com/example-org/web/issues/95#issuecomment-95$' "$E/out"
+  grep -qE 'step 3 Events: checkpoint #95 waits for accepted · https://github.com/example-org/web/issues/95#issuecomment-95$' "$E/out"
 ok "… a dry run's would: line for the summary goes to stdout, as mut's do" \
   grep -q '^  would: gh issue comment 95 -R example-org/web ' <<<"$(CANCCU_DRY=1 lib comment_issue_url 95 x)"
 dispatch --once
@@ -475,7 +475,7 @@ ok "… the checkpoint's needs-you goes" grep -q '^issue edit 95 -R example-org/
 ok "… logged" grep -qF 'step 3 Events: new open work at its checkpoint (#106); back to planning' "$CANCCU_HOME/dispatch.log"
 # the checkpoint waiting for checkpoint-ok is the product owner's: its own ping (canccu
 # PING_KINDS has checkpoint), on the checkpoint, linking the summary comment
-CPLINE='@octo For the product owner: this checkpoint waits for your `checkpoint-ok`: read the summary (https://github.com/example-org/web/issues/95#issuecomment-95), then label this issue `checkpoint-ok`, or close it.'
+CPLINE='@octo For the product owner: this checkpoint waits for your `accepted`: read the summary (https://github.com/example-org/web/issues/95#issuecomment-95), then label this issue `accepted`, or close it.'
 cpenv cp-ping
 { issue 90 epic "" "3 Events"; issue 95 checkpoint,needs-you "" "3 Events"; } | issues
 echo 'checkpoint_url=https://github.com/example-org/web/issues/95#issuecomment-95' >> "$CANCCU_HOME/steps/12"
@@ -490,7 +490,7 @@ cpenv cp-ping-nolabel
 { issue 90 epic "" "3 Events"; issue 95 checkpoint "" "3 Events"; } | issues
 dispatch --once
 ok "checkpoint: its needs-you label did not land → pinged all the same; no summary link: \"above\"" \
-  has gh.log 'issue comment 95 -R example-org/web --body @octo For the product owner: this checkpoint waits for your `checkpoint-ok`: read the summary above, then label'
+  has gh.log 'issue comment 95 -R example-org/web --body @octo For the product owner: this checkpoint waits for your `accepted`: read the summary above, then label'
 cpenv cp-ping-ok checkpoint-ok
 { issue 90 epic "" "3 Events"; issue 95 checkpoint,needs-you,checkpoint-ok "" "3 Events"; } | issues
 json ev95.json "$(jq -n --arg t 2030-11-05T13:00:00Z '[{event: "labeled", label: {name: "checkpoint-ok"}, actor: {login: "octo"}, created_at: $t}]')"

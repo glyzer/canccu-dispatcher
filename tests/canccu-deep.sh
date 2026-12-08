@@ -329,14 +329,14 @@ touch "$FAKE/comment-urls"
 dpass; dpass
 ok "the round's report, nothing blocking → summary on the checkpoint, needs-you" \
   eq "$(grep -c '^issue edit 95 -R example-org/web --add-label needs-you' "$FAKE/gh.log") $(grep -c '^issue comment 95 .*Cadence round 1.* of step 4 Search' "$FAKE/gh.log") $(sf round_phase)" "1 1 checkpoint"
-ok "… a checkpoint line in the feed" grep -qP '\tpo\task\tcheckpoint\t.*cadence round 1: checkpoint #95 waits for checkpoint-ok$' "$CANCCU_HOME/events"
+ok "… a checkpoint line in the feed" grep -qP '\tpo\task\tcheckpoint\t.*cadence round 1: checkpoint #95 waits for accepted$' "$CANCCU_HOME/events"
 ok "… no health pass, the step still running" eq "$(grep -c -- '--key pkg-12-health' "$FAKE/worker.log") $(sf phase)" "0 running"
 cpi 95 OPEN "4 Search" checkpoint-ok,needs-you | jq -s . > "$FAKE/cps.json"
 json ev95.json "$(jq -n --arg t 2030-11-05T13:00:00Z '[{event: "labeled", label: {name: "checkpoint-ok"}, actor: {login: "octo"}, created_at: $t}]')"
 route 'api --paginate repos/example-org/web/issues/95/events' ev95.json
 dpass
 ok "checkpoint-ok by octo ends the round: label and needs-you go, the checkpoint stays open" \
-  eq "$(grep -c '^issue edit 95 -R example-org/web --remove-label checkpoint-ok --remove-label needs-you' "$FAKE/gh.log") $(grep -c '^issue close 95' "$FAKE/gh.log")" "1 0"
+  eq "$(grep -c '^issue edit 95 -R example-org/web --remove-label accepted --remove-label needs-you' "$FAKE/gh.log") $(grep -c '^issue close 95' "$FAKE/gh.log")" "1 0"
 ok "… the comment, the log, cadence_at" \
   eq "$(grep -c '^issue comment 95 -R example-org/web --body Cadence round 1 OK.' "$FAKE/gh.log") $(dlog 'step 4 Search: cadence round 1 OK') $(sf cadence_at) [$(sf round_phase)]" "1 1 $NOW []"
 ok "… tagged step-4-r1" eq "$(git -C "$E/origin.git" rev-parse step-4-r1 2>/dev/null)" "$(rg rev-parse origin/main)"

@@ -43,31 +43,31 @@ ok "the user's comment on a blocked needs-you → no resume" not grep -q '^--qui
 
 BLOCKED_REPORT=$'#5 waits for #8.\n\n1. **Status:** blocked: #8 (the contract) is still open.\nQuestion: wait for #8, or build against a stub?\n2. **PR URL:** none'
 env_new waits
-{ issue 5 in-progress; } | issues
+{ issue 5 in-progress "Blocked by: #8"; } | issues
+json issue8.json '{"state": "OPEN"}'; route 'issue view 8 *' issue8.json
 state 5 phase=work "started=$NOW"; last 5 done "$BLOCKED_REPORT"
 echo sid > "$WORKERS_DIR/web-5.id"
 dispatch --once
 ok "stopped blocked, no PR → the quiet wait" eq "$(st 5 phase)" waiting
 ok "… no needs-you" hasnt gh.log "needs-you"
 ok "… no answerer, though it asked" not grep -q -- '--key answer-5' "$FAKE/worker.log"
-ok "… the issue is labelled blocked, as the dispatcher's own" eq "$(grep -c 'issue edit 5 -R example-org/web --add-label blocked' "$FAKE/gh.log") $(test -e "$CANCCU_HOME/blocked/5" && echo marked)" "1 marked"
+ok "… no label is written: the wait is state" hasnt gh.log "add-label blocked"
 ok "… and not resumed in the same pass" not grep -q '^--quiet --name #5 ' "$FAKE/worker.log"
 ok "… canccu-status lists the wait" grep -q '#5 · waits: blocked: #8' <<<"$(PATH="$fb:$PATH" "$root/bin/canccu-status" 2>&1)"
-{ issue 5 in-progress,blocked; } | issues
 dispatch --once
-ok "still labelled blocked → still waiting, nothing runs" eq "$(st 5 phase) $(grep -c '^--quiet --name #5 ' "$FAKE/worker.log")" "waiting 0"
-{ issue 5 in-progress; } | issues
+ok "its blocker still open → still waiting, nothing runs" eq "$(st 5 phase) $(grep -c '^--quiet --name #5 ' "$FAKE/worker.log")" "waiting 0"
+json issue8.json '{"state": "CLOSED"}'
 dispatch --once
-ok "the label removed → resumed" grep -q '^--quiet --name #5 --fresh web 5 ' "$FAKE/worker.log"
+ok "the blocker closed → resumed" grep -q '^--quiet --name #5 --fresh web 5 ' "$FAKE/worker.log"
 ok "… afresh, with no session to --resume (its last run left no PR)" test ! -e "$WORKERS_DIR/web-5.id"
-ok "… and the whole task in its prompt" grep -q '^--quiet --name #5 --fresh web 5 You are working on example-org/web issue #5 in this worktree.*no longer labelled .blocked' "$FAKE/worker.log"
+ok "… and the whole task in its prompt" grep -q '^--quiet --name #5 --fresh web 5 You are working on example-org/web issue #5 in this worktree.*blockers are closed' "$FAKE/worker.log"
 
 env_new waits-not-started
 { issue 5 in-progress,blocked; } | issues
 state 5 phase=work "started=$NOW"; last 5 done $'Status: not started; the issue is labelled blocked.\nPR URL: none'
 dispatch --once
 ok "not started, already labelled blocked (the lead's) → the quiet wait" eq "$(st 5 phase)" waiting
-ok "… the label is not added again, nor marked as the dispatcher's" eq "$(grep -c 'add-label blocked' "$FAKE/gh.log") $(test -e "$CANCCU_HOME/blocked/5" && echo marked)" "0 "
+ok "… no label is added, nor marked as the dispatcher's" eq "$(grep -c 'add-label blocked' "$FAKE/gh.log") $(test -e "$CANCCU_HOME/blocked/5" && echo marked)" "0 "
 
 env_new waits-with-pr
 { issue 5 in-progress; } | issues
@@ -106,13 +106,14 @@ json issue5.json '{"state": "CLOSED"}'; route 'issue view 5 *' issue5.json
 mkdir -p "$CANCCU_HOME/blocked"; : > "$CANCCU_HOME/blocked/7"
 dispatch --once
 ok "a blocked label the dispatcher did not add stays, its blockers closed or not" hasnt gh.log "issue edit 6 "
-ok "… one it added goes once its blockers closed" has gh.log "issue edit 7 -R example-org/web --remove-label blocked --add-label ready"
-ok "… and its mark with it" test ! -e "$CANCCU_HOME/blocked/7"
+ok "… one it added goes once its blockers closed" has gh.log "issue edit 7 -R example-org/web --add-label ready"
+ok "… and it is lifted once" grep -qx lifted "$CANCCU_HOME/blocked/7"
 
 # ---------------------------------------------------------------- review findings
 
 env_new waits-md-status
-{ issue 5 in-progress; } | issues
+{ issue 5 in-progress "Blocked by: #8"; } | issues
+json issue8.json '{"state": "OPEN"}'; route 'issue view 8 *' issue8.json
 state 5 phase=work "started=$NOW"; last 5 done $'**Status**: blocked: #8 is open\n**PR URL**: none'
 dispatch --once
 ok "**Status**: blocked (the colon after the bold) → the quiet wait" eq "$(st 5 phase)" waiting
@@ -124,19 +125,12 @@ dispatch --once
 ok "a status that only says waiting is no blocked stop" not eq "$(st 5 phase)" waiting
 ok "… and no blocked label" hasnt gh.log "add-label blocked"
 
-env_new waits-label-fails
-{ issue 5 in-progress; } | issues
-state 5 phase=work "started=$NOW"; last 5 done $'Status: blocked: #8 is open.'
-echo 'fail:issue edit' >> "$FAKE/routes"
-dispatch --once
-ok "the blocked label cannot be set → no wait without it (the next pass tries again)" eq "$(st 5 phase)" work
-
 env_new mark-cleared
 { issue 5 in-progress; } | issues
 state 5 phase=waiting reason=blocked
 mkdir -p "$CANCCU_HOME/blocked"; : > "$CANCCU_HOME/blocked/5"
 dispatch --once
-ok "the user removed the dispatcher's blocked → resumed, and the mark goes" eq "$(test -e "$CANCCU_HOME/blocked/5" && echo marked)$(grep -c '^--quiet --name #5 ' "$FAKE/worker.log")" 1
+ok "an old wait whose label is gone and that names no blocker → needs-you, and the mark goes" eq "$(test -e "$CANCCU_HOME/blocked/5" && echo marked)$(st 5 phase)" needs-you
 env_new mark-stale
 { issue 7 ""; } | issues
 mkdir -p "$CANCCU_HOME/blocked"; : > "$CANCCU_HOME/blocked/7"
@@ -154,7 +148,7 @@ json issue8.json '{"state": "CLOSED"}'; route 'issue view 8 *' issue8.json
 state pkg-12-a pkg=a step=12 wave=1 "members=5 6" branch=pkg-12-a phase=waiting reason=blocked
 mkdir -p "$CANCCU_HOME/blocked"; : > "$CANCCU_HOME/blocked/5"
 dispatch --once
-ok "a package's wait: the lead's label goes once any member's links are all closed" has gh.log "issue edit 5 -R example-org/web --remove-label blocked"
+ok "a package's old wait: lifted once any member's links are all closed, and it resumes" grep -q '^--quiet --name pkg-12-a \|blockers are closed' "$FAKE/worker.log"
 
 env_new fresh-after-question
 { issue 5 in-progress; } | issues
