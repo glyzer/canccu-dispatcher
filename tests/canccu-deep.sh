@@ -127,6 +127,19 @@ dpass
 ok "… and its own STEP_DEEP_REVIEW=0: no deep review, no health run" \
   eq "$(grep -c -- '--key pkg-12-deep' "$FAKE/worker.log") $(grep -c -- '--key pkg-12-health' "$FAKE/worker.log")" "0 0"
 
+# ---------------------------------------------------------------- only the step's range (#434)
+
+denv deep-range STEP_DEEP_REVIEW=1 "STEP_TAG='step-{n}'"
+rg tag step-3 HEAD; rg push -q origin refs/tags/step-3 2>/dev/null
+echo mine >> "$E/code/web/README.md"; rg commit -qam mine; mine=$(rg rev-parse HEAD)
+echo later >> "$E/code/web/README.md"; rg commit -qam later; rg push -q origin HEAD:main 2>/dev/null
+printf 'phase=running\nahead=12\n' > "$CANCCU_HOME/steps/13"
+json m50.json "$(jq -n --arg s "$HA" '{mergeCommit: {oid: $s}, mergedAt: "2030-11-01T10:00:00Z"}')"; route 'pr view 50 *mergeCommit*' m50.json
+json m51.json "$(jq -n --arg s "$mine" '{mergeCommit: {oid: $s}, mergedAt: "2030-11-02T10:00:00Z"}')"; route 'pr view 51 *mergeCommit*' m51.json
+dpass
+ok "#434: a later step has started past it: the deep review reads up to the step's last merge" eq "$(sf deep_head)" "$mine"
+ok "… and is told the later merges are out of scope" grep -qF "The step's own PRs are #50, #51; other merges in that range are later work and out of scope." "$FAKE/worker.log"
+
 # ---------------------------------------------------------------- the report without a PR (#431)
 
 # reported <name> [cleanup lines] -- [blocking items...]: the deep review run ended with its report
@@ -214,6 +227,7 @@ ok "the polish issue closed → no health run, no second deep review" \
 # #239: the polish wave is over (phase idle) while its PR merges, and the step has no checkpoint
 # issue: once the PR closes the polish issue, the step stays current for its health pass
 merged deep-polish-nocp 'the cache is never cleared'
+echo LOOKAHEAD_WAVES=0 >> "$CANCCU_HOME/config"   # with look-ahead step 5 may start beside it (canccu-lookahead.sh)
 echo '[]' > "$FAKE/cps.json"
 dpass
 { issue 90 epic "" "4 Search"; issue 41 ready "" "5 Later"; } | issues

@@ -76,6 +76,7 @@ CONTEXT_PACK_MODEL	name	project	open
 BUDGET_PACK	budget	project	open
 PLAN_MODEL	name	project	open
 WAVE_ROLLING	enum:0|1	project	locked
+LOOKAHEAD_WAVES	int:0:5	project	locked
 REVIEW_MODEL	name	project	open
 REVIEW_MODEL_LIGHT	name	project	open
 PRE_PUSH_CMD	text	project	open

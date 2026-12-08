@@ -22,6 +22,25 @@ a closed checkpoint issue is done.
 later step would stall it: the step's epic gets `needs-you` with one comment per pair (`step
 <title> waits on #x in step <title>`), so the leader can move the issue.
 
+## Look-ahead
+
+With `LOOKAHEAD_WAVES` above 0 (default 1) a wave that only waits does not stop the next one. A
+wave is over once every unit of it is merged or waits only on an accept, CI or the gate (phases
+`accept`, `check`, `merging`), and its milestone's next wave may be planned. The next numbered
+milestone starts too, once nothing of the current one is left to build, no checkpoint issue of it
+is open and the next one has a `ready` issue; the step field `ahead` names the step it passed, and
+both stay current. A step with an open `checkpoint` issue is never passed.
+
+At most `LOOKAHEAD_WAVES` waves wait behind the one being planned. When a unit has waited on the
+product owner for longer than its wave took to build (step fields `w<n>_start`, `w<n>_end`), no
+further wave is planned past it, and the feed gets one `hold` line (`hold-lookahead`).
+
+A step's deep review still waits for all of the step's own merges. When a later step has started
+past it, the review reads up to the merge commit of the step's newest PR, and its prompt names the
+step's PRs: other merges are out of scope. Conflicts with the later work go through the scripted
+merge of main and the accept carry-over as before. `LOOKAHEAD_WAVES=0`: waves wait only as before
+(an accept lets the wave end, CI and the gate do not), and one milestone at a time.
+
 ## Health checklist
 
 The checklist (`HEALTH_CHECKLIST`) has no run or PR of its own: the step's deep review walks it

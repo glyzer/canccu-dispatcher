@@ -6,6 +6,9 @@
 # State: steps/<m> (m: the milestone number). docs/canccu-dispatch.md, "Work packages per step".
 
 MILESTONES='[]' CHECKPOINTS='[]' CURRENT_STEPS='[]' STEPS_OK=0
+declare -gA LOOKAHEAD_FROM=()   # <m> -> the step it starts past, until step_init records it
+# shellcheck source=canccu-lookahead.sh
+. "$_canccu_lib/canccu-lookahead.sh"
 
 # fetch_steps: the pass's reads for steps (open milestones; issues labelled checkpoint, the open
 # ones apart: a list of all, newest first, would drop an open one behind 200 closed ones and end
@@ -20,6 +23,7 @@ fetch_steps() {
     { MILESTONES='[]' CHECKPOINTS='[]'; return 1; }
   CURRENT_STEPS=$(current_steps_pure "$MILESTONES" "$CHECKPOINTS" "$ISSUES" "$(step_phases)") || { CURRENT_STEPS='[]'; return 1; }
   STEPS_OK=1
+  lookahead_extend
 }
 
 # step_phases: {"<m>": {"phase": …, "health": …}} of every step with a state file
@@ -94,6 +98,7 @@ step_init() {
   local m=$1 e c
   [ -n "$(step_get "$m" phase)" ] || { step_set "$m" phase=idle started_at="$(now)" wave=0; log "step $(step_title "$m") is current"; }
   e=$(cur "$m" '.epic // empty'); c=$(cur "$m" '.checkpoint.issue // empty')
+  [ -z "${LOOKAHEAD_FROM[$m]:-}" ] || step_set "$m" ahead="${LOOKAHEAD_FROM[$m]}"
   step_set "$m" title="$(step_title "$m")" track="$(step_track "$m")" ${e:+epic="$e"} ${c:+checkpoint="$c"}
 }
 
@@ -241,14 +246,14 @@ package_status() {
   for d in $(cut -f4 <<<"$line"); do [ "$(package_status "$m" "$d")" = merged ] || { echo blocked; return; }; done
   echo pending
 }
-# wave_over <m>: no package of the wave runs or could start: all merged, waiting for the user's
-# accept or needs-you, or behind one (a waiting package holds only its dependants)
+# wave_over <m>: no package of the wave runs or could start: all merged, waiting (for the accept;
+# with look-ahead also CI or the gate) or needs-you, or behind one (a waiting package holds only its dependants)
 wave_over() {
   local s k
   while IFS=$'\t' read -r _ s _ _ k; do
     case $s in
       pending) return 1 ;;
-      running) [ "$(st_get "$k" phase)" = accept ] || return 1 ;;
+      running) waiting_phase "$(st_get "$k" phase)" || return 1 ;;
     esac
   done < <(plan_states "$1")
   return 0

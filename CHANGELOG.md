@@ -6,6 +6,9 @@ Every release of canccu-dispatcher, newest first. The version is in `VERSION`;
 
 ## Unreleased
 
+- The next wave builds while the current one waits on accepts, CI or the gate, in the same
+  milestone or the next one (#434). New: `LOOKAHEAD_WAVES`, default `1`; `0` keeps the old waits.
+  A step with an open checkpoint is never passed.
 - Less work per step (#431). Two runs per step are gone: the health pass (`pkg-<m>-health`, its PR
   and that PR's review) and the review of the deep review's report PR, which is no longer opened.
   The report is an issue comment, the health checklist is walked by the deep review and its items

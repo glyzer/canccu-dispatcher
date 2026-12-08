@@ -63,6 +63,7 @@ deep_base() {
 # deep_prompt <m> <branch> <base text> <head sha> [round]: the deep review's task
 deep_prompt() {
   local m=$1 is fu t files sc="Every issue of the step is closed."
+  step_passed "$1" && sc+=" The step's own PRs are $(step_prs "$1" | sed 's/^/#/' | paste -sd, | sed 's/,/, /g'); other merges in that range are later work and out of scope."
   t=$(step_title "$m") files=$(step_files "$m" | grep . | head -300 | paste -sd, | sed 's/,/, /g')
   [ -n "${5:-}" ] && sc="This is cadence round $5: the step's work goes on. Review only the work merged so far; do not report open issues or work not merged yet as missing."
   is=$(awk -F '\t' '{ print $4 }' "$CANCCU_HOME/steps/$m.packages" 2>/dev/null | tr ' ' '\n' | grep -E '^[0-9]+$' | sed 's/^/#/' | paste -sd, | sed 's/,/, /g')
@@ -85,6 +86,18 @@ deep_wt_reset() {
   [ -z "$br" ] || mut git -C "$CLONE" branch -D "$br" >/dev/null 2>&1 || true
 }
 
+# step_passed <m>: a later step started past this one (#434)
+step_passed() { grep -qx "ahead=$1" "$CANCCU_HOME"/steps/* 2>/dev/null; }
+step_prs() { awk -F '\t' '$7 == "merged" && $6 != "" { print $6 }' "$CANCCU_HOME/steps/$1.packages" 2>/dev/null; }
+# step_last_merge <m>: the merge commit of the step's newest merged PR: what a passed step's deep
+# review reads up to, so the later step's merges stay out of it
+step_last_merge() {
+  local n
+  for n in $(step_prs "$1"); do
+    ghj pr view "$n" -R "$REPO" --json mergeCommit,mergedAt 2>/dev/null | jqr '"\(.mergedAt) \(.mergeCommit.oid // empty)"' 2>/dev/null
+  done | sort | tail -1 | awk '{ print $2 }'
+}
+
 # start_deep <m> [base text] [round]: the step's deep review, charged to the step like the health
 # pass; with a round number, a cadence round's (the step's phase stays as it is)
 start_deep() {
@@ -93,7 +106,8 @@ start_deep() {
   step_blocked_to_start "$m" && return 1
   take_slot "$k" || return 1
   mut git -C "$CLONE" fetch -q origin "$BASE_BRANCH" || { log "step $(step_title "$m"): git fetch failed; the deep review starts next pass"; return 1; }
-  head=$(guard 20 git -C "$CLONE" rev-parse origin/$BASE_BRANCH 2>/dev/null)
+  if step_passed "$m"; then head=$(step_last_merge "$m")
+  else head=$(guard 20 git -C "$CLONE" rev-parse origin/$BASE_BRANCH 2>/dev/null); fi
   [[ $head =~ ^[0-9a-f]{40}$ ]] || { log "step $(step_title "$m"): origin/$BASE_BRANCH cannot be read; the deep review starts next pass"; return 1; }
   deep_wt_reset "$k" || return 1
   mut rm -f "$(deep_saved "$m" "$r")"

@@ -89,6 +89,7 @@ CONTEXT_PACK_MODEL=         # a model (e.g. a cheaper one): before a package's f
 BUDGET_PACK="30 1 15"       # the context pack run
 PLAN_MODEL=                 # the planner's model; empty: MODEL
 WAVE_ROLLING=0              # 1: plan the next wave while this one runs, once nothing waits to start and a slot is free; 0: wait for the wave to be over
+LOOKAHEAD_WAVES=1           # waves that may start past one that only waits on an accept, CI or the gate (the next milestone too, never past an open checkpoint); 0: none
 REVIEW_MODEL=               # the full reviewer's model; empty: MODEL
 REVIEW_MODEL_LIGHT=         # the full reviewer's model for a light PR (docs, tests, LIGHT_REVIEW_PATHS only); empty: REVIEW_MODEL
 PRE_PUSH_CMD=               # a quick check (lint, unit tests) a worker worktree's pre-push hook runs on the changed files; a failure refuses the push; empty: off

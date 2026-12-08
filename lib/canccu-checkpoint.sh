@@ -191,11 +191,14 @@ step_tick() {
     feed_settle "step-stop-$m" "the stop is resolved"
   fi
   pre5_tick "$m"
+  lookahead_tick
   xblock_tick "$m"; budget_tick "$m"; notes_tick "$m"; cadence_tick "$m" "$go"
   ph=$(step_get "$m" phase)
   case $ph in
     needs-you) plan_retry "$m" ;;
     running)
+      # when the wave was first over: lookahead_held's measure of one wave's time
+      if wave_over "$m" && [ -z "$(step_get "$m" "w$(step_get "$m" wave)_end")" ]; then step_set "$m" "w$(step_get "$m" wave)_end=$(now)"; fi
       if wave_over "$m"; then step_set "$m" phase=idle; log "step $(step_title "$m"): wave $(step_get "$m" wave) is over"
       elif wave_rolls "$m"; then step_set "$m" phase=idle; log "step $(step_title "$m"): wave $(step_get "$m" wave) rolls on; planning the next one"; fi ;;
     # an accept that came after the wave was over lets a dependant start: the wave goes on
@@ -215,6 +218,8 @@ step_tick() {
   [ "$ph" = planning ] && [ -n "$(step_get "$m" planner_started)" ] && return 0
   (( go )) || return 0
   if health_due "$m"; then start_deep "$m"
-  else start_planner "$m" || { [ "$ph" = planning ] && [ -z "$(planner_issues "$1" | head -1)" ] && step_set "$m" phase=idle; }; fi
+  else
+    lookahead_may_plan || return 0
+    start_planner "$m" || { [ "$ph" = planning ] && [ -z "$(planner_issues "$1" | head -1)" ] && step_set "$m" phase=idle; }; fi
   return 0
 }

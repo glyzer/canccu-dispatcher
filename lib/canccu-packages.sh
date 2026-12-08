@@ -88,7 +88,7 @@ start_packages() {
 # origin/$BASE_BRANCH, else the files of its merged PRs (read by the dispatcher, not the worker)
 step_files() {
   local t n; t=$(deep_base_tag "$1")
-  if [ -n "$t" ]; then guard 20 git -C "$CLONE" diff --name-only "$t" "origin/$BASE_BRANCH" 2>/dev/null; return 0; fi
+  if [ -n "$t" ] && ! step_passed "$1"; then guard 20 git -C "$CLONE" diff --name-only "$t" "origin/$BASE_BRANCH" 2>/dev/null; return 0; fi
   for n in $(awk -F '\t' '$7 == "merged" && $6 != "" { print $6 }' "$CANCCU_HOME/steps/$1.packages" 2>/dev/null); do
     ghj pr view "$n" -R "$REPO" --json files 2>/dev/null | jqr '.files[]?.path' 2>/dev/null
   done | sort -u
