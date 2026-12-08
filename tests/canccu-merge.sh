@@ -324,6 +324,8 @@ ok "… no needs-you" eq "$(grep -c needs-you "$FAKE/gh.log")" 0
 ok "… released, and its merged branch deleted on GitHub" \
   eq "$(test -e "$CANCCU_HOME/state/5" && echo state)$(test -e "$WORKERS_DIR/web-5.id" && echo sid) $(grep -c '^api -X DELETE repos/example-org/web/git/refs/heads/5-thing' "$FAKE/gh.log")" " 1"
 ok "… the feed records it" grep -qF "	-	info	part-merged	5	50	https://github.com/example-org/web/issues/5	#5: part PR #50 merged; queued again" "$CANCCU_HOME/events"
+ok "… and the feed contract lists the kind (#437)" \
+  grep -qF '| `part-merged` | `info` | `-` |' "$(dirname "$0")/../docs/plan/contracts.md"
 ok "… and the log" grep -qF '#5 PR #50: a part merged; #5 back to the queue' "$CANCCU_HOME/dispatch.log"
 { issue 5 ready,fast; } | issues
 : > "$FAKE/routes"; dispatch --once
