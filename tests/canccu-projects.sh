@@ -346,7 +346,7 @@ ok "init with a relative clone path: refused" eq "$rc $(test -e "$CANCCU_ROOT/pr
 penv init-labels
 echo '[{"name": "ready"}]' > "$FAKE/labels.json"; route 'label list*' labels.json
 out=$(PATH="$fb:$PATH" "$root/bin/canccu-init" web example-org/web 2>&1)
-ok "canccu-init: lists the labels it created" grep -qx 'labels: created blocked in-progress epic needs-you plan-ok awaiting-accept needs-work accepted manual-accept checkpoint checkpoint-ok fast security follow-up dispatcher-claim' <<<"$out"
+ok "canccu-init: lists the labels it created" grep -qx 'labels: created needs-you accepted security' <<<"$out"
 ok "canccu-init: lists the labels once" eq "$(grep -c '^label list' "$FAKE/gh.log")" 1
 penv init-labels-fail
 echo '[{"name": "ready"}]' > "$FAKE/labels.json"; route 'label list*' labels.json; echo 'fail:label create' >> "$FAKE/routes"

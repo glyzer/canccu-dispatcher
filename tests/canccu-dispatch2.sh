@@ -159,8 +159,7 @@ ok "… no worktree" not test -e "$wt"
 ok "… (git worktree remove --force)" grep -qF "worktree remove --force $wt" "$FAKE/git.log"
 ok "… no run lock, .id or .nudge" eq "$(compgen -G "$WORKERS_DIR/*pkg-4-thing*" | wc -l)" 0
 ok "… the labels removed from each member" \
-  eq "$(grep -c -e 'issue edit 21 -R example-org/web --remove-label in-progress,needs-you,awaiting-accept$' -e 'issue edit 22 -R example-org/web --remove-label in-progress,needs-you,awaiting-accept,blocked$' "$FAKE/gh.log")" 2
-ok "… blocked only where the dispatcher set it (its marker goes too)" not test -e "$CANCCU_HOME/blocked/22"
+  eq "$(grep -c -e 'issue edit 21 -R example-org/web --remove-label needs-you$' -e 'issue edit 22 -R example-org/web --remove-label needs-you$' "$FAKE/gh.log")" 2
 ok "… the PR and the branch are left alone" hasnt gh.log "pr "
 ok "… the log line" grep -qF '#pkg-4-thing forgotten (canccu-stop --forget): runs stopped, state and worktree removed, labels cleared' "$CANCCU_HOME/dispatch.log"
 stop --forget 21; rc=$?

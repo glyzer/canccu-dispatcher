@@ -68,7 +68,7 @@ state 6 phase=needs-you "ny_at=$NOW" "reason=the worker's question needs the pro
 state 7 phase=needs-you "ny_at=$NOW" "reason=the worker stopped: SECRET-WORKER-OUTPUT"
 dispatch --once
 ok "a plan waiting for approval → its own ping" \
-  has gh.log 'issue comment 5 -R example-org/web --body @octo For the product owner: the plan here waits for your OK: label this issue `plan-ok`, or comment.'
+  has gh.log 'issue comment 5 -R example-org/web --body @octo For the product owner: the plan here waits for your OK: label this issue `accepted`, or comment.'
 ok "an escalated question → its own ping" \
   has gh.log 'issue comment 6 -R example-org/web --body @octo For the product owner: the worker'"'"'s question here needs the product owner: answer it in a comment.'
 ok "any other needs-you → the plain ping" has gh.log "issue comment 7 -R example-org/web --body $NYLINE"
@@ -320,7 +320,7 @@ pr 50 12 $HA red | prs
 mkdir -p "$CANCCU_HOME/steps"
 printf 'phase=checkpoint\ntitle=3 Events\nepic=90\ncheckpoint_url=https://github.com/example-org/web/issues/12#issuecomment-1\n' > "$CANCCU_HOME/steps/3"
 review 50 $HA '- One.' '- Two.' '- Three.'
-CPL='this checkpoint waits for your `checkpoint-ok`: read the summary (https://github.com/example-org/web/issues/12#issuecomment-1), then label this issue `checkpoint-ok`, or close it.'
+CPL='this checkpoint waits for your `accepted`: read the summary (https://github.com/example-org/web/issues/12#issuecomment-1), then label this issue `accepted`, or close it.'
 ok "ask form: a checkpoint on a PR with red CI renders the full form" \
   eq "$(lib eval "PRS=\$(cat '$FAKE/prs.json'); ISSUES='[]'; ask_form 12 checkpoint 50 3")" "For the product owner: $CPL
 Why you: a checkpoint is always the product owner's
@@ -370,7 +370,7 @@ state 5 phase=needs-you "ny_at=$NOW" "reason=plan ready for OK" ny_kind=plan
 dispatch --once
 ok "… a changed kind edits the stored comment (PATCH) and posts none" \
   eq "$(grep -c '^issue comment' "$FAKE/gh.log") $(grep -c '^api repos/example-org/web/issues/comments/5 -X PATCH' "$FAKE/gh.log")" "1 1"
-ok "… with the new form" eq "$(sed -n 2p "$FAKE/patched-5")" 'For the product owner: the plan here waits for your OK: label this issue `plan-ok`, or comment.'
+ok "… with the new form" eq "$(sed -n 2p "$FAKE/patched-5")" 'For the product owner: the plan here waits for your OK: label this issue `accepted`, or comment.'
 ok "… as the reviewer bot" grep -qxP '^api repos/example-org/web/issues/comments/5\treviewer$' "$FAKE/gh.env"
 ok "… recorded with the same comment id" eq "$(cat "$CANCCU_HOME/pings/5")" "plan 5"
 cp "$FAKE/patched-5" "$FAKE/body5"; jq -Rs '{body: .}' "$FAKE/body5" > "$FAKE/comment5.json"
@@ -378,7 +378,7 @@ route 'api repos/example-org/web/issues/comments/5*' comment5.json
 issue 5 "" | issues
 rm "$CANCCU_HOME/state/5"
 dispatch --once
-ok "… a settled item marks its comment closed" eq "$(sed -n 2p "$FAKE/patched-5")" 'Closed: For the product owner: the plan here waits for your OK: label this issue `plan-ok`, or comment.'
+ok "… a settled item marks its comment closed" eq "$(sed -n 2p "$FAKE/patched-5")" 'Closed: For the product owner: the plan here waits for your OK: label this issue `accepted`, or comment.'
 ok "… keeps the rest of it" eq "$(sed -n '3,$p' "$FAKE/patched-5")" "$(sed -n '3,$p' "$FAKE/body5")"
 ok "… and drops the record" test ! -e "$CANCCU_HOME/pings/5"
 

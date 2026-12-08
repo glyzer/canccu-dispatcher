@@ -181,7 +181,7 @@ case $cmd in
     . "$here/lib/canccu-common.sh"
     # a pass reads the labels this rewrites: never both at once
     mkdir -p "$CANCCU_HOME" && exec 8>"$CANCCU_HOME/.dispatch.lock" && flock -n 8 ||
-      _cmd_die "the dispatcher of $CANCCU_PROJECT is running: stop it first (canccu-down), then migrate"
+      _cmd_die "the dispatcher of $CANCCU_PROJECT is running: stop its loop first, then migrate"
     fetch || _cmd_die "gh error reading $REPO"
     migrate_labels "$ml_dry" ;;
   rollback) opts "$@"; canccu_rollback "$prefix" ;;

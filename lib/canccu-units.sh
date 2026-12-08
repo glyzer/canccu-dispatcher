@@ -120,7 +120,7 @@ unit_of_branch() {
 
 # owner_of <K> <kind>: who a waiting item of the unit (or a step's issue) is for, po or leader, by
 # the owner rule of docs/plan/contracts.md §1; kind: a snap_need or ping kind. It reads only the
-# dispatcher's own state and settings, never a label the leader sets (manual-accept is the
+# dispatcher's own state and settings, never a label the leader sets (an `Accept: po` line is the
 # product owner's). Rule 7 (the hand-over of an item the leader left unacknowledged) is
 # feed_handover's: it rewrites the stored owner, which need_owner reads.
 owner_of() {
@@ -138,7 +138,7 @@ owner_of() {
   fi
   if [ "$kind" = accept ]; then
     case $r in
-      "users see it:"*|"changes agent config"*|"changes a gated path"*|"changes "*"/ ("*|"maintainer accept:"*|"the issue has manual-accept"*)
+      "users see it:"*|"changes agent config"*|"changes a gated path"*|"changes "*"/ ("*|"maintainer accept:"*|"the issue says Accept: po"*|"the issue has manual-accept"*)
         echo po; return 0 ;;
     esac
     [[ $r == "risk high"* ]] && [ "${LEADER_ACCEPTS_HIGH_RISK:-0}" != 1 ] && { echo po; return 0; }

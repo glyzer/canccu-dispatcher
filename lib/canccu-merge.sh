@@ -69,8 +69,7 @@ merged_left() {
     log "#$k PR #$pr: a part merged; #$m back to the queue"
   done
   for m in "${left[@]}"; do
-    r=()
-    mut gh issue edit "$m" -R "$REPO" --add-label needs-you "${r[@]}"
+    mut gh issue edit "$m" -R "$REPO" --add-label needs-you
     mut gh issue comment "$m" -R "$REPO" --body "**Needs you** (canccu-dispatch): PR #$pr merged but did not close this issue. The dispatcher no longer manages it. If the work is done, close the issue. If work is left, remove \`needs-you\` and add \`ready\`: a new worker starts from main."$'\n\n'"$CANCCU_MARK"
   done
   step_unit_finished "$k" MERGED "$pr" "$(jqr '.body // ""' <<<"$j")"

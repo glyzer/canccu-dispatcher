@@ -20,7 +20,7 @@ ok "Blocked by #x (open) in the body → not started" not started 2
 ok "Blocked by #x (closed) → started" started 3
 ok "API blocker closed → started" started 4
 ok "dependencies API error → treated as blocked" not started 8
-ok "start labels in-progress, drops ready, assigns" has gh.log "issue edit 3 -R example-org/web --add-label in-progress --remove-label ready --add-assignee octo"
+ok "start drops ready and assigns" has gh.log "issue edit 3 -R example-org/web --remove-label ready --add-assignee octo"
 ok "worker runs with the work budget" grep -q 'turns=250 cost=80 min=150$' "$FAKE/worker.log"
 ok "state records phase work" eq "$(st 3 phase)" work
 ok "a pass touches the heartbeat (#83)" test -e "$CANCCU_HOME/heartbeat"
@@ -145,7 +145,7 @@ env_new order
 { issue 30 ready; issue 31 ready,fast "" "11 Freeze and switch"; issue 32 ready,fast "" "2 Contracts"
   issue 36 ready,fast "" "Parallel tracks"; issue 37 ready,fast "" "3 Screens"; issue 38 ready,fast "" "1 Skeleton"
   issue 40 ready,fast "" "Someday"; issue 41 ready,fast "" "2 Contracts"; issue 42 ready,fast "" "2 Contracts"
-  issue 33 ready; issue 34 ready; issue 39 epic $'Goal\nOrder: #34 → #33 → #42\n'; issue 35 ready,in-progress; } | issues
+  issue 33 ready; issue 34 ready; issue 39 epic $'Goal\nOrder: #34 → #33 → #42\n'; issue 35 ready,needs-you; } | issues
 ok "order: milestone number (Parallel tracks after 2, 11 after 3), epic Order:, number; no milestone last" \
   eq "$(lib eval 'fetch && candidates' | tr '\n' ' ')" "38 42 32 41 36 37 31 40 34 33 30 "
 
@@ -361,7 +361,7 @@ ok "approved plan builds auto-merge" eq "$(c 'docs/plans/issue-7.md' 'Tier: plan
 ok ".github/" eq "$(c $'src/a.ts\n.github/workflows/ci.yml' "" "" "" example-org/web 0)" "manual: changes .github/ (.github/workflows/ci.yml)"
 ok "setup/" eq "$(c 'setup/install' "" "" "" example-org/web 0)" "manual: changes setup/ (setup/install)"
 ok "a file merely named setup is not setup/" eq "$(c 'docs/setup.md' "" "" "" example-org/web 0)" auto
-ok "manual-accept" eq "$(c 'src/a.ts' "" $'module:ui\nmanual-accept' "" example-org/web 0)" "manual: the issue has manual-accept"
+ok "manual-accept" eq "$(c 'src/a.ts' "" $'module:ui\nmanual-accept' "" example-org/web 0)" "manual: the issue says Accept: po"
 ok "Maintainer accept line" eq "$(c 'src/a.ts' "" "" 'destructive migration (drops a column)' example-org/web 0)" "manual: maintainer accept: destructive migration (drops a column)"
 ok "another repo" eq "$(c 'src/a.ts' "" "" "" example-org/other 0)" "manual: another repo (example-org/other)"
 ok "first reason wins" eq "$(c $'.github/x\ndocs/plans/issue-1.md' "" manual-accept "" example-org/web 0)" "manual: plan tier"
@@ -475,9 +475,9 @@ ok "phase merging (auto)" eq "$(st 5 phase) $(st 5 how)" "merging auto"
 review_env pass-manual 'Review verdict: pass' review
 json issue5.json '{"labels": [{"name": "manual-accept"}], "comments": []}'
 dispatch --once
-ok "pass + manual → awaiting-accept" has gh.log "issue edit 5 -R example-org/web --add-label awaiting-accept"
+ok "pass + manual → waits for the accept" eq "$(st 5 phase)" accept
 ok "pass + manual → the ask block in the PR body, with the reason" has gh.log "pr edit 50 -R example-org/web --body-file <!-- canccu:ask --> For the product owner: PR #50 waits for your accept"
-ok "… with the reason" has gh.log "Why you: the issue has manual-accept "
+ok "… with the reason" has gh.log "Why you: the issue says Accept: po "
 ok "… and no PR comment of its own" hasnt gh.log "pr comment 50 -R example-org/web --body Review passed"
 ok "pass + manual → no merge" hasnt gh.log "pr merge"
 review_env maintainer-accept $'Maintainer accept: destructive migration (drops a column)\nReview verdict: pass' review
