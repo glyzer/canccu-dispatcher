@@ -50,7 +50,7 @@ Building starts once these are answered; each has the default this plan builds.
 |---|---|---|---|
 | `ready`, `needs-you`, `accepted`, `security` | kept | GitHub | – |
 | `in-progress` | state | unit state | read as "taken": not queued, adoptable |
-| `awaiting-accept` | state (decision 6) | unit state | ignored for queueing only if the unit is managed; else held |
+| `awaiting-accept` | state (decision 6) | unit state | holds an unmanaged issue |
 | `follow-up` | `Type: follow-up` | body, `followups` file | read as the line |
 | `dispatcher-claim` | title and marker | issue body | a labelled claim is read |
 | `plan-ok` | `accepted` | GitHub | read as `accepted` |
