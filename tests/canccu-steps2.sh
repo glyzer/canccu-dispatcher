@@ -360,7 +360,8 @@ ok "waves: the last package waits for the accept → no health pass yet, no plan
 accepted 101 a; ms 12 "3 Events" 2 | jq -s . > "$FAKE/ms.json"
 { issue 90 epic "" "3 Events"; } | issues
 dispatch --once
-ok "… merged → the health pass starts" grep -qF -- '--key pkg-12-health' "$FAKE/worker.log"
+ok "… merged → no health run, on to the checkpoint (#431)" \
+  eq "$(grep -c -- '--key pkg-12-health' "$FAKE/worker.log") $(sed -n 's/^health=//p' "$CANCCU_HOME/steps/12")" "0 skipped"
 
 # mid-step, an issue's last blocker (an epic, a checkpoint) is closed without a merge: the
 # issue becomes ready and the next wave's planner gets it
@@ -413,12 +414,10 @@ senv health 3
 { issue 90 epic "" "3 Events"; } | issues
 touch "$FAKE/comment-urls"
 dispatch --once
-ok "health: every work issue closed → one health package starts" grep -qF -- '--name health#12 --key pkg-12-health' "$FAKE/worker.log"
-ok "… no Closes line, Package: health, the checklist" grep -qF 'no `Closes` line' "$FAKE/worker.log"
-ok "… phase health" eq "$(sed -n 's/^phase=//p' "$CANCCU_HOME/steps/12")" health
-rm -f "$WORKERS_DIR/web-pkg-12-health.lock"; last pkg-12-health done $'all clean\nHealth: nothing to do'
+ok "health (#431): every work issue closed → no health run of its own" \
+  eq "$(grep -c -- '--key pkg-12-health' "$FAKE/worker.log") $(sed -n 's/^phase=//p' "$CANCCU_HOME/steps/12")" "0 health"
 dispatch --once
-ok "health: nothing to do → skipped, then the checkpoint: needs-you and the summary" \
+ok "health: skipped, then the checkpoint: needs-you and the summary" \
   eq "$(sed -n 's/^health=//p' "$CANCCU_HOME/steps/12") $(grep -c '^issue edit 95 -R example-org/web --add-label needs-you' "$FAKE/gh.log") $(grep -c '^issue comment 95 .*Checkpoint.*Label this issue `checkpoint-ok`' "$FAKE/gh.log")" "skipped 1 1"
 ok "… the summary comment's link is kept for the monitor" \
   eq "$(sed -n 's/^checkpoint_url=//p' "$CANCCU_HOME/steps/12")" "https://github.com/example-org/web/issues/95#issuecomment-95"
@@ -426,10 +425,6 @@ ok "… the dispatcher's checkpoint line ends with it" \
   grep -qE 'step 3 Events: checkpoint #95 waits for checkpoint-ok · https://github.com/example-org/web/issues/95#issuecomment-95$' "$E/out"
 ok "… a dry run's would: line for the summary goes to stdout, as mut's do" \
   grep -q '^  would: gh issue comment 95 -R example-org/web ' <<<"$(CANCCU_DRY=1 lib comment_issue_url 95 x)"
-dispatch --once
-ok "… the health state is gone" test ! -e "$CANCCU_HOME/state/pkg-12-health"
-ok "health: done once per step" eq "$(grep -c -- '--key pkg-12-health' "$FAKE/worker.log")" 1
-
 senv health-old 3
 { issue 90 epic "" "3 Events"; issue 7 in-progress "" "3 Events"; } | issues
 state 7 phase=check pr=70
@@ -634,20 +629,16 @@ dispatch --once
 ok "stop: its epic closed while the step runs → the checkpoint gets needs-you" \
   eq "$(grep -c '^issue comment 95 .*its epic #90 is closed while the step runs' "$FAKE/gh.log") $(grep -c -- '--name #104 ' "$FAKE/worker.log")" "1 0"
 
-# review 2, finding 2: the step stays current until its health pass started, also when nothing may start
+# #431: no health run to wait for, so a paused dispatcher ends a finished step without one
 senv health-due 3
 echo '[]' > "$FAKE/cps.json"
 jq -s . > "$FAKE/ms.json" < <(ms 12 "3 Events" 3; ms 13 "4 Later")
 { issue 90 epic "" "3 Events"; issue 41 ready "" "4 Later"; } | issues
 wave 1 "$P2"; merged_pkg pkg-12-a a "101 103" 50; merged_pkg 104 b 104 51
-touch "$CANCCU_HOME/paused"; dispatch --once; dispatch --once
-ok "health (review 2, finding 2): paused when the last wave ends → health-due, the step stays current" \
-  eq "$(sed -n 's/^phase=//p' "$CANCCU_HOME/steps/12") $(test -e "$CANCCU_HOME/steps/13" && echo next || echo none)" "health-due none"
-rm -f "$CANCCU_HOME/paused"; dispatch --once
-ok "… the health pass starts once it may" grep -q -- '--key pkg-12-health' "$FAKE/worker.log"
-rm -f "$WORKERS_DIR/web-pkg-12-health.lock"; last pkg-12-health done $'Health: nothing to do'
-dispatch --once
-ok "… with no open checkpoint the step skips the pause, logged" grep -q 'step 3 Events is done: it has no open checkpoint, so it skips the checkpoint pause' "$CANCCU_HOME/dispatch.log"
+touch "$CANCCU_HOME/paused"; dispatch --once; dispatch --once; dispatch --once
+rm -f "$CANCCU_HOME/paused"
+ok "health (#431): paused when the last wave ends → no run; with no open checkpoint the step is done, logged" \
+  eq "$(grep -c -- '--key pkg-12-health' "$FAKE/worker.log") $(grep -c 'step 3 Events is done: it has no open checkpoint, so it skips the checkpoint pause' "$CANCCU_HOME/dispatch.log")" "0 1"
 
 # finding 5: a failed close of the checkpoint is retried; the step is not done before it went through
 cpenv cp-close-fails checkpoint-ok

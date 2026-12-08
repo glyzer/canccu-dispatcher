@@ -62,8 +62,8 @@ ok "the prompt names the base (the step's PRs), the head and the issues" \
   grep -qF "from the step's merged PRs #50, #51 (read them with gh pr view <n> -R example-org/web and gh pr diff <n> -R example-org/web) up to origin/main at $(sf deep_head)" <<<"$p"
 ok "… the step's issues" grep -qF "The step's issues: #101, #103, #104." <<<"$p"
 ok "… its follow-up issues only, the old per-wave ones and the step's ticket (#223)" grep -qF "do not report them again): #900, #902." <<<"$p"
-ok "… the report path, its sections and the verdict line" grep -qF "Write the report docs/reports/step-4-deep-review.md with the sections ## Architecture, ## Security, ## Contracts and ## Test quality" <<<"$p"
-ok "… the PR body lines and no Closes line" grep -qF "\`Package: deep-review\`, \`Step: 4 Search\` and \`Risk: low — the step's deep-review report\`, and no \`Closes\` line" <<<"$p"
+ok "… the report path, its sections and the verdict line" grep -qF "the sections ## Architecture, ## Security, ## Contracts and ## Test quality" <<<"$p"
+ok "… no file, no commit and no PR (#431)" grep -qF "Change no file, commit nothing and open no PR" <<<"$p"
 dpass
 ok "the step stays current while the deep review runs: the next step does not plan" eq "$(grep -c -- '--key plan-13' "$FAKE/worker.log")" 0
 ok "… and the deep review starts once" eq "$(grep -c -- '--key pkg-12-deep' "$FAKE/worker.log")" 1
@@ -79,7 +79,7 @@ ok "no checkpoint issue: the deep review starts, the next step does not plan (#2
 
 denv deep-off
 dpass
-ok "STEP_DEEP_REVIEW=0: the health pass, as before" eq "$(grep -c -- '--key pkg-12-deep' "$FAKE/worker.log") $(grep -c -- '--key pkg-12-health' "$FAKE/worker.log")" "0 1"
+ok "STEP_DEEP_REVIEW=0: neither a deep review nor a health run (#431)" eq "$(grep -c -- '--key pkg-12-deep' "$FAKE/worker.log") $(grep -c -- '--key pkg-12-health' "$FAKE/worker.log") $(sf health)" "0 0 skipped"
 
 denv deep-tag-base STEP_DEEP_REVIEW=1 "STEP_TAG='step-{n}'"
 rg tag step-3 HEAD; rg push -q origin refs/tags/step-3 2>/dev/null
@@ -124,8 +124,61 @@ dpass
 ok "… a project's own DEEP_REVIEW_EFFORT stays" eq "$(deff)" high
 denv deep-own-off; new_defaults; echo STEP_DEEP_REVIEW=0 >> "$CANCCU_HOME/config"
 dpass
-ok "… and its own STEP_DEEP_REVIEW=0: the health pass, no deep review" \
-  eq "$(grep -c -- '--key pkg-12-deep' "$FAKE/worker.log") $(grep -c -- '--key pkg-12-health' "$FAKE/worker.log")" "0 1"
+ok "… and its own STEP_DEEP_REVIEW=0: no deep review, no health run" \
+  eq "$(grep -c -- '--key pkg-12-deep' "$FAKE/worker.log") $(grep -c -- '--key pkg-12-health' "$FAKE/worker.log")" "0 0"
+
+# ---------------------------------------------------------------- the report without a PR (#431)
+
+# reported <name> [cleanup lines] -- [blocking items...]: the deep review run ended with its report
+# as its final message
+reported() {
+  denv "$1" STEP_DEEP_REVIEW=1; local cl=$2 i b="" n; shift 3; n=$#
+  jq -s . > "$FAKE/ms.json" < <(ms 12 "4 Search" 3; ms 13 "5 Later")
+  for ((i = 1; i <= n; i++)); do b+="$i. [correctness] src/a.ts:$i ${!i}"$'\n'"   Evidence: line $i"$'\n'; done
+  printf 'phase=deep\ndeep=running\ndeep_head=%s\ntitle=4 Search\nepic=90\ncheckpoint=95\nstarted_at=%s\n' "$HA" "$((NOW - 3600))" > "$CANCCU_HOME/steps/12"
+  state pkg-12-deep pkg=deep step=12 deep=1 branch=pkg-12-deep risk=low phase=work started=$((NOW - 60))
+  last pkg-12-deep done "$(printf '## Architecture\nfine\n## Security\nfine\n## Contracts\nfine\n## Test quality\nfine\n## Cleanup\n%s\n\n' "$cl"
+    if (( n )); then printf 'Blocking:\n%s' "$b"; else echo 'Blocking: none'; fi
+    printf 'Non-blocking: none\nPre-existing: none\nFindings: %s blocking, 0 non-blocking, 0 pre-existing\n\nReview verdict: %s %s\n' "$n" "$( (( n )) && echo changes || echo pass)" "$HA")"
+}
+creates() { grep -c '^issue create' "$FAKE/gh.log"; }
+
+denv deep-prompt STEP_DEEP_REVIEW=1
+dpass
+p=$(grep -- '--key pkg-12-deep' "$FAKE/worker.log")
+ok "#431: the deep prompt asks for no PR: the report is the final message" \
+  grep -qF "Your final message is the report itself" <<<"$p"
+ok "… and says open no PR" grep -qF "open no PR" <<<"$p"
+ok "… it walks the health checklist under ## Cleanup" grep -qF "## Cleanup" <<<"$p"
+ok "… with the quiet line" grep -qF "Health: nothing to do" <<<"$p"
+
+reported deep-quiet 'Health: nothing to do' --
+dpass; dpass
+ok "#431: nothing blocking, nothing to clean: zero extra PRs and issues, no health run" \
+  eq "$(creates) $(grep -c '^pr create' "$FAKE/gh.log") $(grep -c -- '--key pkg-12-health' "$FAKE/worker.log") $(sf deep) $(sf health)" "0 0 0 merged skipped"
+ok "… the report is a comment (no polish or cleanup issue: the step's follow-up issue)" eq "$(grep -c '^issue comment 902 .*## Architecture' "$FAKE/gh.log")" 1
+ok "… the step goes on to its checkpoint" eq "$(sf phase)" checkpoint
+ok "… the unit is finished, no needs-you" eq "$(test -e "$CANCCU_HOME/state/pkg-12-deep" && echo there) $(grep -c 'add-label needs-you.*pkg-12' "$FAKE/gh.log")" " 0"
+
+reported deep-cleanup '- src/a.ts: a dead helper' --
+dpass; dpass
+ok "#431: cleanup items → one non-blocking cleanup issue in the next milestone" \
+  eq "$(grep -c '^issue create -R example-org/web --title Step 4 Search: cleanup (health checklist) --milestone 5 Later --label ready --body ' "$FAKE/gh.log") $(creates)" "1 1"
+ok "… listing them" grep -qF "src/a.ts: a dead helper" "$FAKE/gh.log"
+ok "… no health run, no PR" eq "$(grep -c -- '--key pkg-12-health' "$FAKE/worker.log") $(grep -c '^pr create' "$FAKE/gh.log")" "0 0"
+
+reported deep-blocking '- src/a.ts: a dead helper' -- 'the cache is never cleared'
+dpass
+ok "#431: blocking items → polish and cleanup issues in the step's milestone" \
+  eq "$(grep -c -- '--title Step 4 Search: polish (deep review) --milestone 4 Search ' "$FAKE/gh.log") $(grep -c -- '--title Step 4 Search: cleanup (health checklist) --milestone 4 Search ' "$FAKE/gh.log")" "1 1"
+ok "… the first fix PR commits the report" grep -qF "docs/reports/step-4-deep-review.md" "$FAKE/gh.log"
+ok "… the report is a comment on the polish issue" eq "$(grep -c '^issue comment 900 .*## Architecture' "$FAKE/gh.log")" 1
+ok "… step fields" eq "$(sf deep) $(sf polish) $(sf phase)" "merged 900 idle"
+
+reported deep-noverdict 'Health: nothing to do' --
+last pkg-12-deep done "I looked around."
+dpass
+ok "#431: a final message without the verdict line → needs-you" eq "$(st pkg-12-deep phase) $(sf deep)" "needs-you running"
 
 # ---------------------------------------------------------------- its PR merged: polish or health
 
@@ -155,8 +208,8 @@ rm -f "$WORKERS_DIR/web-plan-12.lock" "$CANCCU_HOME/state/plan-12"; sed -i '/^pl
 { issue 90 epic "" "4 Search"; issue 41 ready "" "5 Later"; } | issues
 jq -s . > "$FAKE/ms.json" < <(ms 12 "4 Search" 4; ms 13 "5 Later")
 dpass
-ok "the polish issue closed → the health pass starts, no second deep review" \
-  eq "$(grep -c -- '--key pkg-12-health' "$FAKE/worker.log") $(grep -c -- '--key pkg-12-deep' "$FAKE/worker.log")" "1 0"
+ok "the polish issue closed → no health run, no second deep review" \
+  eq "$(grep -c -- '--key pkg-12-health' "$FAKE/worker.log") $(grep -c -- '--key pkg-12-deep' "$FAKE/worker.log") $(sf health) $(sf phase)" "0 0 skipped health"
 
 # #239: the polish wave is over (phase idle) while its PR merges, and the step has no checkpoint
 # issue: once the PR closes the polish issue, the step stays current for its health pass
@@ -167,24 +220,21 @@ dpass
 jq -s . > "$FAKE/ms.json" < <(ms 12 "4 Search" 4; ms 13 "5 Later")
 sed -i 's/^phase=.*/phase=idle/' "$CANCCU_HOME/steps/12"; printf 'wave=11\n' >> "$CANCCU_HOME/steps/12"
 dpass
-ok "#239: the polish merged, no checkpoint issue → the health pass starts; the next step waits" \
-  eq "$(grep -c -- '--key pkg-12-health' "$FAKE/worker.log") $(grep -c -- '--key plan-13' "$FAKE/worker.log") $(dlog 'step 5 Later is current')" "1 0 0"
-rm -f "$WORKERS_DIR/web-pkg-12-health.lock"; last pkg-12-health done $'all clean\nHealth: nothing to do'
+ok "#239: the polish merged, no checkpoint issue → the step stays current; the next step waits" \
+  eq "$(sf health) $(grep -c -- '--key plan-13' "$FAKE/worker.log") $(dlog 'step 5 Later is current')" "skipped 0 0"
 dpass; dpass
-ok "… the health pass done → the step is done (no checkpoint pause), and only then the next step plans" \
-  eq "$(sf phase) $(sf health) $(grep -c -- '--key plan-13' "$FAKE/worker.log")" "done skipped 1"
+ok "… then the step is done (no checkpoint pause), and only then the next step plans" \
+  eq "$(sf phase) $(grep -c -- '--key plan-13' "$FAKE/worker.log")" "done 1"
 
-# … with a checkpoint issue open: the health pass, then the checkpoint pause, the next step waits
+# … with a checkpoint issue open: the checkpoint pause, the next step waits
 merged deep-polish-cp 'the cache is never cleared'
 dpass
 { issue 90 epic "" "4 Search"; issue 41 ready "" "5 Later"; } | issues
 jq -s . > "$FAKE/ms.json" < <(ms 12 "4 Search" 4; ms 13 "5 Later")
 sed -i 's/^phase=.*/phase=idle/' "$CANCCU_HOME/steps/12"
-dpass
-rm -f "$WORKERS_DIR/web-pkg-12-health.lock"; last pkg-12-health done $'all clean\nHealth: nothing to do'
-dpass; dpass
-ok "#239: … with a checkpoint open: health pass, then the checkpoint pause; the next step waits" \
-  eq "$(sf phase) $(grep -c -- '--key pkg-12-health' "$FAKE/worker.log") $(grep -c -- '--key plan-13' "$FAKE/worker.log")" "checkpoint 1 0"
+dpass; dpass; dpass
+ok "#239: … with a checkpoint open: the checkpoint pause; the next step waits" \
+  eq "$(sf phase) $(grep -c -- '--key pkg-12-health' "$FAKE/worker.log") $(grep -c -- '--key plan-13' "$FAKE/worker.log")" "checkpoint 0 0"
 
 # the first polish create fails: the retry files it from deep_tick, and the same pass's stale
 # snapshot (no open work) must not start the health pass with the polish issue open
@@ -228,10 +278,10 @@ ok "… not found either → logged, the polish field empty" \
 
 merged deep-clean
 dpass
-ok "a report with nothing blocking → no issue, the health pass follows" \
-  eq "$(grep -c 'issue create' "$FAKE/gh.log") $(sf deep) $(sf phase) $(dlog 'step 4 Search: the deep review found nothing blocking; the health pass follows')" "0 merged health-due 1"
+ok "a report with nothing blocking → no issue, the checkpoint follows" \
+  eq "$(grep -c 'issue create' "$FAKE/gh.log") $(sf deep) $(sf health) $(dlog 'step 4 Search: the deep review found nothing blocking; the checkpoint follows')" "0 merged skipped 1"
 dpass
-ok "… it starts next pass" eq "$(grep -c -- '--key pkg-12-health' "$FAKE/worker.log")" 1
+ok "… no health run" eq "$(grep -c -- '--key pkg-12-health' "$FAKE/worker.log")" 0
 
 merged deep-noreport
 git -C "$E/code/web" rm -q -r docs; rg commit -qm gone; rg push -q origin HEAD:main 2>/dev/null
@@ -244,10 +294,10 @@ printf 'phase=deep\ndeep=running\ndeep_head=%s\ntitle=4 Search\nepic=90\ncheckpo
 state pkg-12-deep pkg=deep step=12 deep=1 branch=pkg-12-deep risk=low phase=needs-you pr=60
 json pv60.json '{"state": "CLOSED", "title": "x", "body": ""}'; route 'pr view 60 *' pv60.json
 dpass; dpass
-ok "its PR closed without merging → deep closed, logged, the health pass follows" \
-  eq "$(sf deep) $(sf phase) $(dlog '#pkg-12-deep: PR #60 was closed without merging; the health pass follows')" "closed health-due 1"
+ok "its PR closed without merging → deep closed, logged, the checkpoint follows" \
+  eq "$(sf deep) $(sf health) $(dlog '#pkg-12-deep: PR #60 was closed without merging; the checkpoint follows')" "closed skipped 1"
 dpass
-ok "… it starts" eq "$(grep -c -- '--key pkg-12-health' "$FAKE/worker.log")" 1
+ok "… no health run" eq "$(grep -c -- '--key pkg-12-health' "$FAKE/worker.log")" 0
 
 # ---------------------------------------------------------------- the checkpoint summary
 
@@ -310,15 +360,15 @@ ok "14 days in: round 1 starts" eq "$(dlog 'step 4 Search: cadence round 1 start
 ok "… its deep review reads from the step's PRs, the step stays running" \
   eq "$(grep -c "from the step's merged PRs (read them" "$FAKE/worker.log") $(sf phase) $(sf round) $(sf round_phase)" "1 running 1 deep"
 ok "… the wave goes on: package b starts" grep -q -- '--name #104 ' "$FAKE/worker.log"
-ok "… the round's own branch and report path: its PR adds only its report, no force-push" \
-  eq "$(st pkg-12-deep branch) $(grep -c -- '--key pkg-12-deep.*Write the report docs/reports/step-4-r1-deep-review.md .*Create the branch pkg-12-deep-r1 from origin/main' "$FAKE/worker.log")" "pkg-12-deep-r1 1"
+ok "… the round's own branch, and a prompt of its round" \
+  eq "$(st pkg-12-deep branch) $(grep -c -- '--key pkg-12-deep.*This is cadence round 1' "$FAKE/worker.log")" "pkg-12-deep-r1 1"
 ok "… its prompt: the step's work goes on, only merged work is reviewed, open issues are no finding" \
   eq "$(grep -- '--key pkg-12-deep' "$FAKE/worker.log" | grep -c 'Every issue of the step is closed') $(grep -- '--key pkg-12-deep' "$FAKE/worker.log" | grep -cF 'This is cadence round 1: the step'"'"'s work goes on. Review only the work merged so far; do not report open issues or work not merged yet as missing.')" "0 1"
 # the round's run stops with no PR and is resumed fresh: the whole task again, still the round's
 cp "$CANCCU_HOME/state/pkg-12-deep" "$E/deep-state"; cp "$FAKE/worker.log" "$E/deep-wlog"; rm -f "$WORKERS_DIR/web-pkg-12-deep.lock"; : > "$FAKE/worker.log"
 ( PATH="$E/sbin:$fb:$PATH"; CANCCU_WORKER="$fb/worker"; . "$root/lib/canccu-common.sh"; st_set pkg-12-deep no_pr=1; resume pkg-12-deep "Go on." ) >/dev/null 2>&1
-ok "… a fresh resume of the round keeps its branch and report path" \
-  eq "$(grep -c -- '--fresh --key pkg-12-deep .*Write the report docs/reports/step-4-r1-deep-review.md .*Create the branch pkg-12-deep-r1 from origin/main' "$FAKE/worker.log")" 1
+ok "… a fresh resume of the round keeps its round" \
+  eq "$(grep -c -- '--fresh --key pkg-12-deep .*This is cadence round 1' "$FAKE/worker.log")" 1
 cp "$E/deep-state" "$CANCCU_HOME/state/pkg-12-deep"; cp "$E/deep-wlog" "$FAKE/worker.log"; live_lock pkg-12-deep
 h1=$(sf round_head)
 # its report is merged with nothing blocking: the summary goes on the open checkpoint
@@ -346,8 +396,8 @@ ok "13 days after the round: no round" eq "$(grep -c -- '--key pkg-12-deep' "$FA
 CANCCU_NOW=$((NOW + 14 * 86400)) dpass
 ok "14 days after: round 2, from round 1's head" \
   eq "$(dlog 'cadence round 2 starts') $(grep -c "from the head $h1 of an earlier cadence round (git diff $h1..<head>)" "$FAKE/worker.log")" "1 1"
-ok "… on a branch and report of its own" \
-  eq "$(st pkg-12-deep branch) $(grep -c 'Write the report docs/reports/step-4-r2-deep-review.md .*Create the branch pkg-12-deep-r2 ' "$FAKE/worker.log")" "pkg-12-deep-r2 1"
+ok "… on a branch of its own" \
+  eq "$(st pkg-12-deep branch) $(grep -c 'This is cadence round 2' "$FAKE/worker.log")" "pkg-12-deep-r2 1"
 
 cenv cadence-nocp 20
 cpi 95 CLOSED "4 Search" | jq -s . > "$FAKE/cps.json"

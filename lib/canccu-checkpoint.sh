@@ -22,12 +22,12 @@ checkpoint_summary() {
   local m=$1 sp nc
   read -r sp nc <<<"$(step_spend "$m")"
   printf '**Checkpoint** for step %s (canccu-dispatch)\n\n**Packages**\n' "$(step_title "$m")"
-  local k nm w is rk pr out
+  local k nm w is rk pr out c
   while IFS=$'\t' read -r k nm w is rk pr out; do
     [ -n "$k" ] && printf -- '- %s (%s risk): %s · PR #%s · %s\n' "$nm" "$rk" "$(sed -E 's/([0-9]+)/#\1/g; s/ /, /g' <<<"$is")" "$pr" "$out"
   done < "$CANCCU_HOME/steps/$m.packages" 2>/dev/null
   printf '\n**Health pass:** %s\n\n**Spend:** $%s of STEP_BUDGET $%s%s\n\n' \
-    "$(case $(step_get "$m" health) in skipped) echo "nothing to do" ;; closed) echo "PR #$(step_get "$m" health_pr) closed without merging" ;;
+    "$(case $(step_get "$m" health) in skipped) c=$(step_get "$m" cleanup); if [ -n "$c" ]; then echo "cleanup issue #$c"; else echo "nothing to do"; fi ;; closed) echo "PR #$(step_get "$m" health_pr) closed without merging" ;;
          *) echo "PR #$(step_get "$m" health_pr)" ;; esac)" \
     "$sp" "$STEP_BUDGET" "$( (( nc > 0 )) && echo " (+$nc runs without a reported cost)")"
   deep_summary "$m"
@@ -161,7 +161,7 @@ step_open_work() {
 checkpoint_back() {
   local m=$1 c; c=$(cur "$m" '.checkpoint.issue // empty')
   [ -z "$c" ] || mut gh issue edit "$c" -R "$REPO" --remove-label needs-you || true
-  step_set "$m" phase=idle health= health_pr= checkpoint_at= checkpoint_url=
+  step_set "$m" phase=idle health= health_pr= cleanup= checkpoint_at= checkpoint_url=
   feed_settle "checkpoint-$m" "new work"
   log "step $(step_title "$m"): new open work at its checkpoint ($(step_open_work "$m")); back to planning"
 }
@@ -210,9 +210,11 @@ step_tick() {
   # every work issue closed: the step stays current (health-due) until its health pass starts
   [ "$ph" = idle ] && health_due "$m" && { step_set "$m" phase=health-due; ph=health-due; }
   case $ph in idle|planning|health-due) ;; *) return 0 ;; esac
+  # the health checklist is part of the deep review (#431): without one due, nothing runs
+  if health_due "$m" && ! deep_due "$m"; then step_set "$m" phase=health health=skipped; return 0; fi
   [ "$ph" = planning ] && [ -n "$(step_get "$m" planner_started)" ] && return 0
   (( go )) || return 0
-  if health_due "$m"; then if deep_due "$m"; then start_deep "$m"; else start_health "$m"; fi
+  if health_due "$m"; then start_deep "$m"
   else start_planner "$m" || { [ "$ph" = planning ] && [ -z "$(planner_issues "$1" | head -1)" ] && step_set "$m" phase=idle; }; fi
   return 0
 }

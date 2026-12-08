@@ -6,6 +6,12 @@ Every release of canccu-dispatcher, newest first. The version is in `VERSION`;
 
 ## Unreleased
 
+- Less work per step (#431). Two runs per step are gone: the health pass (`pkg-<m>-health`, its PR
+  and that PR's review) and the review of the deep review's report PR, which is no longer opened.
+  The report is an issue comment, the health checklist is walked by the deep review and its items
+  become one cleanup issue in the next wave. With `STEP_DEEP_REVIEW=0` the checklist is not walked.
+  `BUDGET_HEALTH`, `HEALTH_MODEL` and `HEALTH_EFFORT` are deprecated. With `WAVE_ROLLING=1` the
+  planner runs again inside a wave only for issues added since its last run.
 - `review-gate` runs on `pull_request_target`, so its workflow file, like its script, is never the
   PR's copy (#410). Copy `.github/workflows/review-gate.yml` from `templates/repo/.github/` again to
   get it in your repo, and then:

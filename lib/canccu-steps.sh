@@ -262,7 +262,14 @@ wave_can_start() { plan_states "$1" | cut -f2 | grep -qx pending; }
 # claims to plan)
 wave_rolls() {
   [ "${WAVE_ROLLING:-0}" = 1 ] && ! wave_can_start "$1" && ! plan_unread "$1" && (( $(running_count) < CAP )) &&
-    [ -n "$(planner_issues "$1" | head -1)" ]
+    issues_added "$1"
+}
+# issues_added <m>: an issue to plan the last planner run was not given: the planner runs once per
+# wave start, and again inside a wave only for new issues (#431)
+issues_added() {
+  local n seen; seen=" $(step_get "$1" plan_issues) "
+  for n in $(planner_issues "$1"); do [[ $seen == *" $n "* ]] || return 0; done
+  return 1
 }
 # plan_states <m>: "<name>\t<status>\t<live 1|0>\t<issues>\t<unit key>" per package of the current plan, one
 # package_status each. Live: unfinished and able to run still: running (an accept or needs-you

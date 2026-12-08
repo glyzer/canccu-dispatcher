@@ -21,7 +21,7 @@ here; interfaces may still change between releases ([`CHANGELOG.md`](CHANGELOG.m
   asks for changes gets one fix and one narrow fix-check, never a loop.
 - Leaves to you what should be yours: plans, escalated questions, PRs that touch gated paths or
   agent configuration, high-risk work, step checkpoints. It @mentions you on the issue.
-- Bundles a milestone's issues into work packages, ends each step with a health pass and a
+- Bundles a milestone's issues into work packages, ends each step with a deep review and a
   checkpoint, throttles itself on your Claude usage, and stays inside step budgets.
 
 ## What it does not do
