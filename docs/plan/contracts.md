@@ -79,6 +79,7 @@ Every event has one class:
 | `reply` | `info` | `leader` | a reply to a Telegram message is kept |
 | `stall` | `info` | `leader` | `watch` reports a stall (checked every 10 minutes) |
 | `polish` | `info` | `-` | a step's deep review filed its polish issue |
+| `part-merged` | `info` | `-` | a merged part PR (`Part <n> of #<issue>` with `Refs`) queued its issue again |
 | `closed` | `info` | `-` | see Settling below |
 
 - **No repeats:** one line per unit for each change of state. "Still waiting" writes nothing.
