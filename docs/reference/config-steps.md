@@ -22,6 +22,7 @@ change a setting and the settings table are in [`config.md`](config.md); the rul
 | `BUDGET_PACK` | `30 1 15` | The context pack run: turns, USD, minutes |
 | `PLAN_MODEL` | empty | The planner's model; empty: `MODEL` |
 | `WAVE_ROLLING` | `0` | `1`: the next wave is planned while this one runs, once no package of it waits to start and a run slot is free (`CAP`); `0`: the planner waits for the wave to be over ([`packages.md`](packages.md#waves)). Locked |
+| `VISIBLE_ACCEPT` | `wave` | `wave`: a step's user-visible PRs are accepted once per wave ([`merging.md`](merging.md#the-wave-accept)); `pr`: each on its own. Locked |
 | `LOOKAHEAD_WAVES` | `1` | Waves that may start past one that only waits on an accept, CI or the gate, the next milestone's too ([`steps.md`](steps.md#look-ahead)); `0`: none. Locked |
 | `REVIEW_MODEL` | empty | The full reviewer's model; empty: `MODEL` ([`reviews.md`](reviews.md), "Model by kind") |
 | `REVIEW_MODEL_LIGHT` | empty | The full reviewer's model for a light PR: every path docs, a test (`TEST_PATHS`) or a `LIGHT_REVIEW_PATHS` match, none gated; empty: `REVIEW_MODEL` ([`reviews.md`](reviews.md), "Model by kind") |

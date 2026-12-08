@@ -104,6 +104,7 @@ done
 if grep -qsE '^(phase=needs-you|(budget|xblock)_ny=1)' "$CANCCU_HOME"/steps/*; then
   l=$(fetch && fetch_steps && step_noissue_lines); [ -n "$l" ] && waiting+=$l$'\n'
 fi
+w=$(wave_status); [ -z "$w" ] || printf '%s\n' "$w"
 printf 'awaiting accept (label the PR `accepted`, or canccu-ship <n>):\n%s' "${awaiting:-  none
 }"
 [ -n "$lawaiting" ] && printf '  leader has it:\n%s' "$lawaiting"

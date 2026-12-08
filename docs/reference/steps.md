@@ -41,6 +41,11 @@ step's PRs: other merges are out of scope. Conflicts with the later work go thro
 merge of main and the accept carry-over as before. `LOOKAHEAD_WAVES=0`: waves wait only as before
 (an accept lets the wave end, CI and the gate do not), and one milestone at a time.
 
+## Wave accept
+
+What users see is accepted once per wave, or at the step's checkpoint
+([`merging.md`](merging.md#the-wave-accept)). A step tag waits for it.
+
 ## Health checklist
 
 The checklist (`HEALTH_CHECKLIST`) has no run or PR of its own: the step's deep review walks it

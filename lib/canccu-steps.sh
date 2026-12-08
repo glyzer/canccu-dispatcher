@@ -326,7 +326,7 @@ carried_packages() {
     [.packages[] | select(live(.name)) | .carried_from //= $w | .depends_on = ((.depends_on // []) | map(select(live(.))))]' "$f"
 }
 
-# step_unit_finished <K> <PR state> <pr> <PR body>: a package or the health pass ended (from finish_unit)
+# step_unit_finished <K> <PR state> <pr> <PR body> [PR title]: a package or the health pass ended (from finish_unit)
 step_unit_finished() {
   local k=$1 m; m=$(st_get "$k" step); [ -n "$m" ] || return 0
   collect_notes "$m" "$3" "$4"
@@ -335,6 +335,7 @@ step_unit_finished() {
     return 0
   fi
   is_deep "$k" && { deep_finished "$k" "$2" "$3"; return 0; }
+  [ "$2" = MERGED ] && visible_record "$k" "$3" "${5:-}" "$4"
   (( CANCCU_DRY )) || printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$k" "$(st_get "$k" pkg)" "$(st_get "$k" wave)" "$(st_get "$k" members)" \
     "$(st_get "$k" risk)" "$3" "$([ "$2" = MERGED ] && echo merged || echo closed)" >> "$CANCCU_HOME/steps/$m.packages"
 }

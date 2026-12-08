@@ -138,6 +138,7 @@ owner_of() {
   fi
   if [ "$kind" = accept ]; then
     case $r in
+      "changes hosts/ ("*) wave_mode || { echo po; return 0; } ;;
       "users see it:"*|"changes agent config"*|"changes a gated path"*|"changes "*"/ ("*|"maintainer accept:"*|"the issue has manual-accept"*)
         echo po; return 0 ;;
     esac

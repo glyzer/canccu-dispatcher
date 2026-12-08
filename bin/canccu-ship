@@ -11,7 +11,30 @@ self=$(realpath "$0")
 . "$(dirname "$self")/../lib/canccu-common.sh"
 act_track canccu-ship
 
-n=${1:-}; [[ $n =~ ^[0-9]+$ ]] || { echo "usage: canccu-ship [--project <name>] <n>" >&2; exit 2; }
+usage() { echo "usage: canccu-ship [--project <name>] <n> | --wave [--no <pr> [why]]" >&2; exit 2; }
+# --wave answers the open wave accepts (VISIBLE_ACCEPT=wave): the product owner's alone
+if [ "${1:-}" = --wave ]; then
+  shift
+  [ "$(ship_actor)" = po ] || die "refused: only the product owner answers a wave accept"
+  accept_channel ship || die "refused: ACCEPT_CHANNELS does not list ship"
+  p=$(login_problem); [ -z "$p" ] || die "refused: $p"
+  if [ "${1:-}" = --no ]; then
+    pr=${2:-}; [[ $pr =~ ^[0-9]+$ ]] || usage; shift 2
+    for m in $(wave_steps); do wave_no "$m" "$pr" "$*" && exit 0; done
+    die "PR #$pr is on no open wave accept"
+  fi
+  [ $# = 0 ] || usage
+  any=0
+  for m in $(wave_steps); do
+    r=$(wave_rows "$m" asked); [ -n "$r" ] || continue
+    wave_accept "$m" "canccu-ship --wave"; any=1
+    echo "step $(step_get "$m" title): $(wave_prs "$r") accepted"
+  done
+  (( any )) || die "no wave accept is open"
+  release_held
+  exit 0
+fi
+n=${1:-}; [[ $n =~ ^[0-9]+$ ]] || usage
 actor=$(ship_actor); ch=$(actor_channel "$actor")
 accept_channel "$ch" || die "refused: ACCEPT_CHANNELS does not list $ch"
 p=$(login_problem); [ -z "$p" ] || die "refused: $p"

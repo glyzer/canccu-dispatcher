@@ -15,7 +15,9 @@ matching line decides:
 3. A checkpoint, or a question the answerer escalated ("Needs the product owner:") → `po`.
 4. An accept whose reason is one of these → `po`:
    - the PR touches `USER_VISIBLE_PATHS` (reason text: `users see it: <first matching path>`);
-   - the PR touches a gated path or agent config;
+     under `VISIBLE_ACCEPT=wave` a step's unit gets no accept for this: the PR is listed for the
+     wave's `wave-accept` instead, unless an issue of it is labelled `security`;
+   - the PR touches a gated path or agent config (`hosts/` alone: only with `VISIBLE_ACCEPT=pr`);
    - the review has a `Maintainer accept:` line (breaking contract, destructive migration);
    - an issue of the unit is labelled `manual-accept`;
    - the risk is high and `LEADER_ACCEPTS_HIGH_RISK=0`;
@@ -71,6 +73,7 @@ Every event has one class:
 | `pr-needs-you` | `ask` | §1 | a PR of ours is labelled `needs-you` |
 | `idle` | `ask` | §1 | a unit sits in a phase with nothing running |
 | `checkpoint` | `ask` | `po` | a step's checkpoint waits |
+| `wave-accept` | `ask` | `po` | a wave's user-visible changes wait for their one accept |
 | `live-comment` | `ask` | `po` | a product owner's comment came while a run was alive and was not taken |
 | `handover` | `ask` | `po` | §1 rule 7 |
 | `dispatcher` | `ask` | `po` | the dispatcher started after a stop it did not plan |
@@ -144,6 +147,7 @@ A package adds its setting with the name and default below (rule 5 of the plan a
 | `IDLE_ALARM_MIN` | 60 | minutes a unit may fit none of the three states of rule 1 before it writes a feed line (not `STALL_MIN`, which kills a silent run) | F1 | no |
 | `LEADER` | off | `on`: a leader runs for this project | F1 | yes |
 | `USER_VISIBLE_PATHS` | empty | grep -E on the PR's paths; a match always waits for the product owner | F1 | yes |
+| `VISIBLE_ACCEPT` | wave | `pr` or `wave`: what users see is accepted per PR or once per wave | #433 | yes |
 | `PREVIEW_CMD` | empty | per repo: the command that writes the before and after captures | N1 | no |
 | `NOTIFY_CONTENT` | full | `full` or `link` | N1 | yes |
 | `ALLOW_DEFAULT_GH_LOGIN` | 0 | 1 lets a project run on the broad default gh login | S1 | yes |

@@ -6,6 +6,8 @@
 # and the product owner's comments, without those posted while a run of the unit was alive.
 # docs/reference/merging.md, "The accept channels".
 
+. "${BASH_SOURCE[0]%/*}/canccu-waveaccept.sh"
+
 # accept_channel <label|ship|reply|leader>: ACCEPT_CHANNELS lists it, or lists all. Commas
 # separate too, as config set accepts them. An empty value lists none.
 accept_channel() {

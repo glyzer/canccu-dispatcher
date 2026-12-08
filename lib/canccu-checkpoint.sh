@@ -96,7 +96,7 @@ checkpoint_tick() {
   fi
   mut gh issue edit "$c" -R "$REPO" --remove-label needs-you
   step_done "$m" "checkpoint #$c OK"
-  local t; t=$(step_tag_name "$m") && step_tag "$m" "$t"
+  local t; t=$(step_tag_name "$m") && release_tag "$m" "$t"
 }
 # step_done <m> <why>: the step is done (done_at: from now on, new open work or an open
 # checkpoint in it is the lead's, see step_stop_reason); its epic closes when its sub-issues are;

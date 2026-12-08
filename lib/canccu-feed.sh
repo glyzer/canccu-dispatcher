@@ -102,6 +102,7 @@ feed_tick() {
   [ -e "$(feed_open_file)" ] && for k in $(feed_open_keys pr-); do [[ $open == *" $k "* ]] || feed_settle "$k" "no needs-you"; done
   [ "${LEADER:-off}" != on ] || { feed_handover; feed_stalls; }
   feed_idle "$@"
+  wave_accept_tick
 }
 
 # feed_stalls: each stall `watch` reports (lead_stall) as one leader line, so the leader blocks on

@@ -141,6 +141,8 @@ GATED_PATHS='^\.github/'
 # grep -E on the PR's paths: a match always waits for the product owner (pages, screens,
 # wording, step briefs); a path TEST_PATHS matches never counts
 USER_VISIBLE_PATHS=''
+# wave: a step's user-visible PRs are accepted together at the wave's end; pr: each on its own
+VISIBLE_ACCEPT=wave
 TEST_PATHS='(^|/)(tests?|__tests__|spec)/|\.(test|spec)\.[a-z]+$'   # grep -E: test files, never user-visible
 TEST_CMD='tests/run'        # the repo's test command: a run's calls of it are counted and timed (canccu-status --kpi); empty: not measured
 # grep -E on the PR's paths: a PR whose every path is docs, a test (TEST_PATHS) or matches this is

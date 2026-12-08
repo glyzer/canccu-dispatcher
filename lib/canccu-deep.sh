@@ -163,7 +163,7 @@ step_tag_name() {
     { warn_once step-tag "STEP_TAG gives $t, which is no valid tag name: no step tag" >/dev/null; return 1; }
   echo "$t"
 }
-# step_tag <m> <tag>: tags origin/$BASE_BRANCH's head and pushes the tag with the project's own login, as
+# step_tag <m> <tag> [commit]: tags the commit, else origin/$BASE_BRANCH's head, and pushes the tag with the project's own login, as
 # main_merge pushes. A tag on GitHub is never moved (a tag push can start a release workflow).
 step_tag() {
   local m=$1 t=$2 ti sha
@@ -175,7 +175,7 @@ step_tag() {
   fi
   # a tag of an earlier try whose push failed is pushed as it is
   if ! sha=$(guard 20 git -C "$CLONE" rev-parse -q --verify "refs/tags/$t^{commit}" 2>/dev/null); then
-    sha=$(guard 20 git -C "$CLONE" rev-parse origin/$BASE_BRANCH 2>/dev/null)
+    sha=${3:-$(guard 20 git -C "$CLONE" rev-parse origin/$BASE_BRANCH 2>/dev/null)}
     mut_out git -C "$CLONE" tag "$t" "$sha" || { log "step $ti: tagging $t failed ($(oneline 200 "$MUT_OUT")); tag it by hand"; return 0; }
   fi
   mut_out git -C "$CLONE" push -q origin "refs/tags/$t" ||
@@ -288,7 +288,7 @@ round_wait() {
   step_set "$m" round_phase= round_cp_at= cadence_at="$(now)"
   feed_settle "checkpoint-$m" "round $r OK"
   log "step $t: cadence round $r OK"
-  local g; g=$(step_tag_name "$m" "-r$r") && step_tag "$m" "$g"
+  local g; g=$(step_tag_name "$m" "-r$r") && release_tag "$m" "$g"
   return 0
 }
 

@@ -6,6 +6,10 @@ Every release of canccu-dispatcher, newest first. The version is in `VERSION`;
 
 ## Unreleased
 
+- What users see is accepted once per wave (#433). New: `VISIBLE_ACCEPT`, default `wave`: a step's
+  user-visible PRs merge without a per-PR accept and are listed in one `ask wave-accept`, answered
+  with `canccu-ship --wave` or the checkpoint's `accepted` label; no step tag is made before.
+  `hosts/` and extra `Closes` lines become leader accepts. `VISIBLE_ACCEPT=pr` keeps the old rules.
 - The next wave builds while the current one waits on accepts, CI or the gate, in the same
   milestone or the next one (#434). New: `LOOKAHEAD_WAVES`, default `1`; `0` keeps the old waits.
   A step with an open checkpoint is never passed.
