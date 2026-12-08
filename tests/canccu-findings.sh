@@ -157,7 +157,7 @@ issue 900 "" "$(head -c 59950 /dev/zero | tr '\0' x)"$'\n\n'"$MARK" "4 Search" |
 printf 'step-12\t900\t1\n' > "$CANCCU_HOME/followups"; echo 901 > "$FAKE/new-issues"
 lib fu_pass pkg-12-a 60 "$HA" '- src/a.ts:1 a nit'
 ok "a body that would pass 60000 characters: part 2 opens" \
-  grep -q '^issue create -R example-org/web --title Follow-ups: step 4 Search (part 2) --label follow-up --milestone 4 Search --body' "$FAKE/gh.log"
+  grep -q '^issue create -R example-org/web --title Follow-ups: step 4 Search (part 2) --milestone 4 Search --body' "$FAKE/gh.log"
 ok "… with the findings, and a link to part 1" eq "$(grep -cxF -- '- [ ] src/a.ts:1 a nit' "$FAKE/created-901") $(grep -c 'part 1 is #900' "$FAKE/created-901")" "1 1"
 ok "… the full one links it and gains no findings" \
   eq "$(grep -cxF 'Continued in #901.' "$FAKE/body-900") $(grep -c 'src/a.ts' "$FAKE/body-900") $(tail -1 "$FAKE/body-900")" "1 0 $MARK"

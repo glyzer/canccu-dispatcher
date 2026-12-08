@@ -494,7 +494,7 @@ ok "… before the accept is recorded" eq "$(st 5 phase)" accept
 ok "… and nothing merges" hasnt gh.log "pr merge"
 review_env pass-cutoff 'Review verdict: pass' review "AUTO_MERGE_UNTIL=2030-11-01"
 dispatch --once
-ok "after the cutoff a pass waits for accept" has gh.log "awaiting-accept"
+ok "after the cutoff a pass waits for accept" eq "$(st 5 phase)" accept
 review_env merge-fails 'Review verdict: pass' review
 echo 'fail:pr merge' >> "$FAKE/routes"
 dispatch --once
@@ -535,7 +535,6 @@ dispatch --once
 ok "push after accept → accepted removed" has gh.log "pr edit 50 -R example-org/web --remove-label accepted"
 ok "push after accept → no merge" hasnt gh.log "pr merge"
 ok "push after accept → review again" eq "$(st 5 phase)" check
-ok "push after accept → awaiting-accept dropped" has gh.log "issue edit 5 -R example-org/web --remove-label awaiting-accept"
 env_new merging-push
 { issue 5 in-progress; } | issues
 pr 50 5 $HB green accepted | prs
@@ -807,7 +806,7 @@ env_new resume-plan-ok
 state 5 phase=needs-you pr=50 "ny_at=$NOW"
 json issue5.json '{"comments": []}'; route 'issue view 5 *' issue5.json; json pr50.json '{"comments": []}'; route 'pr view 50 *' pr50.json
 dispatch --once
-ok "plan-ok → label removed" has gh.log "issue edit 5 -R example-org/web --remove-label plan-ok"
+ok "plan-ok → the old label is read, never written" hasnt gh.log "--remove-label plan-ok"
 ok "plan-ok → resumed" grep -q 'web 5 The user approved the plan. Execute it.' "$FAKE/worker.log"
 ok "plan-ok recorded" eq "$(st 5 plan_ok)" 1
 ok "plan-ok, no comment → no answer in the resume" not grep -q 'answered the questions' "$FAKE/worker.log"
@@ -889,7 +888,7 @@ ok "… no new issue, but the limited worker resumes" eq "$(started 6 && echo st
 PATH="$fb:$PATH" "$root/bin/canccu-pause" > /dev/null 2>&1
 ok "a plain canccu-pause after --finish holds again (an empty file)" eq "$(wc -c < "$CANCCU_HOME/paused")" 0
 
-# needs-work on the PR of a unit in accept moves to the lead issue, where the issue's path handles it (#154)
+# an old `needs-work` label on the issue or on its PR is read, used once and never written (#435)
 nw_pr_env() {   # nw_pr_env <name> <issue labels> <pr labels>
   env_new "$1"
   { issue 5 "$2"; } | issues
@@ -900,22 +899,15 @@ nw_pr_env() {   # nw_pr_env <name> <issue labels> <pr labels>
 }
 nw_pr_env needs-work-on-pr in-progress,awaiting-accept needs-work
 dispatch --once
-ok "needs-work on the PR → added to the lead issue" has gh.log "issue edit 5 -R example-org/web --add-label needs-work"
-ok "… removed from the PR" has gh.log "pr edit 50 -R example-org/web --remove-label needs-work"
-ok "… logged" grep -qF '#5 PR #50: `needs-work` was on the PR; moved to issue #5' "$CANCCU_HOME/dispatch.log"
+ok "needs-work on the PR → nothing added to the issue" hasnt gh.log "--add-label needs-work"
+ok "… nor removed from the PR" hasnt gh.log "--remove-label needs-work"
 ok "… and the fix run starts on the same pass" grep -q 'web 5 Rules for this run: .* The user rejected PR #50' "$FAKE/worker.log"
-ok "… then needs-work leaves the issue" has gh.log "issue edit 5 -R example-org/web --remove-label needs-work"
-nw_pr_env needs-work-on-pr-gh-error in-progress,awaiting-accept needs-work
-echo 'fail:issue edit' >> "$FAKE/routes"
-dispatch --once
-ok "needs-work on the PR, gh error on the move → the PR keeps it" hasnt gh.log "pr edit 50 -R example-org/web --remove-label needs-work"
-ok "… logged as a retry" grep -qF '#5 PR #50: gh error moving `needs-work`; retrying next pass' "$CANCCU_HOME/dispatch.log"
-ok "… no run starts" not grep -q 'The user rejected PR #50' "$FAKE/worker.log"
+ok "… the old label is used once" eq "$(st 5 nw_used)" 1
 nw_pr_env needs-work-on-issue in-progress,awaiting-accept,needs-work ""
 dispatch --once
 ok "needs-work on the issue → the fix run starts as before" grep -q 'web 5 Rules for this run: .* The user rejected PR #50' "$FAKE/worker.log"
 ok "… nothing moved" eq "$(grep -c 'add-label needs-work\|pr edit 50 .*--remove-label needs-work' "$FAKE/gh.log")" 0
-ok "… needs-work leaves the issue" has gh.log "issue edit 5 -R example-org/web --remove-label needs-work"
+ok "… the old label is used once" eq "$(st 5 nw_used)" 1
 
 # ---------------------------------------------------------------- after merge
 
@@ -932,9 +924,9 @@ echo sid > "$WORKERS_DIR/web-5.id"
 dispatch --once
 ok "merge logged" grep -qP "^$NOW\t5\t50\tauto\tfeat: thing$" "$CANCCU_HOME/merged.log"
 ok "state cleared" test ! -e "$CANCCU_HOME/state/5"
-ok "in-progress dropped" has gh.log "issue edit 5 -R example-org/web --remove-label in-progress"
+ok "in-progress is not written" hasnt gh.log "--remove-label in-progress"
 ok "session id cleared" test ! -e "$WORKERS_DIR/web-5.id"
-ok "unblocked dependent → ready" has gh.log "issue edit 6 -R example-org/web --remove-label blocked --add-label ready"
+ok "unblocked dependent → ready" has gh.log "issue edit 6 -R example-org/web --add-label ready"
 ok "still-blocked dependent stays" hasnt gh.log "issue edit 7"
 ok "epic with all sub-issues closed → closed" has gh.log "issue close 9 -R example-org/web"
 
@@ -954,9 +946,9 @@ json deps15.json '[{"number": 22, "state": "open"}]'
 route 'api repos/example-org/web/issues/15/dependencies/blocked_by' deps15.json
 mkdir -p "$CANCCU_HOME/blocked"; for b in 6 7 8 9 11 12 14 15; do : > "$CANCCU_HOME/blocked/$b"; done   # the dispatcher's own labels
 dispatch --once
-ok "unblock: a body blocker closed by hand (no merge) → ready" has gh.log "issue edit 6 -R example-org/web --remove-label blocked --add-label ready"
+ok "unblock: a body blocker closed by hand (no merge) → ready" has gh.log "issue edit 6 -R example-org/web --add-label ready"
 ok "… logged as unblocked" grep -q '#6 unblocked: blocked → ready' "$E/out"
-ok "unblock: API blockers all closed (an epic, a checkpoint) → ready" has gh.log "issue edit 8 -R example-org/web --remove-label blocked --add-label ready"
+ok "unblock: API blockers all closed (an epic, a checkpoint) → ready" has gh.log "issue edit 8 -R example-org/web --add-label ready"
 ok "unblock: no blocked-by link → left alone" hasnt gh.log "issue edit 7 "
 ok "unblock: a body blocker still open → stays blocked" hasnt gh.log "issue edit 9 "
 ok "unblock: one API blocker still open → stays blocked" hasnt gh.log "issue edit 11 "
@@ -980,7 +972,7 @@ ok "unblock: a failed label edit → not logged as unblocked, nothing starts" eq
 # ---------------------------------------------------------------- adoption
 
 env_new adopt
-{ issue 5 in-progress,manual-accept; issue 6 ready; } | issues
+{ issue 5 in-progress,manual-accept; issue 6 ""; } | issues
 p=$(pr 50 5 $HA); printf '%s\n' "$p" | prs
 json pr50.json "$(detail "$p" 2030-11-05T10:00:00Z)"; route 'pr view 50 *' pr50.json
 pr 51 6 $HB >> "$FAKE/prs.json"; jq -s '.[0] + [.[1]]' "$FAKE/prs.json" > "$FAKE/p.tmp" 2>/dev/null && mv "$FAKE/p.tmp" "$FAKE/prs.json"
@@ -1064,7 +1056,7 @@ dispatch --once
 ok "needs-work on an armed PR → auto-merge disabled" has gh.log "pr merge 50 -R example-org/web --disable-auto"
 ok "needs-work on an armed PR → accepted removed" has gh.log "pr edit 50 -R example-org/web --remove-label accepted"
 ok "needs-work → worker resumed" grep -q 'web 5 Rules for this run: .* The user rejected PR #50' "$FAKE/worker.log"
-ok "needs-work removed after the start" has gh.log "issue edit 5 -R example-org/web --remove-label needs-work"
+ok "… the old label is used once" eq "$(st 5 nw_used)" 1
 
 env_new stale-lock
 { issue 30 ready; } | issues
@@ -1220,7 +1212,7 @@ Review: pass on ${HA:0:7} · CI: green
 Recommended: accept, review passed and CI is green
 If you accept: it merges at ${HA:0:7} once CI is green
 Accept: add the label \`accepted\` to this PR, or \`canccu-ship 5\`.
-Reject: comment here and label issue #5 \`needs-work\`.
+Reject: comment here with a line that is just \`needs work\`.
 No answer: this waits.
 https://github.com/example-org/web/pull/50 · head ${HA:0:7}
 <!-- /canccu:ask -->
