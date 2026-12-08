@@ -29,6 +29,23 @@ For each project (`--project <p>`; the examples use the project `web`):
 Then check: `canccu-dispatcher --version`, and `canccu-dispatcher doctor` prints `no problems
 found` (it names a process left on an older release).
 
+## The old labels
+
+From this release the dispatcher uses four labels, `ready`, `needs-you`, `accepted` and
+`security`; the rest are its state or body lines ([`reference/commands.md`](reference/commands.md#labels)).
+The old ones (`in-progress`,
+`awaiting-accept`, `follow-up`, `dispatcher-claim`, `plan-ok`, `checkpoint-ok`, `manual-accept`,
+`needs-work`, `checkpoint`, `epic`, `blocked`, `fast`) are still read for one release. Upgrade every host before you migrate: an older
+dispatcher still reads the old labels, and finds the dispatcher claim by its label.
+
+1. Stop the project's dispatcher loop (step 2 above).
+2. `canccu-dispatcher migrate-labels --dry-run --project web` prints each change;
+   without `--dry-run` it makes them. Keep that list: a downgrade after it needs the old labels
+   added back by hand. What only you can say again (`plan-ok`, `checkpoint-ok`, `needs-work`) is
+   listed and kept, and label definitions are never deleted.
+3. `canccu-init --check` lists any open item that still carries one.
+4. Copy the files from `templates/` into your repo and your leader's directory again.
+
 ## Between passes
 
 A dispatcher loop started from an install (not from a checkout) compares its own release with

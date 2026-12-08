@@ -15,7 +15,7 @@ events as its own lines ([`leader.md`](leader.md#the-feed)). It waits for the ne
 0 once it prints it:
 
 - the new lines of the project's `dispatch.log` that match `--match` (an extended regex). The
-  default: `awaiting accept|needs-you:|checkpoint #[0-9]+ waits for checkpoint-ok|is done: |usage at stopping|waits \(no PR\)|stopped, needs-you|Z pace: `
+  default: `awaiting accept|needs-you:|checkpoint #[0-9]+ waits for accepted|is done: |usage at stopping|waits \(no PR\)|stopped, needs-you|Z pace: `
   (a log line starts with its ISO time, so `Z pace: ` is a pacing line);
 - every new line of each `--file` (a leader's own notes, a test's output);
 - the [`stall`](#stall) lines, checked at the start and every 10 minutes.

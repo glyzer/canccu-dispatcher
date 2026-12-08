@@ -9,7 +9,7 @@ step, the health pass, the checkpoint, the budget) is in [`steps.md`](steps.md).
 Each roadmap step is a GitHub milestone. Its issues run as **work packages**: a planner bundles
 the step's ready issues, each package runs through the pipeline as one unit (one worker, one PR,
 one review, one fix, one fix-check, the merge), its accept follows its risk class, and the step
-ends with a health pass and a checkpoint pause. An issue with no milestone, or labelled `fast`,
+ends with a health pass and a checkpoint pause. An issue with no milestone
 runs alone in the **fast lane**: one issue, one PR, any time, in any step.
 
 ### Units
@@ -18,22 +18,22 @@ The pipeline runs on a unit key K: `<n>` for an issue (the fast lane, and a pack
 `pkg-<m>-<name>` for a package of several issues, `pkg-<m>-health` for the health pass (m: the
 milestone number). A package's labels, comments and your answers live on its **lead issue** (its
 first open issue; for the health pass, the step's epic, else its checkpoint); every issue of the
-package carries `in-progress`. A package of several issues runs in `worktrees/<repo>/<K>` with
+package loses `ready`. A package of several issues runs in `worktrees/<repo>/<K>` with
 its session kept for a follow-up that `RESUME_ON` resumes; a package of one runs as its issue.
 
 ### The planner
 
 It starts when the step has issues to plan and no plan, when a wave is over (or rolls on:
 `WAVE_ROLLING`, below), or when new ready issues joined an idle step. **The dispatcher alone decides which issues are eligible**: open, in
-the step's milestone, `ready`, not `epic`, `checkpoint`, `fast`, `in-progress` or `needs-you`,
+the step's milestone, `ready`, not an epic or checkpoint, not `needs-you`,
 not managed, in no package, with no open blocker. It hands the planner exactly those numbers,
 with the earlier waves' packages (the running ones with their `areas`) and the leader's comments on
 the epic.
 
 A ready issue that joins the step while a wave runs is not added to that wave (#236): a wave is
 planned as a whole, and the next one takes it. Until then `canccu-status`, the brief and the
-monitor list it as `waiting for the next wave of step <n> (label fast to run it now)`; the `fast`
-label runs it alone in the fast lane at once.
+monitor list it as `waiting for the next wave of step <n> (remove its milestone to run it now)`; with no
+milestone it runs alone in the fast lane at once.
 
 The planner is a fresh session (window `plan#<m>`, `--untrusted`, `PLAN_MODEL`, `BUDGET_PLAN`)
 in a fresh worktree at `origin/main`. It gets no directory the dispatcher reads: its plan is its

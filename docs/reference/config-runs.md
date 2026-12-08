@@ -25,11 +25,11 @@ A run that only follows up on a narrow task is cheaper on the fix model:
 
 | Run | Model |
 |---|---|
-| A fix run (a review's fix round, a red CI, `needs-work`) | `FIX_MODEL`, `FIX_EFFORT` |
+| A fix run (a review's fix round, a red CI, `needs work`) | `FIX_MODEL`, `FIX_EFFORT` |
 | Your comment on a `needs-you` that came from CI, a review, its fix round or a fix-check | `FIX_MODEL`, `FIX_EFFORT` (spend.log still says `build`) |
 | Your comment on a plan, a question, a refused accept, a stopped worker | `MODEL` |
 | A merge run | `MERGE_MODEL` |
 | The answerer | `ANSWER_MODEL` |
 
-A line `opus` or `model: <id>` alone in your comment (or `needs-work` comment) runs that follow-up
+A line `opus` or `model: <id>` alone in your comment (or `needs work` comment) runs that follow-up
 on that model instead ([`leader.md`](leader.md)). The spend log's model column shows the model used.

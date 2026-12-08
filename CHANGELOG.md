@@ -6,6 +6,12 @@ Every release of canccu-dispatcher, newest first. The version is in `VERSION`;
 
 ## Unreleased
 
+- **Four labels** (#435): `ready`, `needs-you`, `accepted`, `security`. `in-progress`,
+  `awaiting-accept`, `follow-up` and `dispatcher-claim` are state; `plan-ok` and `checkpoint-ok`
+  are `accepted`; `manual-accept` is an `Accept: po` body line; `epic` and `checkpoint` are `Type:`
+  lines; `blocked` is a `Blocked by: #n` line; `needs-work` is a `needs work` comment; the fast
+  lane is no milestone. Old labels are read for one release and never written. Upgrade every host,
+  then run `canccu-dispatcher migrate-labels` ([`docs/upgrading.md`](docs/upgrading.md#the-old-labels)).
 - `review-gate` runs on `pull_request_target`, so its workflow file, like its script, is never the
   PR's copy (#410). Copy `.github/workflows/review-gate.yml` from `templates/repo/.github/` again to
   get it in your repo, and then:

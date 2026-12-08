@@ -79,22 +79,21 @@ An issue is the worker's spec and the reviewer's checklist, so write it for both
 
 Label it `ready` once you agree with it; until then the dispatcher lists it under "waiting for the
 product owner" in `canccu-status` and never starts it. A `Blocked by #x` line (or a GitHub
-blocked-by link) on a `ready` issue holds it until #x closes. `blocked` holds it whatever its links
-say, until you remove the label: the dispatcher removes only a `blocked` it set itself (a worker
-that stopped blocked).
+blocked-by link) on a `ready` issue holds it until #x closes. To hold an issue for any other
+reason, remove `ready`.
 
 ## Steps and epics
 
 A roadmap step is a milestone whose title starts with its number (`1 Skeleton`, `2 Contracts`);
 "Parallel tracks" runs beside the main track. Each step has:
 
-- an **epic** (label `epic`) whose sub-issues are the step's issues; an `Order: #a → #b` line
+- an **epic** (a `Type: epic` line) whose sub-issues are the step's issues; an `Order: #a → #b` line
   orders them in the queue. The dispatcher posts the step's plan there and labels it `needs-you`
   when the step needs the leader;
-- optionally a **checkpoint** issue (label `checkpoint`): the step pauses there after its health
-  pass until you label it `checkpoint-ok` or close it ([`steps.md`](steps.md)).
+- optionally a **checkpoint** issue (a `Type: checkpoint` line): the step pauses there after its health
+  pass until you label it `accepted` or close it ([`steps.md`](steps.md)).
 
-An issue with no milestone, or labelled `fast`, runs alone in the fast lane.
+An issue with no milestone runs alone in the fast lane.
 
 ## What waits for you
 
@@ -103,13 +102,13 @@ The monitor's NEEDS YOU box and `canccu-status` list it; pings tell your phone
 
 | Item | How |
 |---|---|
-| A plan-tier plan | Read `docs/plans/issue-<n>.md` in the draft PR; label the issue `plan-ok`, or comment |
+| A plan-tier plan | Read `docs/plans/issue-<n>.md` in the draft PR; label the issue `accepted`, or comment |
 | An escalated question | Answer it in a comment on the issue: the worker resumes with it |
 | An accept | Label the PR `accepted`, or `canccu-ship <n>`: it arms auto-merge, or merges directly once CI is green where the repo does not allow auto-merge |
-| A checkpoint | Read the summary; label `checkpoint-ok`, or close it |
-| A full review's `changes` with no review fix run left (`REVIEW_FIX_ATTEMPTS`) | Comment the way on (or `needs-work`): the worker fixes the review's blocking findings and your comment's items, then a fix-check of that fix, not a second full review; a line `full review` in the comment asks for one |
-| The fix-check's open items | `needs-work` with your comments: one more fix round and a fix-check of it; a line `full review` in the comment asks for a new full review |
-| `needs-you` (CI red, no PR, a failed run) | Read the latest comments; comment to resume the worker, `needs-work` with your comments, or fix it yourself |
+| A checkpoint | Read the summary; label `accepted`, or close it |
+| A full review's `changes` with no review fix run left (`REVIEW_FIX_ATTEMPTS`) | Comment the way on (or `needs work`): the worker fixes the review's blocking findings and your comment's items, then a fix-check of that fix, not a second full review; a line `full review` in the comment asks for one |
+| The fix-check's open items | `needs work` with your comments: one more fix round and a fix-check of it; a line `full review` in the comment asks for a new full review |
+| `needs-you` (CI red, no PR, a failed run) | Read the latest comments; comment to resume the worker, `needs work` with your comments, or fix it yourself |
 | A follow-up that needs the big model | Add a line `opus` (or `model: <id>`) to your comment: that run uses it. A follow-up after CI, a review or a fix-check otherwise runs on `FIX_MODEL` ([`config-runs.md`](config-runs.md#the-narrow-runs-models)) |
 | An invalid plan, the step budget | Comment on the epic and remove `needs-you` to plan again; raise `STEP_BUDGET` |
 
@@ -122,7 +121,7 @@ the default, every item is `po`. With `LEADER=on`, the first matching rule decid
 1. a checkpoint, an invalid plan, a step budget, or a question the answerer escalated to the
    product owner → `po`;
 2. an accept whose reason is `users see it:`, `changes agent config`, a gated path or directory,
-   `maintainer accept:` or `the issue has manual-accept`; a `risk high` accept while
+   `maintainer accept:` or `the issue says Accept: po`; a `risk high` accept while
    `LEADER_ACCEPTS_HIGH_RISK=0`; any accept while `LEADER_ACCEPTS=none` → `po`;
 3. a plan-tier plan (its needs-you, or the accept of its plan PR, reason `plan tier`) → `po`,
    whatever the `LEADER_ACCEPTS*` settings: a plan sets the scope, and the scope is yours;
@@ -174,12 +173,12 @@ terminal ([`lead-tools.md`](lead-tools.md)).
 | Kind | Written when | Check, and what to do |
 |---|---|---|
 | `accept` | A unit enters `accept` | Read the PR and its review; the product owner accepts |
-| `plan` | A plan-tier plan waits | Read `docs/plans/issue-<n>.md`; `plan-ok` is the product owner's |
+| `plan` | A plan-tier plan waits | Read `docs/plans/issue-<n>.md`; `accepted` is the product owner's |
 | `question` | The answerer escalated a worker's question | Answer it on the issue if it is yours |
 | `needs-you`, `pr-needs-you` | A unit, or our PR, needs a person | Read the latest comments; comment to resume, or fix it |
 | `run-ended` | A run ended with no PR, by a crash or a budget | Read the run's report; comment to resume, or reword the issue |
 | `live-comment` | A product owner's comment came while a run was alive under the same login and was not taken (owner `po`; the link is the comment) | Post it again once the run ends; a later comment that is taken settles it |
-| `checkpoint` | A step waits for `checkpoint-ok` | Read the summary; the product owner decides |
+| `checkpoint` | A step waits for `accepted` | Read the summary; the product owner decides |
 | `idle` | A unit no rule moved for `IDLE_ALARM_MIN` minutes with nothing running | `canccu-status` and the log: why it sits; `canccu-run`, or a comment |
 | `hold` | Nothing new starts: low disk or `STEP_BUDGET` (class `ask`), the usage back-off or a GitHub rate limit (class `info`, the end time in the text) | Free disk, raise `STEP_BUDGET`; a timer ends the others |
 | `dispatcher` | The dispatcher started after a stop it did not plan (killed, a crash, a reboot) | The log's last lines before the start |

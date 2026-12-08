@@ -101,9 +101,9 @@ doctor shows the command per project and flags one that is not on `PATH` nor in 
 
 A resumed session reloads the whole earlier conversation and re-reads it on every turn: measured,
 about 8× the cost per turn of a fresh run. So a worker's follow-up (a review fix round, a red-CI
-fix, `needs-work`, a merge of main that conflicts, a comment, after a usage stop) starts a fresh
+fix, `needs work`, a merge of main that conflicts, a comment, after a usage stop) starts a fresh
 session (`--fresh`) in the same worktree and branch, unless `RESUME_ON` names its kind (default
-`answer,plan`: the answer to its `Question:` and plan-ok, where the conversation itself matters).
+`answer,plan`: the answer to its `Question:` and a plan's OK, where the conversation itself matters).
 The fresh session's prompt is the safety block (`SAFETY_BLOCK`: stop on a question with
 `Question:`, never merge, rebase, force-push or touch `accepted`, no self-review, no subagents or
 background commands, the 5-line report), then the task, then a short handoff: the PR's link and
@@ -145,9 +145,9 @@ the file and removes it; a context pack's prompt goes the same way (`<repo>-<K>.
 - **Caps**: two budgets per PR, so red CI never uses up the review's fix round: at most
   `FIX_ATTEMPTS` (default 2) automatic red-CI fix runs, and at most `REVIEW_FIX_ATTEMPTS`
   (default 1) automatic review fix runs (a full review's `changes`, and the extra round of
-  `FIX_EXTRA_IF_FEWER`); past either, `needs-you`. `needs-work` rounds and the fix round your
+  `FIX_EXTRA_IF_FEWER`); past either, `needs-you`. `needs work` rounds and the fix round your
   comment continues are yours and never count.
-- **Per machine**: a fix run (review fix, red CI, `needs-work`) runs on `FIX_MODEL` and
+- **Per machine**: a fix run (review fix, red CI, `needs work`) runs on `FIX_MODEL` and
   `FIX_EFFORT`. Their defaults are empty, as before (`MODEL`, no `--effort`); each machine sets
   its own in `~/.canccu/config`, so a release never changes another machine's models.
 

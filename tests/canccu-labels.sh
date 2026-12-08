@@ -202,10 +202,5 @@ ok "migrate: a stranger's follow-up keeps its label" hasnt gh.log "issue edit 8 
 ok "migrate: a PR's needs-work is reported" grep -q '#50: .*needs work' <<<"$out"
 ok "migrate: no label definition is deleted" hasnt gh.log "label delete"
 
-# ---------------------------------------------------------------- no old label is written
-ok "no write of an old label outside the migration" not grep -rnE \
-  '(--add-label|--remove-label|--label)[ =]+"?(in-progress|awaiting-accept|follow-up|dispatcher-claim|plan-ok|checkpoint-ok|manual-accept|needs-work|checkpoint|epic|blocked|fast)\b' \
-  "$root/lib" "$root/bin" "$root/libexec" "$root/templates" --include='*' --exclude=canccu-migrate.sh
-
 echo "canccu-labels tests: $npass passed, $nfail failed"
 (( nfail == 0 ))

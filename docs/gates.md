@@ -2,7 +2,7 @@
 # Gates: what proves a step done
 
 A step ends at its checkpoint ([`reference/steps.md`](reference/steps.md)). Its gate is what the
-product owner reads there before `checkpoint-ok`. Every step has the functional gate; the
+product owner reads there before `accepted`. Every step has the functional gate; the
 [kickoff](kickoff.md) picks the others per step in the step ladder.
 
 Each gate is either an **automatic check** (a CI workflow the project names, which must be green

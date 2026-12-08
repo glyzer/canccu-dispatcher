@@ -117,14 +117,14 @@ automatic fix round with those findings, then a fix-check of `<that head>..<new 
 `needs-you` above. `extra_fix` marks this review fix (past the
 cap) until the next cycle. A full review's `changes` with none left: [`review-depth.md`](review-depth.md#one-full-review-per-pr-cycle).
 
-**Your `needs-work` on those open items** (still in the fix round, not after a stopped merge) is
-one more fix round: the worker follows up (a fresh session unless `RESUME_ON` names `needs-work`) with the open items and your comments, the findings file
+**Your `needs work` on those open items** (still in the fix round, not after a stopped merge) is
+one more fix round: the worker follows up (a fresh session unless `RESUME_ON` names `needs work`) with the open items and your comments, the findings file
 `reviews/<pr>/<open_sha>.findings.md` is rebuilt from both (never appended to; a pointer to the
 fix-check's PR comment when the items were not saved), then a fix-check of `<open_sha>..<new
 head>` runs against them; each of your comments counts as a blocking item. A line in your
 comment that is just `full review` (any case; `*`, `_`, backticks and a final `.` or `!`
-allowed) asks for a new full review instead, as does a `needs-work` on a refused accept (or
-with a kept `Maintainer accept:` or `Risk: high`). Any other plain `needs-work` answered with no
+allowed) asks for a new full review instead, as does a `needs work` on a refused accept (or
+with a kept `Maintainer accept:` or `Risk: high`). Any other plain `needs work` answered with no
 push reuses the earlier pass: that head is not reviewed again.
 
 **A push after a pass** (a new head after a review or fix-check passed, outside a fix round): if
