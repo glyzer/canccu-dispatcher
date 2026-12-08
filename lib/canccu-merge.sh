@@ -31,7 +31,7 @@ pr_gone() {
 # list is capped: a member missing from it is confirmed with gh, and a gh error decides nothing
 # (the next pass tries again).
 merged_left() {
-  local k=$1 pr=$2 j=$3 m l r s left=() named=() closed=() parts=() at br
+  local k=$1 pr=$2 j=$3 m r s left=() named=() closed=() parts=() at
   for m in $(members_of "$k"); do
     if _issue_open "$m"; then s=OPEN
     else s=$(ghj issue view "$m" -R "$REPO" --json state -q .state) && [ -n "$s" ] ||
@@ -50,7 +50,7 @@ merged_left() {
       if mut_out gh issue close "$m" -R "$REPO" --reason completed --comment "Closed by canccu-dispatch: PR #$pr merged and names this issue as closing, but GitHub left it open."$'\n\n'"$CANCCU_MARK"; then
         closed+=("$m")
         log "#$k PR #$pr merged; closed #$m (GitHub left it open)"
-        r=(); for l in in-progress awaiting-accept needs-you; do has_label "$m" "$l" && r+=(--remove-label "$l"); done
+        unlabel_args "$m" in-progress awaiting-accept needs-you
         (( ${#r[@]} )) && mut gh issue edit "$m" -R "$REPO" "${r[@]}"
       # a refusal (a locked issue, no rights) stays one: only a transient error is waited out
       elif ! mut_transient || (( $(now) - at > MERGE_WAIT_MIN * 60 )); then left+=("$m")
@@ -60,18 +60,16 @@ merged_left() {
   fi
   unit_merged "$k" "$pr" "$(jqr '.title // ""' <<<"$j")" "${closed[@]}"
   if (( ${#parts[@]} )); then
-    # the next part gets the same branch name: a squash-merged one left on GitHub refuses its push
-    br=$(jqr '.headRefName // ""' <<<"$j")
-    [ -n "$br" ] && { mut gh api -X DELETE "repos/$REPO/git/refs/heads/$br" >/dev/null || log "#$k: branch $br not deleted on GitHub (gone already?)"; }
+    drop_branch "$k" "$(jqr '.headRefName // ""' <<<"$j")"
   fi
   for m in "${parts[@]}"; do
-    r=(); for l in in-progress awaiting-accept needs-you; do has_label "$m" "$l" && r+=(--remove-label "$l"); done
+    unlabel_args "$m" in-progress awaiting-accept needs-you
     mut gh issue edit "$m" -R "$REPO" --add-label ready "${r[@]}"
     feed - info part-merged "$m" "$pr" "https://github.com/$REPO/issues/$m" "#$m: part PR #$pr merged; queued again" >/dev/null
     log "#$k PR #$pr: a part merged; #$m back to the queue"
   done
   for m in "${left[@]}"; do
-    r=(); for l in in-progress awaiting-accept; do has_label "$m" "$l" && r+=(--remove-label "$l"); done
+    unlabel_args "$m" in-progress awaiting-accept
     mut gh issue edit "$m" -R "$REPO" --add-label needs-you "${r[@]}"
     mut gh issue comment "$m" -R "$REPO" --body "**Needs you** (canccu-dispatch): PR #$pr merged but did not close this issue. The dispatcher no longer manages it. If the work is done, close the issue. If work is left, remove \`needs-you\` and add \`ready\`: a new worker starts from main."$'\n\n'"$CANCCU_MARK"
   done
@@ -84,6 +82,22 @@ merged_left() {
   st_rm "$k"
   (( ${#left[@]} )) && log "#$k needs-you: PR #$pr merged but left $(printf '#%s, ' "${left[@]}" | sed 's/, $//') open; unit released"
   return 0
+}
+
+# drop_branch <K> <head branch>: delete a merged head branch on GitHub. The unit's next PR (the
+# next part, the build after a plan) gets the same name, and a squash-merged branch left there
+# would refuse its push.
+drop_branch() {
+  [ -n "$2" ] || return 0
+  mut gh api -X DELETE "repos/$REPO/git/refs/heads/$2" >/dev/null || log "#$1: branch $2 not deleted on GitHub (gone already?)"
+}
+
+# unlabel_args <n> <label>...: the caller's array r becomes the `gh issue edit` flags that remove
+# those of the labels issue n has
+unlabel_args() {
+  local n=$1 l; shift
+  r=()
+  for l; do has_label "$n" "$l" && r+=(--remove-label "$l"); done
 }
 
 # part_of <n> <pr view json>: the PR body says it is one part of issue n: a "Part <k> of #n" line
@@ -123,15 +137,13 @@ plan_pr_merged() {
 # plan_back <K> <pr> <head branch>: the unit's plan-only PR merged. The unit goes back to the
 # queue as the lead did by hand: no longer managed, its worktree, branch and session gone (a fresh
 # start), its issues `ready` and `plan-ok` (the start sets plan_ok and executes the plan) and no
-# longer in-progress, needs-you or awaiting-accept. The head branch goes on GitHub too: the build
-# gets the same name, and a squash-merged branch left there would refuse its push.
+# longer in-progress, needs-you or awaiting-accept. The head branch goes too (drop_branch).
 plan_back() {
-  local k=$1 pr=$2 m l r
+  local k=$1 pr=$2 m r
   unit_cleanup "$k" "$pr"
-  [ -n "${3:-}" ] && { mut gh api -X DELETE "repos/$REPO/git/refs/heads/$3" >/dev/null || log "#$k: branch $3 not deleted on GitHub (gone already?)"; }
+  drop_branch "$k" "${3:-}"
   for m in $(members_of "$k"); do
-    r=()
-    for l in in-progress needs-you awaiting-accept; do has_label "$m" "$l" && r+=(--remove-label "$l"); done
+    unlabel_args "$m" in-progress needs-you awaiting-accept
     mut gh issue edit "$m" -R "$REPO" --add-label ready --add-label plan-ok "${r[@]}"
   done
   st_rm "$k"
