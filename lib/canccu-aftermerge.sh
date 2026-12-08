@@ -18,12 +18,12 @@ advance() {
   done
 }
 
-# unblock <n>: the dispatcher's own `blocked` goes; an issue nobody manages gets `ready` for it
+# unblock <n>: the dispatcher's own old `blocked` holds no more (the label stays: never written); an issue nobody manages gets `ready` for it
 unblock() {
   local n=$1 r=()
   is_managed "$(unit_of_issue "$n")" || r=(--add-label ready)
-  mut gh issue edit "$n" -R "$REPO" --remove-label blocked "${r[@]}" || return 1
-  blocked_unmark "$n"
+  (( ${#r[@]} == 0 )) || mut gh issue edit "$n" -R "$REPO" "${r[@]}" || return 1
+  blocked_lifted "$n"
   ISSUES=$(jq -c --argjson n "$n" --argjson r "${#r[@]}" 'map(if .number == $n then .labels |= (map(select(.name != "blocked" and .name != "ready"))
     + (if $r > 0 then [{name: "ready"}] else [] end)) else . end)' <<<"$ISSUES")
   log "#$n unblocked: blocked$( (( ${#r[@]} )) && echo " → ready")"
@@ -59,6 +59,7 @@ unblock_tick() {
     [ "$(jqr --argjson n "$n" 'any(.[]; .number == $n and all(.labels[]; .name != "blocked"))' <<<"$ISSUES")" = true ] && blocked_unmark "$n"
   done
   for n in $(jqr '.[] | select(any(.labels[]; .name == "blocked")) | .number' <<<"$ISSUES"); do
+    if blocked_was_lifted "$n"; then label_mem "$n" del blocked; continue; fi
     if ! blocked_ours "$n"; then
       c=$(links_closed "$n") && (( c > 0 )) &&
         warn_once "blocked-theirs-$n" "#$n is labelled \`blocked\` by someone else and its blocked-by links are all closed: remove the label to release it"
@@ -145,9 +146,8 @@ finish_unit() {
   step_unit_finished "$n" "$state" "$pr" "$body"
   while read -r m l; do
     [ -n "$m" ] || continue
-    for l in in-progress awaiting-accept needs-you; do
-      grep -qw -- "$l" <<<"$(grep "^$m " <<<"$lbls")" && mut gh issue edit "$m" -R "$REPO" --remove-label "$l"
-    done
+    grep -qw -- needs-you <<<"$(grep "^$m " <<<"$lbls")" && mut gh issue edit "$m" -R "$REPO" --remove-label needs-you
   done <<<"$lbls"
+  accept_ny_drop "$n"
   st_rm "$n"
 }

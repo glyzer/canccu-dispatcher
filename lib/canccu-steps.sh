@@ -12,11 +12,14 @@ MILESTONES='[]' CHECKPOINTS='[]' CURRENT_STEPS='[]' STEPS_OK=0
 # its pause or round as gone), then the current steps. A failed read: STEPS_OK=0, no step acts.
 fetch_steps() {
   STEPS_OK=0 CURRENT_STEPS='[]'
-  local o f=number,title,state,milestone,labels
+  local o c s n f=number,title,state,milestone,labels
   MILESTONES=$(ghj api "repos/$REPO/milestones?state=open&per_page=100") && MILESTONES=$(safe_titles <<<"$MILESTONES") &&
     o=$(ghj issue list -R "$REPO" -s open -l checkpoint -L 500 --json $f) &&
-    CHECKPOINTS=$(ghj issue list -R "$REPO" -s closed -l checkpoint -L 200 --json $f) &&
-    CHECKPOINTS=$(jq -s 'add | unique_by(.number) | sort_by(-.number)' <<<"$o$CHECKPOINTS" | safe_titles) ||
+    c=$(ghj issue list -R "$REPO" -s closed -l checkpoint -L 200 --json $f) &&
+    s=$(ghj issue list -R "$REPO" -s closed --search '"Type: checkpoint" in:body' -L 200 --json $f,body,author) &&
+    s=$(typed_issues <<<"$s" | jq -c '[.[] | select(.state == "CLOSED") | del(.body, .author)]') &&
+    n=$(jq -c '[.[] | select(any(.labels[]; .name == "checkpoint")) | {number, title, state: "OPEN", milestone, labels}]' <<<"$ISSUES") &&
+    CHECKPOINTS=$(jq -s 'add | map(select(any(.labels[]?; .name == "checkpoint"))) | unique_by(.number) | sort_by(-.number)' <<<"$o$n$c$s" | safe_titles) ||
     { MILESTONES='[]' CHECKPOINTS='[]'; return 1; }
   CURRENT_STEPS=$(current_steps_pure "$MILESTONES" "$CHECKPOINTS" "$ISSUES" "$(step_phases)") || { CURRENT_STEPS='[]'; return 1; }
   STEPS_OK=1

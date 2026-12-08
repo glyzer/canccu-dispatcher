@@ -25,9 +25,9 @@ VERBS = {"accept": "ACCEPT", "needs-you": "STUCK", "question": "QUESTION", "plan
          "checkpoint": "CHECKPOINT", "plan-invalid": "PLAN BAD", "budget": "BUDGET"}
 # the action that clears an item, per kind (needs-you: per the stage it parked at)
 HOW = {"accept": "label PR #{pr} accepted, or canccu-ship {i}",
-       "plan": "read the plan, then label #{i} plan-ok, or comment on it",
+       "plan": "read the plan, then label #{i} accepted, or comment on it",
        "question": "answer the worker's question in a comment on #{i}",
-       "checkpoint": "check the step, then label #{i} checkpoint-ok, or close it",
+       "checkpoint": "check the step, then label #{i} accepted, or close it",
        "plan-invalid": "read the epic #{i}: fix the plan or the issues; the planner runs again",
        "budget": "raise STEP_BUDGET in the project config (clears next pass), or stop the step",
        "needs-you/ci": "look at the checks on PR #{pr}; comment on #{i} to resume the worker, or remove needs-you",

@@ -294,7 +294,7 @@ round_summary() {
   # deep_read always sets round_blocking; a round PR without it was closed unmerged (deep_finished)
   [ "${STEP_DEEP_REVIEW:-0}" = 1 ] && deep_line "$(step_get "$m" round_pr)" "$(step_get "$m" round_blocking)" "$(step_get "$m" round_polish)"
   printf '**Spend:** $%s of STEP_BUDGET $%s%s\n\n' "$sp" "$STEP_BUDGET" "$( (( nc > 0 )) && echo " (+$nc runs without a reported cost)")"
-  echo "Label this issue \`checkpoint-ok\` to end the round (the step goes on), or close it to end the rounds."
+  echo "Label this issue \`accepted\` to end the round (the step goes on), or close it to end the rounds."
 }
 # round_post <m>: the summary on the open checkpoint, needs-you and a checkpoint line in the feed
 round_post() {
@@ -306,20 +306,22 @@ round_post() {
   edit_issue "$c" --add-label needs-you
   comment_issue_url "$c" "$(round_summary "$m")"; u=$COMMENT_URL
   step_set "$m" round_cp_at="$(now)" round_cp="$c"
-  log "step $(step_title "$m"): cadence round $r: checkpoint #$c waits for checkpoint-ok$(its_url "${u:-$(issue_url "$c")}")"
-  feed_open "checkpoint-$m" po ask checkpoint - - "${u:-$(issue_url "$c")}" "step $(step_title "$m"): cadence round $r: checkpoint #$c waits for checkpoint-ok"
+  log "step $(step_title "$m"): cadence round $r: checkpoint #$c waits for accepted$(its_url "${u:-$(issue_url "$c")}")"
+  feed_open "checkpoint-$m" po ask checkpoint - - "${u:-$(issue_url "$c")}" "step $(step_title "$m"): cadence round $r: checkpoint #$c waits for accepted"
 }
 # round_wait <m>: checkpoint-ok by USER_LOGIN after the summary, a close, or the checkpoint gone
 # ends the round. The checkpoint stays open (the step's own end needs it); a close ends the rounds
 # until one is open.
 round_wait() {
   local m=$1 c r t st; c=$(step_get "$m" round_cp) r=$(step_get "$m" round) t=$(step_title "$m")
+  local l
   st=$(jqr --argjson c "$c" '.[] | select(.number == $c) | .state' <<<"$CHECKPOINTS")
   if [ "$st" = OPEN ]; then
-    jqr --argjson c "$c" '.[] | select(.number == $c) | .labels[].name' <<<"$CHECKPOINTS" | grep -qx checkpoint-ok || return 0
-    label_by_user "$c" checkpoint-ok "$(step_get "$m" round_cp_at)" ||
-      { warn_once "cpok-$c" "step $t: checkpoint-ok on #$c was not added by $USER_LOGIN after the round's summary; ignored"; return 0; }
-    mut gh issue edit "$c" -R "$REPO" --remove-label checkpoint-ok --remove-label needs-you ||
+    l=$(jqr --argjson c "$c" '.[] | select(.number == $c) | .labels[].name' <<<"$CHECKPOINTS")
+    checkpoint_labelled "$l" || return 0
+    checkpoint_ok "$c" "$(step_get "$m" round_cp_at)" "$l" ||
+      { warn_once "cpok-$c" "step $t: accepted on #$c was not added by $USER_LOGIN after the round's summary; ignored"; return 0; }
+    mut gh issue edit "$c" -R "$REPO" --remove-label accepted --remove-label needs-you ||
       { log "step $t: clearing checkpoint #$c failed; retrying next pass"; return 0; }
     mut gh issue comment "$c" -R "$REPO" --body "Cadence round $r OK. $CANCCU_MARK"
   elif [ -n "$st" ]; then mut gh issue edit "$c" -R "$REPO" --remove-label needs-you

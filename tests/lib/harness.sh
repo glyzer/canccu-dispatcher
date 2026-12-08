@@ -52,10 +52,11 @@ if [ "$1 $2" = "pr edit" ] && [ -n "$bf" ] && [ -f "$bf" ]; then
 fi
 # an `issue edit` or `issue create` with --body-file is logged with the file's text too; on the
 # claim issue ($FAKE/claim.json, the answer to the claim read) it changes the body there, and a
-# new issue labelled dispatcher-claim joins it, as on GitHub (route lag:issue create: it does not
+# new claim issue joins it, as on GitHub (route lag:issue create: it does not
 # yet, as GitHub lists a new issue a few seconds late)
 if [ "$1 $2" = "issue edit" ] && [ -n "$bf" ] && [ -f "$bf" ]; then
   a=${a/--body-file $bf/--body-file $(< "$bf")}
+  cp "$bf" "$FAKE/body-$3"
   { routes=$(< "$FAKE/routes"); } 2>/dev/null
   if [ -e "$FAKE/claim.json" ] && ! grep -qxF "fail:issue edit" <<<"$routes"; then
     jq --argjson n "$3" --rawfile b "$bf" 'map(if .number == $n then .body = $b else . end)' "$FAKE/claim.json" > "$FAKE/claim.tmp" &&
@@ -65,13 +66,13 @@ fi
 if [ "$1 $2" = "issue create" ] && [ -n "$bf" ] && [ -f "$bf" ]; then
   a=${a/--body-file $bf/--body-file $(< "$bf")}
   { routes=$(< "$FAKE/routes"); } 2>/dev/null
-  if [[ " $* " == *" --label dispatcher-claim "* ]] && ! grep -qxF -e "fail:issue create" -e "lag:issue create" <<<"$routes"; then
+  if [[ " $* " == *" --title Dispatcher claim "* ]] && ! grep -qxF -e "fail:issue create" -e "lag:issue create" <<<"$routes"; then
     [ -e "$FAKE/claim.json" ] || echo '[]' > "$FAKE/claim.json"
     jq --argjson n "$(cat "$FAKE/new-issue" 2>/dev/null || echo 900)" --rawfile b "$bf" '. + [{number: $n, body: $b}]' "$FAKE/claim.json" > "$FAKE/claim.tmp" &&
       mv "$FAKE/claim.tmp" "$FAKE/claim.json"
   fi
   # a claim issue another host created at the same time shows in the list, ours does not (lag)
-  if [ -f "$FAKE/lag-other.json" ] && [[ " $* " == *" --label dispatcher-claim "* ]]; then
+  if [ -f "$FAKE/lag-other.json" ] && [[ " $* " == *" --title Dispatcher claim "* ]]; then
     mv "$FAKE/lag-other.json" "$FAKE/claim.json"
   fi
 fi
@@ -387,7 +388,7 @@ json() { printf '%s\n' "$2" > "$FAKE/$1"; }
 issue() {
   jq -n --argjson n "$1" --arg l "${2:-}" --arg b "${3:-}" --arg m "${4:-}" \
     '{number: $n, title: "Issue \($n)", labels: ($l | split(",") | map(select(. != "")) | map({name: .})),
-      body: $b, milestone: (if $m == "" then null else {title: $m} end)}'
+      body: $b, author: {login: "octo"}, milestone: (if $m == "" then null else {title: $m} end)}'
 }
 issues() { jq -s . > "$FAKE/issues.json"; }
 # pr <n> <closes> <head> [ci green|red|pending|none] [labels] [draft] [body]: by USER_LOGIN (octo), from

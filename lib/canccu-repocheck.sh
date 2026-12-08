@@ -124,5 +124,8 @@ repo_check() {
     for n in $CANCCU_LABELS; do grep -qxF -- "$n" <<<"$f" || miss+=", $n"; done
     [ -z "$miss" ] || _rc missing "labels missing: ${miss#, } (canccu-dispatch creates them on its next pass)"
   else _rc_unknown labels; fi
+  if f=$(stray_labels); then
+    [ -z "$f" ] || _rc note "old labels on open items: $f (canccu-dispatcher migrate-labels rewrites them)"
+  else _rc_unknown "old labels"; fi
   return 0
 }

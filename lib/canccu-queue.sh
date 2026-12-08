@@ -43,9 +43,10 @@ unit_waits_blocker() {
   for m in $(members_of "$1"); do [ -n "$(blockers_open "$m" | tr -d ' \n')" ] && return 0; done
   return 1
 }
-# blocked_mark <n> / blocked_ours <n> / blocked_unmark <n>: the dispatcher set `blocked` on issue n
-# itself (a quiet wait); only such a label does it ever remove (unblock_tick, advance)
-blocked_mark() { (( CANCCU_DRY )) || { mkdir -p "$CANCCU_HOME/blocked" && : > "$CANCCU_HOME/blocked/$1"; }; }
+# blocked_ours <n>: an earlier release set `blocked` on issue n itself (a quiet wait): only such a
+# label does the dispatcher ever lift (unblock_tick, advance), once (blocked_lifted)
+blocked_lifted() { (( CANCCU_DRY )) || { mkdir -p "$CANCCU_HOME/blocked" && echo lifted > "$CANCCU_HOME/blocked/$1"; }; }
+blocked_was_lifted() { [ -s "$CANCCU_HOME/blocked/$1" ]; }
 blocked_ours() { [ -e "$CANCCU_HOME/blocked/$1" ]; }
 blocked_unmark() { (( CANCCU_DRY )) || rm -f "$CANCCU_HOME/blocked/$1"; }
 
@@ -81,7 +82,7 @@ candidates() {
            | select(test("^\\s*\\**Order:")) | [scan("#([0-9]+)")[] | tonumber] ]
          | map(to_entries | map({ key: (.value | tostring), value: .key })) | add // [] | from_entries ) as $ord
     | [ .[] | select([.labels[].name] as $l | ($l | index("ready")) and
-                     ([$l[] | select(IN("epic", "checkpoint", "blocked", "in-progress", "needs-you", "awaiting-accept", "dispatcher-claim"))] | length == 0)
+                     ([$l[] | select(IN("epic", "checkpoint", "blocked", "needs-you"))] | length == 0)
                      and (.milestone == null or ($l | index("fast"))))
         | { n: .number, f: (.title | startswith("flaky: ")), o: ($ord[.number | tostring] // 99999),
             m: (.milestone.title // null | milestone_key) } ]
@@ -95,7 +96,8 @@ waiting_for_po() {
   local n
   jqr --argjson d "${DIGEST_ISSUE:-0}" '.[] | select(.number != $d) | select([.labels[].name] as $l
       | ($l | index("ready") | not) and ($l | index("blocked") | not) and ($l | index("epic") | not)
-        and ($l | index("in-progress") | not) and ($l | index("dispatcher-claim") | not)) | .number' <<<"$ISSUES" |
+        and ($l | index("in-progress") | not) and ($l | index("dispatcher-claim") | not))
+      | select(.body // "" | contains("<!-- canccu-claim -->") | not) | .number' <<<"$ISSUES" |
     while read -r n; do is_managed "$n" || echo "$n"; done
 }
 
@@ -130,7 +132,7 @@ runnable() {
 }
 
 # next_wave_why <m>: what a ready issue of step m outside its running wave waits on (#236)
-next_wave_why() { echo "the next wave of step $(step_n "$1") (label fast to run it now)"; }
+next_wave_why() { echo "the next wave of step $(step_n "$1") (remove its milestone to run it now)"; }
 # step_waiting <m>: the ready issues of step m that wait for its next wave (#236): its wave runs
 # and they are in none of its packages; only the fast label runs them now. The planner does not
 # add them to the running wave: a wave is planned as a whole, and the next one takes them.
@@ -140,7 +142,7 @@ step_waiting() {
   while IFS=$'\t' read -r nm is _; do [ -n "$nm" ] && inplan+="$is "; done < <(plan_packages "$m")
   jqr --arg t "$(step_title "$m")" '.[] | select((.milestone.title // null) == $t)
       | select([.labels[].name] as $l | ($l | index("ready")) and ($l | index("fast") | not) and
-               ([$l[] | select(IN("epic", "checkpoint", "blocked", "in-progress", "needs-you", "awaiting-accept"))] | length == 0))
+               ([$l[] | select(IN("epic", "checkpoint", "blocked", "needs-you"))] | length == 0))
       | .number' <<<"$ISSUES" | sort -n |
     while read -r n; do [[ $inplan == *" $n "* ]] || is_managed "$n" || [ "$(unit_of_issue "$n")" != "$n" ] || echo "$n"; done
 }

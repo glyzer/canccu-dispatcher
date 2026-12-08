@@ -321,7 +321,7 @@ ready_unpark() {
   log "#$n PR #$pr: needs-you lifted, the PR waits for review; back to check"
 }
 
-# adopt: an open PR of ours (USER_LOGIN, not a fork, branch <n>-…) for an in-progress issue (pr_issues)
+# adopt: an open PR of ours (USER_LOGIN, not a fork, branch <n>-…) for a `ready` issue (or the old in-progress, pr_issues)
 # nobody manages, with no worker running
 adopt() {
   local pr n c j
@@ -331,10 +331,11 @@ adopt() {
       is_managed "$n" && continue
       [ "$(unit_of_issue "$n")" = "$n" ] || continue   # a package's issue is never adopted alone
       [ -z "$(pr_foreign "$j" "$n")" ] || continue
-      has_label "$n" in-progress && ! run_alive "$n" || continue
+      adoptable_issue "$n" && ! run_alive "$n" || continue
       c=0; is_exclusive "$n" && c=1
       st_set "$n" phase=check pr="$pr" check_at="$(now)" adopted=1 exclusive=$c; new_cycle "$n"
       claim_color "$n"
+      ! has_label "$n" ready || { edit_issue "$n" --remove-label ready; label_mem "$n" del ready; }
       log "#$n adopted (PR #$pr)"
     done
   done

@@ -8,8 +8,12 @@ ISSUES='[]' PRS='[]' AUTO_MERGE_ALLOWED="" MERGE_FLAG="" MF=()
 fetch() {
   AUTO_MERGE_ALLOWED="" MERGE_FLAG=""   # read again (auto_merge_read, merge_method_read) in each pass that merges
   local i
-  i=$(ghj issue list -R "$REPO" -s open -L 300 --json number,title,labels,milestone,body) && ISSUES=$(safe_titles <<<"$i") && fetch_prs
+  i=$(ghj issue list -R "$REPO" -s open -L 300 --json number,title,labels,milestone,body,author) && ISSUES=$(safe_titles <<<"$i" | typed_issues) && fetch_prs
 }
+# shellcheck source=canccu-labels.sh
+. "${BASH_SOURCE[0]%/*}/canccu-labels.sh"
+# shellcheck source=canccu-migrate.sh
+. "${BASH_SOURCE[0]%/*}/canccu-migrate.sh"
 # fetch_prs: this pass's open PRs (read again where a stale list would mislead: reap_worker)
 fetch_prs() {
   local p
@@ -27,6 +31,7 @@ title_of() { unit_title "$1"; }
 # USER_LOGIN and its branch is the one the worker prompt names (<n>-<slug>; issue-<n>-… too: the
 # name CLAUDE.md's `<n>` flow gives a branch, which a session by hand follows and whose PR the
 # pass adopts), and the dispatcher manages n. Only such a PR is ever reviewed, merged or commented on.
+adoptable_issue() { has_label "$1" ready || has_label "$1" in-progress; }
 # pr_foreign <pr json> <n>: why the PR itself is not ours for issue n; nothing when it is
 pr_foreign() {
   if is_pkg "$2"; then
@@ -42,12 +47,12 @@ pr_foreign() {
     else empty end' <<<"$1"
 }
 # pr_not_ours <pr json> <n> [adoptable]: pr_foreign, plus the issue the dispatcher must manage
-# (with "adoptable", an in-progress issue counts: the next pass adopts it). The one rule every
+# (with "adoptable", a `ready` issue (or the old in-progress) counts: the next pass adopts it). The one rule every
 # caller uses.
 pr_not_ours() {
   local why; why=$(pr_foreign "$1" "$2")
   if [ -z "$why" ] && ! is_managed "$2"; then
-    [ "${3:-}" = adoptable ] && has_label "$2" in-progress || why="#$2 is not managed by the dispatcher"
+    [ "${3:-}" = adoptable ] && adoptable_issue "$2" || why="#$2 is not managed by the dispatcher"
   fi
   printf '%s' "$why"
 }
@@ -290,7 +295,7 @@ classify_pure() {
     fi
     [ -n "$p" ] && { echo "manual: users see it: ${p%%$'\n'*}"; return; }
   fi
-  grep -qx manual-accept <<<"$labels" && { echo "manual: the issue has manual-accept"; return; }
+  grep -qx manual-accept <<<"$labels" && { echo "manual: the issue says Accept: po"; return; }
   [[ $risk == high* ]] && { echo "manual: risk $risk"; return; }
   [ -n "$maccept" ] && { echo "manual: maintainer accept: $maccept"; return; }
   p=$(automerge_until_problem); [ -n "$p" ] && { echo "manual: $p"; return; }
@@ -342,7 +347,7 @@ classify() {
   files=$(tr '\t' '\n' <<<"$files" | grep .)
   labels=""
   for m in $(members_of "$n"); do
-    l=$(ghj issue view "$m" -R "$REPO" --json labels | jqr '.labels[].name') || { echo "manual: gh error reading issue #$m"; return; }
+    l=$(ghj issue view "$m" -R "$REPO" --json labels,body,author | jq -c '[.]' | typed_issues | jqr '.[0].labels[]?.name') || { echo "manual: gh error reading issue #$m"; return; }
     labels+="$l"$'\n'
   done
   # a Maintainer accept line of the full review still holds after its fix-check passes
