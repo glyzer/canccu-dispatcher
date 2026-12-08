@@ -15,7 +15,6 @@ GUARD_VMEM_KB	int:200000:64000000	global	locked
 WORKER_SKILLS	text	project	locked
 REVIEW_SKILLS	text	project	locked
 HEALTH_CHECKLIST	text	project	locked
-VISIBLE_ACCEPT	enum:pr|wave	project	locked
 MERGE_METHOD	enum:squash|merge|rebase	project	locked
 MODEL	name	project	open
 USER_LOGIN	name	project	locked
@@ -114,6 +113,7 @@ REVIEW_EFFORT_MAX	enum:low|medium|high|xhigh|max|	project	open
 FIXCHECK_RISKY	regex	rules	locked
 GATED_PATHS	regex	rules	locked
 USER_VISIBLE_PATHS	regex	rules	locked
+VISIBLE_ACCEPT	enum:pr|wave	project	locked
 TEST_PATHS	regex	rules	open
 TEST_CMD	text	rules	open
 LIGHT_REVIEW_PATHS	regex	rules	locked
