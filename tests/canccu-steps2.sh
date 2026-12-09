@@ -630,6 +630,13 @@ ok "… the planner plans the new work" eq "$(plans)" 1
 ok "… the last reviewed head is kept for the next deep review" eq "$(sget deep_prev)" "$H40"
 ok "… logged, and an info line in the feed" \
   eq "$(grep -c 'step 3 Events: reopened for new work (#105, #106)' "$CANCCU_HOME/dispatch.log") $(awk -F '\t' '$4 == "info" && $5 == "step-reopened"' "$CANCCU_HOME/events" | wc -l)" "1 1"
+senv reopen-stopped 3
+cpi 95 CLOSED "3 Events" | jq -s . > "$FAKE/cps.json"
+{ issue 90 epic,needs-you "" "3 Events"; issue 105 ready "" "3 Events"; } | issues
+wave 1 "$P2" done; printf 'phase=needs-you\nny_kind=stop\nny_from=done\nny_reason=old stop\ndone_at=%s\n' "$NOW" >> "$CANCCU_HOME/steps/12"
+dispatch --once
+ok "reopen (#440): a step already stopped for this work reopens: ny_kind cleared, planned, label removed" \
+  eq "$(sget ny_kind)|$(sget phase)|$(plans)|$(grep -c '^issue edit 90 -R example-org/web --remove-label needs-you' "$FAKE/gh.log")" "|planning|1|1"
 senv reopen-notready 3
 cpi 95 CLOSED "3 Events" | jq -s . > "$FAKE/cps.json"
 { issue 90 epic "" "3 Events"; issue 105 "" "" "3 Events"; } | issues

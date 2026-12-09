@@ -164,7 +164,8 @@ review, health pass, checkpoint). Step fields: `round`, `round_phase` (`deep`, `
 ## Stops
 
 What the dispatcher does not handle on its own stops the step: a done step's checkpoint
-reopened, a done step with new open work, or its epic closed while it runs. Nothing of the step
+reopened, new open work in a done step whose tag (`STEP_TAG`) is on origin, or its epic closed
+while it runs (see "New work in a done step"). Nothing of the step
 starts; its epic (else its checkpoint) gets `needs-you` and one comment with what it found. The
 step goes on by itself once the leader sorted it out (closed or moved the issue, closed the
 checkpoint, reopened the epic).

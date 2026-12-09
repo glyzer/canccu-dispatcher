@@ -152,10 +152,12 @@ step_stop_reason() {
   [ -n "$e" ] && [ "$(step_get "$m" phase)" != "done" ] && ! _issue_open "$e" && echo "its epic #$e is closed while the step runs"
   return 0
 }
-# step_tagged <m>: its step tag is on origin (the checkpoint OK pushed it)
+# step_tagged <m>: its step tag is on origin (the checkpoint OK pushed it). 0 tagged, 1 not,
+# 2 unknown (ls-remote failed or timed out: a missing tag is exit 0 with no output)
 step_tagged() {
-  local t; t=$(step_tag_name "$1") || return 1
-  [ -n "$(guard 30 git -C "$CLONE" ls-remote --tags origin "refs/tags/$t" 2>/dev/null)" ]
+  local t o; t=$(step_tag_name "$1") || return 1
+  o=$(guard 30 git -C "$CLONE" ls-remote --tags origin "refs/tags/$t" 2>/dev/null) || return 2
+  [ -n "$o" ]
 }
 # step_reopen_check <m>: a done step with new open work that is `ready` reopens itself, as at its
 # checkpoint (checkpoint_back): idle, so the planner plans it like any, and the health pass, the
@@ -167,11 +169,16 @@ step_reopen_check() {
   local m=$1 w e
   [ -n "$(step_get "$m" done_at)" ] && (( $(cur "$m" .work_open) > 0 )) || return 0
   [ -z "$(cur "$m" 'select(.checkpoint.state == "open") | .checkpoint.issue')" ] || return 0
-  w=$(step_ready_work "$m"); [ -n "$w" ] && ! step_tagged "$m" || return 0
+  w=$(step_ready_work "$m"); [ -n "$w" ] || return 0
+  step_tagged "$m" && return 0; [ $? -eq 1 ] || return 0   # tagged, or unknown: not this pass
   e=$(step_get "$m" epic)
   step_set "$m" phase=idle done_at= health= health_pr= cleanup= checkpoint_at= checkpoint_url= \
     deep= deep_pr= deep_blocking= polish= deep_prev="$(step_get "$m" deep_head)"
   [ -z "$e" ] || _issue_open "$e" || step_set "$m" epic=
+  if [ "$(step_get "$m" ny_kind)" = stop ]; then   # it was stopped for this work: the stop is over
+    step_set "$m" ny_kind= ny_from= ny_reason= ny_next=
+    step_ny_clear "$m"; feed_settle "step-stop-$m" "reopened for new work"
+  fi
   log "step $(step_title "$m"): reopened for new work ($w)"
   feed - info step-reopened - - - "step $(step_title "$m"): reopened for new work ($w)" >/dev/null
 }
