@@ -21,6 +21,7 @@ gp_command() { printf "gh api -X POST repos/%s/actions/policies --input - <<<'%s
 # gp_apply <owner/repo>: lists first, then updates the policy of that name or creates it, so a
 # second run makes no second policy. Leaves created or updated in GP_RES; on failure returns 1
 # with GP_ERR set. Never called in $(…), which would lose both.
+# shellcheck disable=SC2034  # GP_RES and GP_ERR are read by the callers
 gp_apply() {
   local id
   GP_RES="" GP_ERR=""
