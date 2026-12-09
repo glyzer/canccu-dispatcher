@@ -160,7 +160,7 @@ start_issue() {
   is_exclusive "$n" && c=1
   run_worker "$n" "$prompt" "$BUDGET_WORK" || return   # SLOT_REFUSED: no shared slot, the issue waits
   edit_issue "$n" --remove-label ready --add-assignee "$USER_LOGIN"
-  planok_clear "$n"
+  planok_clear "$n"; forgot_clear "$n"
   st_set "$n" exclusive=$c plan_ok=$p branch="$br" used= cont=; new_cycle "$n"
   log "#$n started: $title"
 }

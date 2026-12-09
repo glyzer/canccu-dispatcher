@@ -45,6 +45,7 @@ done
 accept_ny_drop "$n"
 st_rm "$n"
 for m in $members; do
+  forgot_mark "$m"
   labels=needs-you
   if guard 60 gh issue edit "$m" -R "$REPO" --remove-label "$labels" >/dev/null 2>&1; then :
   else echo "canccu-stop: could not remove the labels of #$m; remove $labels by hand" >&2; fi

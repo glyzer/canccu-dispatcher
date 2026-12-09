@@ -93,6 +93,11 @@ checkpoint_ok() {
 planok_mark() { (( CANCCU_DRY )) || { mkdir -p "$CANCCU_HOME/planok" && : > "$CANCCU_HOME/planok/$1"; }; }
 planok_held() { [ -e "$CANCCU_HOME/planok/$1" ]; }
 planok_clear() { (( CANCCU_DRY )) || rm -f "$CANCCU_HOME/planok/$1"; }
+# canccu-stop --forget: an old in-progress label stays (old labels are never written), so the
+# state remembers that it no longer makes the issue's PR adoptable; a fresh `ready` ends that
+forgot_mark() { mkdir -p "$CANCCU_HOME/forgot" && : > "$CANCCU_HOME/forgot/$1"; }
+forgot_held() { [ -e "$CANCCU_HOME/forgot/$1" ]; }
+forgot_clear() { (( CANCCU_DRY )) || rm -f "$CANCCU_HOME/forgot/$1"; }
 
 # ---------------------------------------------------------------- needs-you on a waiting PR
 

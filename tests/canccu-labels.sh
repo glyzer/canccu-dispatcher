@@ -67,6 +67,19 @@ state 5 phase=check pr=50 accept_ny=50
 : > "$FAKE/gh.log"; dispatch --once
 ok "… removed when the wait ends" has gh.log "pr edit 50 -R example-org/web --remove-label needs-you"
 
+env_new labels-forget
+{ issue 5 in-progress; } | issues
+pr 50 5 "$HA" | prs
+state 5 phase=check pr=50
+PATH="$fb:$PATH" CANCCU_WORKER="$fb/worker" "$root/bin/canccu-stop" --forget 5 > "$E/out" 2>&1
+: > "$FAKE/gh.log"; dispatch --once
+ok "forget: the old in-progress does not bring the PR back" eq "$(st 5 phase)" ""
+ok "… and is not written" hasnt gh.log "in-progress"
+{ issue 5 ready,in-progress; } | issues
+dispatch --once
+ok "… a fresh ready adopts it again" eq "$(st 5 pr)" 50
+ok "… and ends the forget" test ! -e "$CANCCU_HOME/forgot/5"
+
 # ---------------------------------------------------------------- accepted as the plan OK
 plan_env() {
   env_new "$1"

@@ -334,7 +334,7 @@ adopt() {
       adoptable_issue "$n" && ! run_alive "$n" || continue
       c=0; is_exclusive "$n" && c=1
       st_set "$n" phase=check pr="$pr" check_at="$(now)" adopted=1 exclusive=$c; new_cycle "$n"
-      claim_color "$n"
+      claim_color "$n"; forgot_clear "$n"
       ! has_label "$n" ready || { edit_issue "$n" --remove-label ready; label_mem "$n" del ready; }
       log "#$n adopted (PR #$pr)"
     done

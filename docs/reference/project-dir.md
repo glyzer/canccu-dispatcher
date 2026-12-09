@@ -51,3 +51,4 @@ fields are in [`state.md`](state.md). Every file in `~/.canccu/projects/<name>/`
 | `.warned-*` | The last recurring warning of a kind, so it is logged once |
 | `blocked/<n>` | Issue `n`'s old `blocked` label was set by an earlier release (a `waiting` run): the only kind that stops holding by itself |
 | `planok/<n>` | Issue `n`'s plan was OK'd and its plan PR merged: the next start builds it |
+| `forgot/<n>` | Issue `n` was let go with `canccu-stop --forget`: an old `in-progress` label does not get its PR adopted. Removed when `ready` brings the issue back |

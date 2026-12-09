@@ -44,7 +44,7 @@ start_package() {
     run_worker "$k" "$(package_prompt "$k")" "$budget" || { rc=$?; st_rm "$k"; (( rc == SLOT_REFUSED )) && return "$rc"; return 1; }
   took_slot
   edit_members "$k" --remove-label ready --add-assignee "$USER_LOGIN"
-  for i in $is; do planok_clear "$i"; done
+  for i in $is; do planok_clear "$i"; forgot_clear "$i"; done
   new_cycle "$k"; step_key "$m" "$k"
   log "#$k started: package $nm (${is// /, }; $4 risk) of step $(step_title "$m")"
 }

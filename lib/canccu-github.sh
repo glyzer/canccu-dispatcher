@@ -31,7 +31,7 @@ title_of() { unit_title "$1"; }
 # USER_LOGIN and its branch is the one the worker prompt names (<n>-<slug>; issue-<n>-… too: the
 # name CLAUDE.md's `<n>` flow gives a branch, which a session by hand follows and whose PR the
 # pass adopts), and the dispatcher manages n. Only such a PR is ever reviewed, merged or commented on.
-adoptable_issue() { has_label "$1" ready || has_label "$1" in-progress; }
+adoptable_issue() { has_label "$1" ready || { has_label "$1" in-progress && ! forgot_held "$1"; }; }
 # pr_foreign <pr json> <n>: why the PR itself is not ours for issue n; nothing when it is
 pr_foreign() {
   if is_pkg "$2"; then
