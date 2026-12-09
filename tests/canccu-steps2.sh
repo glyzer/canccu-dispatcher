@@ -603,18 +603,54 @@ ok "… its status is closed, and the wave is over" \
 # review 2: what the dispatcher does not handle on its own stops the step: needs-you, one line,
 # nothing starts; the step goes on once the lead sorted it out
 stops() { grep -c '^issue comment 90 .*Nothing of this step starts' "$FAKE/gh.log"; }
-senv stop-done-work 3
+senv stop-done-work 3 "STEP_TAG='step-{n}'"
+echo step-3 > "$FAKE/tags"
 cpi 95 CLOSED "3 Events" | jq -s . > "$FAKE/cps.json"
 { issue 90 epic "" "3 Events"; issue 105 ready "" "3 Events"; } | issues
 wave 1 "$P2" done; printf 'done_at=%s\nhealth=merged\n' "$NOW" >> "$CANCCU_HOME/steps/12"
 dispatch --once; dispatch --once
 ok "stop: a done step with new open work → epic needs-you, once, with what it found" \
-  eq "$(stops) $(grep -c '^issue comment 90 .*the step was done and has new open work: #105' "$FAKE/gh.log")" "1 1"
+  eq "$(stops) $(grep -c '^issue comment 90 .*use a new milestone: the step was done and is tagged, and has new open work: #105' "$FAKE/gh.log")" "1 1"
 ok "… nothing starts for it" not grep -q -- '--key plan-12' "$FAKE/worker.log"
 { issue 90 epic,needs-you "" "3 Events"; } | issues
 dispatch --once
 ok "… the issue moved away: the step is done again, the label goes" \
   eq "$(sed -n 's/^phase=//p' "$CANCCU_HOME/steps/12") $(grep -c '^issue edit 90 -R example-org/web --remove-label needs-you' "$FAKE/gh.log")" "done 1"
+# #440: new ready work in a done step reopens it; a tagged step still stops; not-ready work is no stop
+sget() { sed -n "s/^$1=//p" "$CANCCU_HOME/steps/12" | tail -1; }
+H40=$(printf 'c%.0s' {1..40})
+senv reopen 3
+cpi 95 CLOSED "3 Events" | jq -s . > "$FAKE/cps.json"
+{ issue 90 epic "" "3 Events"; issue 105 ready "" "3 Events"; issue 106 ready "" "3 Events"; } | issues
+wave 1 "$P2" done; printf 'done_at=%s\nhealth=merged\ndeep=merged\ndeep_head=%s\n' "$NOW" "$H40" >> "$CANCCU_HOME/steps/12"
+dispatch --once
+ok "reopen (#440): a done step with new ready work → idle, done_at and the health pass cleared, no stop" \
+  eq "$(sget done_at)|$(sget health)|$(sget deep)|$(sget phase)|$(stops)" "|||planning|0"
+ok "… the planner plans the new work" eq "$(plans)" 1
+ok "… the last reviewed head is kept for the next deep review" eq "$(sget deep_prev)" "$H40"
+ok "… logged, and an info line in the feed" \
+  eq "$(grep -c 'step 3 Events: reopened for new work (#105, #106)' "$CANCCU_HOME/dispatch.log") $(awk -F '\t' '$4 == "info" && $5 == "step-reopened"' "$CANCCU_HOME/events" | wc -l)" "1 1"
+senv reopen-stopped 3
+cpi 95 CLOSED "3 Events" | jq -s . > "$FAKE/cps.json"
+{ issue 90 epic,needs-you "" "3 Events"; issue 105 ready "" "3 Events"; } | issues
+wave 1 "$P2" done; printf 'phase=needs-you\nny_kind=stop\nny_from=done\nny_reason=old stop\ndone_at=%s\n' "$NOW" >> "$CANCCU_HOME/steps/12"
+dispatch --once
+ok "reopen (#440): a step already stopped for this work reopens: ny_kind cleared, planned, label removed" \
+  eq "$(sget ny_kind)|$(sget phase)|$(plans)|$(grep -c '^issue edit 90 -R example-org/web --remove-label needs-you' "$FAKE/gh.log")" "|planning|1|1"
+senv reopen-notready 3
+cpi 95 CLOSED "3 Events" | jq -s . > "$FAKE/cps.json"
+{ issue 90 epic "" "3 Events"; issue 105 "" "" "3 Events"; } | issues
+wave 1 "$P2" done; printf 'done_at=%s\nhealth=merged\n' "$NOW" >> "$CANCCU_HOME/steps/12"
+dispatch --once
+ok "reopen (#440): new work that is not ready → no stop, no planning, the step stays done" \
+  eq "$(sget phase) $(stops) $(plans)" "done 0 0"
+senv reopen-epic 3
+cpi 95 CLOSED "3 Events" | jq -s . > "$FAKE/cps.json"
+{ issue 105 ready "" "3 Events"; } | issues
+wave 1 "$P2" done; printf 'done_at=%s\n' "$NOW" >> "$CANCCU_HOME/steps/12"
+dispatch --once
+ok "reopen (#440): its epic already closed → no stop for it" eq "$(grep -c 'is closed while the step runs' "$FAKE/gh.log") $(sget phase)" "0 planning"
+
 senv stop-cp-open 3
 { issue 90 epic "" "3 Events"; } | issues
 wave 1 "$P2" done; printf 'done_at=%s\n' "$NOW" >> "$CANCCU_HOME/steps/12"

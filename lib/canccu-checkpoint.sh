@@ -132,22 +132,61 @@ step_holds_epic() {
   return 1
 }
 # step_stop_reason <m>: what the dispatcher does not handle on its own, for the lead: an open
-# checkpoint or new open work after the step was done, its epic closed while it runs. Nothing when
-# there is none. A finished package's issue open again is not one: like any issue of the step, the
+# checkpoint after the step was done, new open work in a done step that has its tag (a release
+# is out: that work belongs in a new milestone), its epic closed while it runs. Nothing when there
+# is none. New work in an untagged done step is no stop: step_reopen_check reopens the step for
+# the ready part of it, and the rest waits for the product owner like any not-ready issue. A
+# finished package's issue open again is not a stop either: like any issue of the step, the
 # planner takes it with `ready` (merged_left leaves one with needs-you until a person looked).
 step_stop_reason() {
   local m=$1 c e
   if [ -n "$(step_get "$m" done_at)" ]; then
     c=$(cur "$m" 'select(.checkpoint.state == "open") | .checkpoint.issue')
     [ -n "$c" ] && { echo "checkpoint #$c is open again, but the step was done"; return 0; }
-    if (( $(cur "$m" .work_open) > 0 )); then
-      echo "the step was done and has new open work: $(step_open_work "$m")"
+    if (( $(cur "$m" .work_open) > 0 )) && step_tagged "$m"; then
+      echo "use a new milestone: the step was done and is tagged, and has new open work: $(step_open_work "$m")"
       return 0
     fi
   fi
   e=$(step_get "$m" epic)
   [ -n "$e" ] && [ "$(step_get "$m" phase)" != "done" ] && ! _issue_open "$e" && echo "its epic #$e is closed while the step runs"
   return 0
+}
+# step_tagged <m>: its step tag is on origin (the checkpoint OK pushed it). 0 tagged, 1 not,
+# 2 unknown (ls-remote failed or timed out: a missing tag is exit 0 with no output)
+step_tagged() {
+  local t o; t=$(step_tag_name "$1") || return 1
+  o=$(guard 30 git -C "$CLONE" ls-remote --tags origin "refs/tags/$t" 2>/dev/null) || return 2
+  [ -n "$o" ]
+}
+# step_reopen_check <m>: a done step with new open work that is `ready` reopens itself, as at its
+# checkpoint (checkpoint_back): idle, so the planner plans it like any, and the health pass, the
+# deep review and the checkpoint come again once it is closed. deep_prev keeps the head the last
+# deep review read, so the next one covers the new range only. Not for an open checkpoint or a
+# tagged step: those are stops (step_stop_reason). Its epic, closed with the step, stays closed:
+# clearing it keeps "its epic is closed while the step runs" from stopping the step at once.
+step_reopen_check() {
+  local m=$1 w e
+  [ -n "$(step_get "$m" done_at)" ] && (( $(cur "$m" .work_open) > 0 )) || return 0
+  [ -z "$(cur "$m" 'select(.checkpoint.state == "open") | .checkpoint.issue')" ] || return 0
+  w=$(step_ready_work "$m"); [ -n "$w" ] || return 0
+  step_tagged "$m" && return 0; [ $? -eq 1 ] || return 0   # tagged, or unknown: not this pass
+  e=$(step_get "$m" epic)
+  step_set "$m" phase=idle done_at= health= health_pr= cleanup= checkpoint_at= checkpoint_url= \
+    deep= deep_pr= deep_blocking= polish= deep_prev="$(step_get "$m" deep_head)"
+  [ -z "$e" ] || _issue_open "$e" || step_set "$m" epic=
+  if [ "$(step_get "$m" ny_kind)" = stop ]; then   # it was stopped for this work: the stop is over
+    step_set "$m" ny_kind= ny_from= ny_reason= ny_next=
+    step_ny_clear "$m"; feed_settle "step-stop-$m" "reopened for new work"
+  fi
+  log "step $(step_title "$m"): reopened for new work ($w)"
+  feed - info step-reopened - - - "step $(step_title "$m"): reopened for new work ($w)" >/dev/null
+}
+# step_ready_work <m>: step_open_work's issues that carry `ready`, "#a, #b"
+step_ready_work() {
+  jqr --arg t "$(step_title "$1")" '[.[] | select((.milestone.title // null) == $t)
+    | select([.labels[].name] | (index("epic") or index("checkpoint") or index("follow-up")) | not)
+    | select([.labels[].name] | index("ready")) | "#\(.number)"] | join(", ")' <<<"$ISSUES"
 }
 
 # step_open_work <m>: its open work issues, "#a, #b"
@@ -174,6 +213,7 @@ step_tick() {
   local m=$1 go=${2:-1} ph
   local r
   step_init "$m"
+  step_reopen_check "$m"
   # what the dispatcher does not handle on its own stops the step: nothing starts for it, the
   # lead is asked (needs-you, one line); once it is gone the step goes on where it was
   r=$(step_stop_reason "$m")
