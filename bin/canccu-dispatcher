@@ -9,6 +9,7 @@
 #   canccu-dispatcher wait [--project <name>] [--owner po|leader] [--ack <id>] [--timeout <s>]   the next feed line; exit 3: a stale heartbeat, or nothing within <s>
 #   canccu-dispatcher leader brief [--project <name>]   what a fresh leader session needs; read only
 #   canccu-dispatcher brake [release] [--project <name>]   the review brake's state; release: the product owner's only
+#   canccu-dispatcher regressions [--project <name>] [--days <n>]   the escaped defects (Regression of: #<pr>) of the last 14 days, and the brake's state
 #   canccu-dispatcher watch [--project <name>] [--settle <sec>] [--match <regex>] [--file <path>]...   the next event the leader acts on; exit 3: a stale heartbeat
 #   canccu-dispatcher stall [--project <name>]        one line per stuck PR, CI run or silent log, each once per 3 hours
 #   canccu-dispatcher plan [--project <name>] <milestone>   a step waiting for a plan (needs-you) plans again
@@ -52,7 +53,7 @@ CANCCU_USER_PATH=$PATH
 # shellcheck source=../lib/canccu-jsonout.sh
 . "$here/lib/canccu-jsonout.sh"
 
-usage() { sed -n '3,17s/^# \{0,1\}//p' "$self" >&2; exit 2; }
+usage() { sed -n '3,18s/^# \{0,1\}//p' "$self" >&2; exit 2; }
 cmd=${1:-}; [ $# -gt 0 ] && shift
 # from a checkout, the prefix of the PREFIX/bin link this was run through ($0, not resolved)
 prefix=$(canccu_default_prefix "$here" "$0") purge=0 yes=0 force=0
@@ -69,7 +70,7 @@ opts() {
   done
 }
 case $cmd in
-  --help|help) sed -n '3,16s/^# \{0,1\}//p' "$self" ;;
+  --help|help) sed -n '3,17s/^# \{0,1\}//p' "$self" ;;
   --version|version)
     c=$(canccu_commit "$here")
     echo "canccu-dispatcher $(canccu_version "$here")${c:+ (commit $c)}" ;;
@@ -138,6 +139,22 @@ case $cmd in
       *) usage ;;
     esac
     exec "$here/libexec/canccu-brief" "$@" ;;
+  regressions)
+    rg_project="" rg_days=14
+    while [ $# -gt 0 ]; do
+      [ $# -ge 2 ] && [ -n "$2" ] || usage
+      case $1 in
+        --project) rg_project=$2 ;;
+        --days) [[ $2 =~ ^[0-9]+$ ]] && (( $2 > 0 )) || usage; rg_days=$2 ;;
+        *) usage ;;
+      esac
+      shift 2
+    done
+    [ -z "$rg_project" ] || export CANCCU_PROJECT=$rg_project
+    set --   # lib/canccu-common.sh reads a leading --project from the arguments: none is left
+    # shellcheck source=../lib/canccu-common.sh
+    . "$here/lib/canccu-common.sh"
+    regressions_cmd "$rg_days" ;;
   watch|stall|plan)
     # the whole engine lib is read for these: they need the project's config, gh login and state
     lt_project="" lt_settle=180 lt_files=() lt_m=""

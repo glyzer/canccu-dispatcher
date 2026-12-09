@@ -208,6 +208,7 @@ dpass
 ok "a merged report with 2 blocking items → one polish issue, ready, in the milestone" \
   eq "$(grep -c '^issue create -R example-org/web --title Step 4 Search: polish (deep review) --milestone 4 Search --label ready --body ' "$FAKE/gh.log")" 1
 ok "… it lists the items, the report and the PR" grep -qF 'PR #60, `docs/reports/step-4-deep-review.md`) left 2 blocking finding(s)' "$FAKE/gh.log"
+ok "… no PR named: no Regression of line" not grep -q 'Regression of' "$FAKE/created-900"
 ok "… step fields and phase idle" eq "$(sf deep) $(sf polish) $(sf deep_blocking) $(sf phase)" "merged 900 2 idle"
 ok "… logged" eq "$(dlog 'step 4 Search: the deep review found 2 blocking finding(s); polish issue #900 filed')" 1
 ok "… one feed line of kind polish, class info, linking the issue (#39)" \
@@ -226,6 +227,10 @@ ok "the polish issue closed → no health run, no second deep review" \
 
 # #239: the polish wave is over (phase idle) while its PR merges, and the step has no checkpoint
 # issue: once the PR closes the polish issue, the step stays current for its health pass
+merged deep-polish-reg 'the cache is never cleared (Regression of: #44)' 'the index skips deleted items'
+dpass
+ok "a blocking item that names its PR: the polish issue carries the line the review brake counts (#432)" \
+  grep -qxF 'Regression of: #44' "$FAKE/created-900"
 merged deep-polish-nocp 'the cache is never cleared'
 echo LOOKAHEAD_WAVES=0 >> "$CANCCU_HOME/config"   # with look-ahead step 5 may start beside it (canccu-lookahead.sh)
 echo '[]' > "$FAKE/cps.json"
