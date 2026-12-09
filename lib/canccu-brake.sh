@@ -36,13 +36,9 @@ escaped_refresh() {
   i=$(ghj issue list -R "$REPO" -s all -L 1000 --search '"Regression of" in:body' --json number,body) &&
     p=$(ghj pr list -R "$REPO" -s all -L 1000 --search '"Regression of" in:body' --json number,body) || {
       log "gh error reading the regressions; the review brake uses the last list"; return 1; }
-  # only the #<pr>s right after the label: "Regression of: #12 (see #13)" names #12 alone
+  # the pairs: one per #<pr> right after the label (lib/canccu-regress.sh)
   { echo "at $(now)"
-    jq -r '.[] | .number as $n | (.body // "") | split("\n")[] | "\($n)\t\(.)"' <<<"$i"$'\n'"$p" 2>/dev/null |
-      awk -F '\t' '{ n = $1; t = tolower(substr($0, length($1) + 2)); gsub(/[*_`]/, "", t)
-        if (t !~ /^[[:space:]>-]*regression of:/) next
-        sub(/^[^:]*:/, "", t)
-        while (match(t, /^[[:space:],]*#[0-9]+/)) { s = substr(t, 1, RLENGTH); sub(/^[^#]*#/, "", s); print n "\t" s; t = substr(t, RLENGTH + 1) } }' |
+    regression_pairs <<<"$i"$'\n'"$p" |
       sort -u -k1,1n -k2,2n; } > "$f.tmp" && mv -f "$f.tmp" "$f" || { log "cannot write $f"; return 1; }
 }
 

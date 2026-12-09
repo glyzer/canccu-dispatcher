@@ -258,6 +258,7 @@ echo '{"permissions": {"push": true, "admin": true}}' > "$FAKE/repo.json"; route
 echo '[{"name": "ready"}]' > "$FAKE/labels.json"; route 'label list*' labels.json
 echo '[]' > "$FAKE/rulesets.json"; route 'api repos/example-org/web/rulesets --jq*' rulesets.json
 route 'api -X*' empty.txt; route 'variable set*' empty.txt
+echo '{"policies": []}' > "$FAKE/policies.json"; route 'api repos/example-org/web/actions/policies --jq*' policies.json
 sup() { PATH="$gb:$PATH" SCENARIO_CLONE_URL=$E/sandbox.git "$SETUP" "$@" > "$E/out" 2>&1; rc=$?; }
 base0=$(git -C "$E/sandbox.git" rev-parse scenario-base)
 sup --repo example-org/web
@@ -270,11 +271,15 @@ ok "… the missing labels created, scenario among them; one there is left" eval
   'grep -qx "label create scenario -R example-org/web" "$FAKE/gh.log" && grep -qx "label create security -R example-org/web" "$FAKE/gh.log" && ! grep -q "^label create dispatcher-claim " "$FAKE/gh.log" && ! grep -q "^label create ready " "$FAKE/gh.log"'
 ok "… auto-merge allowed, REVIEWER_LOGIN set, the ruleset created" eval \
   'grep -qx "api -X PATCH repos/example-org/web -F allow_auto_merge=true" "$FAKE/gh.log" && grep -q "^variable set REVIEWER_LOGIN -R example-org/web --body " "$FAKE/gh.log" && grep -qx "api -X POST repos/example-org/web/rulesets --input -" "$FAKE/gh.log"'
+ok "… the Actions event policy of the gate made before the push (#429)" eq "$(grep -cx 'api -X POST repos/example-org/web/actions/policies --input -' "$FAKE/gh.log")" 1
+ok "… and said" grep -qx 'event policy review-gate events: created' "$E/out"
 base1=$(git -C "$E/sandbox.git" rev-parse scenario-base)
+echo '{"policies": [{"id": 9, "name": "review-gate events"}]}' > "$FAKE/policies.json"
 echo '[{"name": "scenario main", "id": 7}]' > "$FAKE/rulesets.json"
 sup --repo example-org/web
 ok "setup: run again, the tag stays where it is and the ruleset is set again, not made twice" eval \
   '[ "$rc $(git -C "$E/sandbox.git" rev-parse scenario-base)" = "0 $base1" ] && grep -qx "api -X PUT repos/example-org/web/rulesets/7 --input -" "$FAKE/gh.log" && grep -q "scenario-base: up to date" "$E/out"'
+ok "… the policy is set again (PUT), not made twice (#429)" eq "$(grep -cx 'api -X PUT repos/example-org/web/actions/policies/9 --input -' "$FAKE/gh.log") $(grep -c 'X POST repos/example-org/web/actions' "$FAKE/gh.log")" "1 1"
 echo '{"permissions": {"push": true, "admin": false}}' > "$FAKE/repo.json"; sup --repo example-org/web
 ok "setup: a login that is no admin of the sandbox is refused, exit 1" eq "$rc $(grep -c 'no admin' "$E/out")" "1 1"
 

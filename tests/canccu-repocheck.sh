@@ -21,7 +21,10 @@ rc_env() {
   md agents.json $'## Comment rule\n## File-size rule\n## PR body'
   json gate-script.json "{\"sha\": \"$("$FAKE_REAL_GIT" hash-object "$G/scripts/review-gate")\"}"
   json gate-wf.json "{\"sha\": \"$("$FAKE_REAL_GIT" hash-object "$G/workflows/review-gate.yml")\"}"
+  json repo.json '{"allow_auto_merge": true, "private": false}'
+  json policies.json '{"total_count": 1, "policies": [{"id": 7, "name": "review-gate events"}]}'
   printf '%s\t%s\n' \
+    'api repos/example-org/web/actions/policies*' policies.json \
     'api repos/example-org/web/collaborators/review-bot/permission *' perm.json \
     'api repos/example-org/web/actions/variables/REVIEWER_LOGIN *' var.json \
     'api repos/example-org/web/contents/.github/scripts/review-gate?ref=main *' gate-script.json \
@@ -54,6 +57,23 @@ ok "--check: nothing missing exits 0" eq "$rc" 0
 ok "… the summary line" grep -qxF "repo example-org/web: 0 missing, 0 unknown" <<<"$out"
 ok "… then the Telegram check as before" grep -qxF "NOTIFY=github: nothing to check for Telegram" <<<"$out"
 ok "… no write on the way" eq "$(writes)" ""
+
+# ---------------------------------------------------------------- the Actions event policy (#429)
+
+rc_env repocheck-policy; json policies.json '{"total_count": 1, "policies": [{"id": 3, "name": "other"}]}'
+ok "policy: a public repo without it is missing, with the exact command" eq "$(lines missing)" \
+  "no Actions event policy \"review-gate events\" on the public repo example-org/web (GitHub blocks pull_request_target without it, so review-gate never reports): create it as an admin: $(lib gp_command example-org/web): $D/repo-contract.md"
+initcheck
+ok "--check: the missing policy exits 1" eq "$rc $(grep -c '^repo example-org/web: 1 missing, 0 unknown$' <<<"$out")" "1 1"
+json policies.json '{"total_count": 0, "policies": []}'
+ok "policy: an empty list is missing too" eq "$(lines missing | grep -c '^no Actions event policy')" 1
+json repo.json '{"allow_auto_merge": true, "private": true}'; : > "$FAKE/gh.log"
+ok "policy: a private repo needs none, and none is read" eq "$(check)" ""
+ok "… the list is not asked" not grep -q 'actions/policies' "$FAKE/gh.log"
+json repo.json '{"allow_auto_merge": true, "private": false}'; route 'api repos/example-org/web/actions/policies*' FAIL
+ok "policy: a list that fails is unknown (the narrow token cannot read it)" grep -q '^policy: unknown (' <<<"$(lines unknown)"
+initcheck
+ok "--check: unknown never fails it" eq "$rc" 0
 
 # ---------------------------------------------------------------- each row missing
 

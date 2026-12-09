@@ -208,6 +208,25 @@ ok "canccu-init: a bad name is refused" eq "$rc$(test -e "$CANCCU_ROOT/projects/
 PATH="$fb:$PATH" "$root/bin/canccu-init" x notarepo > /dev/null 2>&1; rc=$?
 ok "canccu-init: a bad repo is refused" eq "$rc$(test -e "$CANCCU_ROOT/projects/x" && echo made)" 1
 
+# canccu-init: the Actions event policy of the review gate on a public repo (#429)
+pinit() {
+  penv "$1"; json me.json '{"login": "octo"}'; route 'api user*' me.json
+  json repoview.json "{\"defaultBranchRef\": {\"name\": \"main\"}, \"isPrivate\": $2}"; route 'repo view example-org/web *' repoview.json
+  json pol.json "$3"; route 'api repos/example-org/web/actions/policies --jq*' pol.json
+  : > "$FAKE/empty.txt"; [ -z "${4:-}" ] || route "$4" FAIL; route 'api -X *' empty.txt
+  out=$(PATH="$fb:$PATH" "$root/bin/canccu-init" web example-org/web 2>&1); rc=$?
+}
+pinit init-pol-new false '{"policies": []}'
+ok "canccu-init: a public repo without the policy gets it made (POST)" eq "$rc $(grep -cx 'api -X POST repos/example-org/web/actions/policies --input -' "$FAKE/gh.log")" "0 1"
+ok "… and says so" grep -qxF 'event policy review-gate events: created' <<<"$out"
+pinit init-pol-have false '{"policies": [{"id": 7, "name": "review-gate events"}]}'
+ok "canccu-init: an existing policy is set again (PUT), not made twice" eq "$(grep -cx 'api -X PUT repos/example-org/web/actions/policies/7 --input -' "$FAKE/gh.log") $(grep -c 'X POST' "$FAKE/gh.log")" "1 0"
+pinit init-pol-private true '{"policies": []}'
+ok "canccu-init: a private repo gets no policy, and none is asked" eq "$(grep -c 'actions/policies' "$FAKE/gh.log")" 0
+pinit init-pol-denied false '{"policies": []}' 'api -X POST repos/example-org/web/actions/policies*'
+ok "canccu-init: a policy it cannot make is no failure: it prints the exact command" eq "$rc $(grep -cF "$(lib gp_command example-org/web)" <<<"$out")" "0 1"
+ok "… and the checklist asks for it by hand" grep -q 'event policy review-gate events: not made' <<<"$out"
+
 # canccu-init: no gh login → refused before anything is written; no default branch read → main (#14)
 penv init-nologin
 json me.json '{}'; route 'api user*' me.json

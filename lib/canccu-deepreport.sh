@@ -81,7 +81,9 @@ deep_read() {
   fi
   if [ -n "$pr" ]; then how="(PR #$pr, \`$f\`)"; else how="(its report is a comment below)"; fi
   local ask=""; [ -n "$pr" ] || ask=" The first fix PR also commits that report as \`$f\`."
-  deep_issue "Step $t: polish (deep review)" "${ms:-$t}" "The deep review of step $t $how left $b blocking finding(s). Fix them in this issue:$ask"$'\n\n'"$(home_tilde "$items")" ||
+  # an item that names the PR it is a regression of (the reviewer knows it) gets the brake's line
+  local reg; reg=$(regression_line "$items"); [ -z "$reg" ] || reg=$'\n\n'"$reg"
+  deep_issue "Step $t: polish (deep review)" "${ms:-$t}" "The deep review of step $t $how left $b blocking finding(s). Fix them in this issue:$ask"$'\n\n'"$(home_tilde "$items")$reg" ||
     { log "step $t: filing the polish issue failed (gh); retrying next pass"; return 0; }
   (( CANCCU_DRY )) && return 0
   [ -n "$DEEP_ISSUE" ] || log "step $t: the polish issue was filed but gh printed no link and the title finds no open issue; the summary names none"

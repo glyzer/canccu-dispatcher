@@ -78,8 +78,9 @@ A Claude Code session can do the steps below that are not yours, with a check af
    repo, and prints a checklist. It refuses, writing nothing, when the project exists, when
    another project runs the repo, or when another project uses the clone. When it adds a second
    project and there is no `default-project`, it records the first one as the default, so that
-   one keeps the `canccu` session. It never changes rulesets, secrets, variables or
-   collaborators, never creates or reads a token, and starts nothing.
+   one keeps the `canccu` session. On a public repo it makes the Actions event policy the review
+   gate needs (or prints the command, when its token may not). It never changes rulesets, secrets,
+   variables or collaborators, never creates or reads a token, and starts nothing.
 2. By hand, as the checklist says (the target repo's side is in
    [`../repo-contract.md`](../repo-contract.md)):
    - add the reviewer bot as a collaborator with write access; the bot accepts the invitation;
@@ -99,7 +100,7 @@ only: it never changes the repo) and prints one line `repo: <text>` per finding,
 `repo <owner/repo>: <m> missing, <u> unknown`, then the Telegram check
 ([`notify.md`](notify.md#setting-it-up)). It checks, in this order: the repo is reachable (if
 not, nothing else is checked); the bot has write access; the repo variable `REVIEWER_LOGIN` is
-the bot's login; each review-gate file of `templates/repo/.github/` is on `BASE_BRANCH`;
+the bot's login; each review-gate file of `templates/repo/.github/` is on `BASE_BRANCH`; a public repo has the Actions event policy `review-gate events`;
 `CLAUDE.md` holds the sections `<n>`, `execute` and `finish`, and `AGENTS.md` the section `PR
 body` (a heading at any level that names it; a missing Comment rule or File-size rule is a note),
 from the snippets in `templates/repo/`; a check

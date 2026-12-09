@@ -109,7 +109,7 @@ resolved conflict's neither.
 
 Q1 relaxed the reviews (demotions, no repeats, light reviews). The brake takes that back by
 itself when escaped defects rise. An escaped defect is an issue or PR, open or closed, with a
-`Regression of: #<pr>` line. Bug issues carry one, and the reviewer asks for one on a fix PR.
+`Regression of: #<pr>` line. Bug issues carry one, and the reviewer asks for one on a fix PR. The dispatcher adds it itself to the bugs it files when it knows the PR: the recurring-finding issue, the security follow-up and the polish issue of a deep review; the leader's own bugs carry it by its kit's rule. `canccu-dispatcher regressions` lists what the brake counts.
 
 - **The baseline.** It covers the last `BRAKE_WINDOW` PRs merged before the first `reviews.log`
   line: their escaped defects per merged PR, and their review rounds per merged PR (the

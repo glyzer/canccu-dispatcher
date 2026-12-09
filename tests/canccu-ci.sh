@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # tests/canccu-ci.sh — the repo's GitHub configuration: the workflows (CI, its oldstable job, the
-# nightly, the release, the review gate), the review-gate templates this repo runs as they ship, Dependabot,
+# nightly, the release, the review set, the review gate), the review-gate templates this repo runs as they ship, Dependabot,
 # and the issue and PR templates (the harness: tests/lib/harness.sh).
 # shellcheck source=lib/harness.sh
 . "$(dirname "$0")/lib/harness.sh"
@@ -17,8 +17,8 @@ job() { sed -n '/^jobs:/,$p' "$1" | awk -v id="  $2:" '$0 == id { on = 1; next }
 
 # ---------------------------------------------------------------- every workflow
 
-ok "the workflows: CI, nightly, release and the review gate, plus the template's" \
-  eq "$(echo "$workflows" | tr '\n' ' ')" "$W/ci.yml $W/nightly.yml $W/release.yml $W/review-gate.yml $TR/workflows/review-gate.yml "
+ok "the workflows: CI, nightly, release, the review set and the review gate, plus the template's" \
+  eq "$(echo "$workflows" | tr '\n' ' ')" "$W/ci.yml $W/nightly.yml $W/release.yml $W/review-gate.yml $W/review-set.yml $TR/workflows/review-gate.yml "
 unpinned="" notimeout="" noperm=""
 for y in $workflows; do
   while IFS= read -r l; do unpinned+=" $y: $l"; done < <(grep -E '^\s*-?\s*uses:' "$y" | grep -vE 'uses: [^@ ]+@[0-9a-f]{40} # v[0-9]')
@@ -31,7 +31,9 @@ done
 ok "every action is pinned by a full SHA, its version in a comment" eq "${unpinned# }" ""
 ok "every job has a timeout" eq "${notimeout# }" ""
 ok "every job names its own permissions" eq "${noperm# }" ""
-ok "no workflow reads a secret: the workflow token only" eq "$(grep -l 'secrets\.' $workflows)" ""
+ok "no workflow reads a secret but the review set's API key" eq "$(grep -l 'secrets\.' $workflows)" "$W/review-set.yml"
+ok "the review set reads that one secret, ANTHROPIC_API_KEY, and writes nothing" eq "$(grep -ho 'secrets\.[A-Z_]*' $W/review-set.yml | sort -u | tr '\n' ' ') $(grep -c ': write' $W/review-set.yml)" "secrets.ANTHROPIC_API_KEY  0"
+ok "the review set runs on main's push of the prompt files and by hand, no pull request" eq "$(grep -cE '^  (push|workflow_dispatch):|pull_request' $W/review-set.yml)" 2
 
 # ---------------------------------------------------------------- CI
 

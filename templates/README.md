@@ -30,9 +30,9 @@ Setup, by a maintainer (`canccu-init` prints these steps, bar the third, in its 
 1. Set the repo variable `REVIEWER_LOGIN` to the reviewer account's login (Settings → Secrets
    and variables → Actions → Variables). Unset, the gate fails every PR.
 2. Add both files through a PR.
-3. Public repos only: allow the event, which GitHub blocks by default there (Settings → Actions →
-   Policies: an event policy for `.github/workflows/review-gate.yml` that permits
-   `pull_request_target`, `issue_comment` and `merge_group`).
+3. Public repos only: the Actions event policy for `.github/workflows/review-gate.yml`, which
+   GitHub requires there for `pull_request_target`. `canccu-init` makes it (it prints the exact
+   command when its token may not), and `canccu-init --check` reports it missing.
 4. Require the checks `CI` and `review-gate` in a ruleset on the default branch.
 
 The workflow token only reads, except `actions: write` in the job that re-runs the gate when the

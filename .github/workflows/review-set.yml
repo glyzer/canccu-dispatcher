@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Review set: the reviewer's test set (docs/reference/review-set.md) on the real model, when the
+# review's prompt or verdict handling changes on main (the REVIEW_* prompts live in the files
+# named under paths) and by hand. Cheaper than a nightly run: it costs model tokens only when the
+# prompt changed. It reads one secret, ANTHROPIC_API_KEY, and writes nothing; without the secret
+# it says so and ends green. The one workflow that reads a secret: tests/canccu-ci.sh pins that.
+name: Review set
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - lib/canccu-verdict.sh
+      - lib/canccu-depth.sh
+      - lib/canccu-reviewrun.sh
+      - lib/canccu-norepeat.sh
+      - profiles/default/rules
+      - tests/review-set/**
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: review-set
+  cancel-in-progress: false
+
+jobs:
+  review-set:
+    name: Review set
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run the set
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ]; then echo "no ANTHROPIC_API_KEY secret: the review set did not run"; exit 0; fi
+          npm install -g @anthropic-ai/claude-code
+          export CANCCU_ROOT="$RUNNER_TEMP/canccu" CANCCU_PROJECT=tools
+          mkdir -p "$CANCCU_ROOT/projects/tools/state"
+          printf '%s\n' "REPO=example-user/tools" "CLONE=$RUNNER_TEMP/clone" "USER_LOGIN=octo" "REVIEWER_LOGIN=review-bot" \
+            "DIGEST_HOUR_UTC=24" 'ADD_DIRS=""' > "$CANCCU_ROOT/projects/tools/config"
+          sed "s/@NAME@/tools/g" profiles/default/rules > "$CANCCU_ROOT/projects/tools/rules"
+          tests/review-set/run

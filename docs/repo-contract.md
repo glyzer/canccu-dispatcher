@@ -26,7 +26,8 @@ licence (`templates/LICENSE`): copy it freely, it does not bring the AGPL into y
    General) if your plan offers it; without it the dispatcher merges directly, under the same pins.
 
 `canccu-init` creates the dispatcher's labels ([`reference/commands.md`](reference/commands.md));
-it never changes rulesets, secrets, variables or collaborators. `canccu-init --check <name>`
+on a public repo it also makes the Actions event policy below; it never changes rulesets,
+secrets, variables or collaborators. `canccu-init --check <name>`
 reads each of these pieces, and the sections of `CLAUDE.md` and `AGENTS.md` below, and names the
 ones missing, with their fix
 ([`reference/projects.md`](reference/projects.md#checking-a-project)).
@@ -42,9 +43,11 @@ fetches the PR's commits, never checking them out or running them. So the PR tha
 gate gets no `review-gate` check (merge that one yourself, before the ruleset). A PR can still add
 another workflow with a job of that name: read every change under `.github/` before you accept it.
 
-In a public repo GitHub blocks `pull_request_target` by default. Allow it under Settings → Actions
-→ Policies, with an event policy for `.github/workflows/review-gate.yml` that permits
-`pull_request_target`, `issue_comment` and `merge_group`; without it the check never reports.
+In a public repo GitHub blocks `pull_request_target` unless an Actions event policy for
+`.github/workflows/review-gate.yml` permits it (`pull_request_target`, `pull_request`,
+`issue_comment` and `merge_group`); without it the check never reports. `canccu-init` makes the
+policy (or prints the command for an admin to run), and `canccu-init --check` fails when a public
+repo lacks it. No Settings step by hand.
 
 Its job `review-gate` is the required check (the default of
 the rules' `REVIEW_CHECKS`): do not rename it.

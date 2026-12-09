@@ -89,12 +89,14 @@ followup_lines() {
 # for each pre-existing security finding: it never blocks the PR, and in a ticket of nits it would
 # wait its turn. Prints "<first line>\t<issue>" for each one made.
 followup_security() {
-  local l t body
+  local l t body r
   while IFS= read -r l; do
     [ -n "$l" ] || continue
     t=${l#[-*+] }; t=${t:0:90}
     body="A pre-existing security finding of the review of PR #$2 $(pr_what "$1"), head ${3:0:7}; it does not block that PR:"$'\n\n'
     body+=$(FU_L=$l awk '$0 == ENVIRON["FU_L"] { on = 1; print; next } on && /^[^[:space:]]/ { exit } on' <<<"$4")
+    # a reviewer who knows the PR that brought it wrote it in the item: the line the brake counts
+    r=$(regression_line "$body"); [ -z "$r" ] || body+=$'\n\n'"$r"
     mut_out gh issue create -R "$REPO" --title "Security (pre-existing): $t" --label security \
       --body "$(home_tilde "$body")"$'\n\n'"$CANCCU_MARK" || { log "#$1 PR #$2: creating the security issue failed (gh); the finding stays in the ticket"; continue; }
     t=$(grep -oE '/issues/[0-9]+' <<<"$MUT_OUT" | grep -oE '[0-9]+$' | tail -1)

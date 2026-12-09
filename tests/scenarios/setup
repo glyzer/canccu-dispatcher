@@ -5,7 +5,7 @@
 # differs.
 #   tests/scenarios/setup --repo <owner/sandbox>
 # Steps: auto-merge on; the repo variable REVIEWER_LOGIN (the review gate reads it) set to the
-# login; the dispatcher's labels and scenario; the tag scenario-base moved to a commit that adds
+# login; the Actions event policy the gate needs; the dispatcher's labels and scenario; the tag scenario-base moved to a commit that adds
 # the templates/repo/ snippets, the review gate and a CI check of a minute or more; a ruleset on
 # main that requires CI and review-gate, with the login's admin role allowed to bypass it. Exit 0
 # done, 1 a step failed, 2 a usage error.
@@ -29,6 +29,13 @@ gh api -X PATCH "repos/$REPO" -F allow_auto_merge=true >/dev/null || die "cannot
 echo "auto-merge: allowed"
 gh variable set REVIEWER_LOGIN -R "$REPO" --body "$LOGIN" >/dev/null || die "cannot set the variable REVIEWER_LOGIN"
 echo "variable REVIEWER_LOGIN: $LOGIN"
+
+# the gate runs on pull_request_target, which GitHub blocks in a public repo without an event
+# policy: made before the gate is pushed, or its first run is a startup_failure (#429)
+# shellcheck source=../../lib/canccu-gatepolicy.sh
+. "$root/lib/canccu-gatepolicy.sh"
+gp_apply "$REPO" || die "cannot make the Actions event policy $GP_NAME: $GP_ERR"
+echo "event policy $GP_NAME: $GP_RES"
 
 # the labels: the dispatcher's own (lib/canccu-actions.sh) and the suite's
 labels=$(sed -n 's/^CANCCU_LABELS="\(.*\)"$/\1/p' "$root/lib/canccu-actions.sh")

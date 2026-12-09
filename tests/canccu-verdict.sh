@@ -120,6 +120,12 @@ ok "… the follow-up ticket's line links it; the ticket gets no label" \
   eq "$(grep -cxF -- "- [ ] ${PRE#- } (security: #901)" "$FAKE/created-900") $(grep -c '^issue create .*--title Follow-ups' "$FAKE/gh.log") $(grep -c -- '--title Follow-ups.*--label' "$FAKE/gh.log")" "1 1 0"
 ok "security is one of the dispatcher's labels" grep -qw security <<<"$(lib eval 'echo $CANCCU_LABELS')"
 
+venv pre-security-reg "$(review pass "0 0 1" "" "" "$PRE (Regression of: #31)")"
+printf '901\n900\n' > "$FAKE/new-issues"
+dispatch --once
+ok "a pre-existing security item that names its PR: the issue carries the line the brake counts (#432)" \
+  grep -qxF 'Regression of: #31' "$FAKE/created-901"
+
 venv pre-security-comment "$(review pass "0 0 1" "" "" "$PRE")"
 printf 'fast\t77\n' > "$CANCCU_HOME/followups"
 { issue 5 in-progress; issue 77 ""; } | issues

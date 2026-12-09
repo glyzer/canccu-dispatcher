@@ -4,7 +4,7 @@
 `tests/review-set/run` runs the real reviewer prompt, on the real model, against fixed cases: some
 with a planted defect, some with none. It shows whether a change to the review prompt, the
 verdict handling or the model still finds what it should and still passes what is clean. It
-costs model tokens, so neither `tests/run` nor CI runs it. Its own test, with a fake reviewer, is
+costs model tokens, so `tests/run` does not run it. CI runs it only when the review changes: `.github/workflows/review-set.yml`, on a push to main that touches the prompt files (`lib/canccu-verdict.sh`, `-depth`, `-reviewrun`, `-norepeat`, the default rules) or the cases, and by hand; it needs the `ANTHROPIC_API_KEY` secret and ends green without it. That is cheaper than a nightly run: it costs tokens only when the prompt changed. Its own test, with a fake reviewer, is
 in `tests/canccu-brake.sh`. A release whose diff touches the review needs it to pass
 ([`release.md`](release.md)).
 
