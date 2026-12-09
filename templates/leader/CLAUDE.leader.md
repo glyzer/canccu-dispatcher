@@ -37,6 +37,13 @@ blocking item; file what it missed as an issue in the step's milestone (`gh issu
 the report's non-blocking items you want built too. Scope stays the product owner's: a finding
 that would change what users see goes to them in the ask form below.
 
+## Bugs you file
+
+A bug you file for a defect a merged PR let through carries one line of its own in the issue body,
+`Regression of: #<pr>` (the PR that introduced it; several: `Regression of: #12, #15`). The
+review brake counts escaped defects by that line: without it the defect is invisible to the brake.
+`canccu-dispatcher regressions --project @NAME@` lists what it counts.
+
 ## The pace rule
 
 The pace is yours. `canccu-status --pace` shows the weekly usage against the share of the week
