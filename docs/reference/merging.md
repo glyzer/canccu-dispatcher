@@ -182,6 +182,15 @@ of every answer, needs-work and plan-ok the dispatcher hands a worker. Once per 
 issue gets a comment asking you to post it again once the run ends, and the feed an ask of kind
 `live-comment`, settled by a later comment that is taken.
 
+## The wave accept
+
+`VISIBLE_ACCEPT=wave` (default): a step's PR that users see, with no other reason to wait, merges
+like a technical one and is listed. The wave's end (with a checkpoint: the checkpoint) writes one
+`ask wave-accept`. The product owner accepts all with `canccu-ship --wave` or the label `accepted`
+on the checkpoint; `no #<pr> <why>` as a comment (or `canccu-ship --wave --no <pr> <why>`) files a
+fix issue. No step tag is made while a change is unanswered. An issue labelled `security` keeps its
+own accept; `hosts/` and a package PR closing extra issues are the leader's. `pr`: each PR waits.
+
 ## Guards
 
 - Merge only with `--match-head-commit <full sha>`; never `--delete-branch`. With auto-merge,

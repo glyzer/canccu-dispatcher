@@ -305,6 +305,8 @@ review_prompt() {
     for i in $(members_of "$n"); do read+="${read:+; }gh issue view $i -R $REPO"; done
     read="Read every linked issue ($read),"
     crit="Check every acceptance criterion of every linked issue"
+    i=$(extra_closes "$(pr_get "$pr" . | jqr "$PR_ISSUES_JQ"' pr_issues | map(tostring) | join(" ")')" "$(members_of "$n" | tr '\n' ' ')")
+    [ -z "$i" ] || crit+=". The PR also closes $i, outside the package: confirm each of those Closes lines (the diff resolves that issue) or raise a \`[criterion]\` finding"
   fi
   is_contract_pr "$n" "$(pr_get "$pr" '.headRefName // ""')" &&
     crit="This is the unit's contract-first PR: it closes no issue and merges before the unit's own PR, which builds the rest. Check the part of the acceptance criteria it covers (the contract)"

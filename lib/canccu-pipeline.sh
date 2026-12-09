@@ -208,6 +208,10 @@ check_pr() {
     # the health pass's or deep review's PR left the open list (closed or merged): health_pr_closed,
     # deep_tick or finish_unit takes it from here. Still open but not ours (another branch): needs-you below.
     is_step_run "$n" && pr=$(st_get "$n" pr) && [ -n "$pr" ] && ! pr_is_open "$pr" && return 0
+    if is_deep "$n"; then
+      deep_delivered "$n" || needs_you "$n" "the deep review ended without its report" "$(run_msg "$n")" "" work
+      return
+    fi
     if is_health "$n" && grep -qE '^[[:space:]*_]*Health: nothing to do' <<<"$(run_msg "$n")"; then health_nothing "$n"; return; fi
     finish_once "$n" && return 0
     # pushed with commits ahead: the dispatcher opens the PR; the next pass checks it (#237)

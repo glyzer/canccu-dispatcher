@@ -269,34 +269,31 @@ gated_re() { echo "${GATED_PATHS:+$GATED_PATHS|}$AGENT_PATHS"; }
 #   risk: a package's effective class with its source, e.g. "high (plan)"
 #   → "auto" or "manual: <first reason>"
 classify_pure() {
-  local files=$1 body=$2 labels=$3 maccept=$4 repo=$5 plan_ok=${6:-0} risk=${7:-} p t rc
+  local files=$1 body=$2 labels=$3 maccept=$4 repo=$5 plan_ok=${6:-0} risk=${7:-} p t hold=""
   [ "$repo" = "$REPO" ] || { echo "manual: another repo ($repo)"; return; }
   if (( ! plan_ok )) && { grep -qE '^docs/plans/(issue-[0-9]+|pkg-[0-9]+-[a-z0-9-]+)\.md$' <<<"$files" || is_plan_body "$body"; }; then
     echo "manual: plan tier"; return
   fi
   p=$(grep -m1 -E "$(gated_re)" <<<"$files")
+  # under VISIBLE_ACCEPT=wave hosts/ is a leader's accept: any other gated path and every later
+  # reason come before it
+  if [ -n "$p" ] && wave_mode; then t=$(grep -E "$(gated_re)" <<<"$files" | grep -v -m1 '^hosts/'); p=${t:-$p}; fi
   if [ -n "$p" ]; then
-    if [ -z "$GATED_PATHS" ] || ! grep -qE "$GATED_PATHS" <<<"$p"; then echo "manual: changes agent config ($p)"
-    elif [[ $p == */* ]] && grep -qE "$GATED_PATHS" <<<"${p%%/*}/"; then echo "manual: changes ${p%%/*}/ ($p)"
-    else echo "manual: changes a gated path ($p)"; fi
-    return
+    if [ -z "$GATED_PATHS" ] || ! grep -qE "$GATED_PATHS" <<<"$p"; then t="manual: changes agent config ($p)"
+    elif [[ $p == */* ]] && grep -qE "$GATED_PATHS" <<<"${p%%/*}/"; then t="manual: changes ${p%%/*}/ ($p)"
+    else t="manual: changes a gated path ($p)"; fi
+    if wave_mode && [[ $t == "manual: changes hosts/ ("* ]]; then hold=$t; else echo "$t"; return; fi
   fi
-  if [ -n "$USER_VISIBLE_PATHS" ]; then
-    # a pattern grep refuses waits too (grep's status 2): a typo must never make a page auto
-    p=$(grep -E "$USER_VISIBLE_PATHS" <<<"$files"); rc=$?
-    (( rc > 1 )) && { echo "manual: users see it: USER_VISIBLE_PATHS is not a valid pattern"; return; }
-    if [ -n "$p" ] && [ -n "$TEST_PATHS" ]; then
-      t=$(grep -vE "$TEST_PATHS" <<<"$p"); (( $? > 1 )) || p=$t
-    fi
-    [ -n "$p" ] && { echo "manual: users see it: ${p%%$'\n'*}"; return; }
-  fi
+  # a pattern grep refuses waits too: a typo must never make a page auto
+  p=$(visible_path "$files") || { echo "manual: users see it: USER_VISIBLE_PATHS is not a valid pattern"; return; }
+  [ -n "$p" ] && [ "${VIS_WAVE:-0}" != 1 ] && { echo "manual: users see it: $p"; return; }
   grep -qx manual-accept <<<"$labels" && { echo "manual: the issue has manual-accept"; return; }
   [[ $risk == high* ]] && { echo "manual: risk $risk"; return; }
   [ -n "$maccept" ] && { echo "manual: maintainer accept: $maccept"; return; }
   p=$(automerge_until_problem); [ -n "$p" ] && { echo "manual: $p"; return; }
   [ -z "$AUTO_MERGE_UNTIL" ] || [[ $(date -u -d "@$(now)" +%F) < "$AUTO_MERGE_UNTIL" ]] ||
     { echo "manual: on or after AUTO_MERGE_UNTIL ($AUTO_MERGE_UNTIL)"; return; }
-  echo auto
+  echo "${hold:-auto}"
 }
 
 # classify <pr> [issue] [repo]: the same from GitHub. A gh error reading the PR → "retry: …" (a
@@ -304,7 +301,7 @@ classify_pure() {
 # other gh error → manual. A PR for no issue or several (pr_issues), another issue than the one
 # given, or that is not ours → manual.
 classify() {
-  local pr=$1 want=${2:-} repo=${3:-$REPO} j n refs files labels why ma m l head contract=0
+  local pr=$1 want=${2:-} repo=${3:-$REPO} j n refs files labels why ma m l head contract=0 xhold="" out VIS_WAVE=0
   [ "$repo" = "$REPO" ] || { echo "manual: another repo ($repo)"; return; }
   j=$(pr_detail "$pr") || { echo "retry: gh error reading PR #$pr"; return; }
   refs=$(jqr "$PR_ISSUES_JQ"' pr_issues | map(tostring) | join(" ")' <<<"$j")
@@ -320,7 +317,11 @@ classify() {
   elif is_pkg "$want"; then
     # a package's PR closes exactly its issues (the health pass: none)
     m=$(members_of "$want" | sort -n | tr '\n' ' '); m=${m% }
-    [ "$refs" = "$m" ] || { echo "manual: PR #$pr closes ${refs:-no issue}, not the package's ${m:-none}"; return; }
+    if [ "$refs" != "$m" ]; then
+      xhold="manual: PR #$pr closes ${refs:-no issue}, not the package's ${m:-none}"
+      # extras only: a leader's accept under wave, unless something below is the product owner's
+      wave_mode && [ -n "$m" ] && [ -n "$(extra_closes "$refs" "$m")" ] || { echo "$xhold"; return; }
+    fi
     n=$want
   else
     # the branch fallback finds the PR, but never makes it auto: one that names no issue would
@@ -350,6 +351,12 @@ classify() {
   local body risk rrisk=""; body=$(jqr '.body // ""' <<<"$j")
   [ -n "$(st_get "$n" pkg)" ] && rrisk=$(review_risk_of "$j")
   risk=$(effective_risk "$n" "$body" "$files" "$rrisk")
-  classify_pure "$files" "$body" "$labels" "$ma" "$repo" \
-    "$([ "$(st_get "$n" plan_ok)" = 1 ] && echo 1 || echo 0)" "$risk"
+  # users see it, in a step: listed for the wave's accept; a security issue keeps its own
+  if wave_mode && [ -n "$(st_get "$n" step)" ] && ! grep -qx security <<<"$labels"; then
+    VIS_WAVE=1; st_set "$n" visible="$(visible_path "$files")"
+  fi
+  out=$(classify_pure "$files" "$body" "$labels" "$ma" "$repo" \
+    "$([ "$(st_get "$n" plan_ok)" = 1 ] && echo 1 || echo 0)" "$risk")
+  [ "$out" = auto ] && out=${xhold:-auto}
+  echo "$out"
 }

@@ -33,6 +33,13 @@ of the same kind on the same head (an explicit re-review) files none (the full r
 light one on that head files its own), and logs
 `#<n> PR #<pr>: non-blocking findings of <sha7> are filed already; not filed again`.
 
+## A step's runs
+
+A step's deep review opens no PR, so its report gets no review of its own; the findings are
+checked when their polish issue's PR is reviewed. There is no separate health PR to review either:
+the checklist is part of the deep review, and its cleanup issue is built and reviewed like any
+issue ([`steps.md`](steps.md#health-checklist)).
+
 ## The light review
 
 With `REVIEW_LIGHT=1` (rules, locked, the default; [`rules.md`](rules.md)) a full review (never a fix-check)

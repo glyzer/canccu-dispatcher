@@ -14,30 +14,54 @@ Earlier steps are done.
 A milestone named "Parallel tracks" is a second current step whenever it is pending; its
 checkpoint gates nothing else. Only current steps run packages. An empty step with an open
 checkpoint is current and idle: later steps wait. An idle step with closed work issues and no
-health pass yet is current until its health pass has run, whether or not it has a checkpoint
-issue (#278): its deep review and health pass never depend on one. A step with no state and only
+end passes yet is current until they have run, whether or not it has a checkpoint
+issue (#278): its deep review never depends on one. A step with no state and only
 a closed checkpoint issue is done.
 
 **Cross-step blockers.** An open work issue of the current step blocked by an open issue of a
 later step would stall it: the step's epic gets `needs-you` with one comment per pair (`step
 <title> waits on #x in step <title>`), so the leader can move the issue.
 
-## Health pass
+## Look-ahead
 
-When every work issue of the step is closed and some work was done, one health package
-(`pkg-<m>-health`, `BUDGET_HEALTH`) works through a fixed checklist on the files the step changed (the dispatcher
-lists them in its prompt: the diff from the step's start tag to main, else the files of the step's
-merged PRs): files over the size limit split up; dead code for dropped features and old names
-removed; comments follow the comment rule; duplicated logic merged; no behaviour change; no
-`Closes` line. Its rules come from the target repo's `AGENTS.md` ([`../repo-contract.md`](../repo-contract.md)).
-It is `normal` risk, `high` when its diff touches `HIGH_RISK_PATHS`. Nothing to change: no PR
-and the line `Health: nothing to do`. Once per step. It runs on `HEALTH_MODEL` at `HEALTH_EFFORT`
-(empty: `MODEL` and the account's default effort) and ends with a short report for the leader.
+With `LOOKAHEAD_WAVES` above 0 (default 1) a wave that only waits does not stop the next one. A
+wave is over once every unit of it is merged or waits only on an accept, CI or the gate (phases
+`accept`, `check`, `merging`), and its milestone's next wave may be planned. The next numbered
+milestone starts too, once nothing of the current one is left to build, no checkpoint issue of it
+is open and the next one has a `ready` issue; the step field `ahead` names the step it passed, and
+both stay current. A step with an open `checkpoint` issue is never passed.
+
+At most `LOOKAHEAD_WAVES` waves wait behind the one being planned. When a unit has waited on the
+product owner for longer than its wave took to build (step fields `w<n>_start`, `w<n>_end`), no
+further wave is planned past it, and the feed gets one `hold` line (`hold-lookahead`).
+
+A step's deep review still waits for all of the step's own merges. When a later step has started
+past it, the review reads up to the merge commit of the step's newest PR, and its prompt names the
+step's PRs: other merges are out of scope. Conflicts with the later work go through the scripted
+merge of main and the accept carry-over as before. `LOOKAHEAD_WAVES=0`: waves wait only as before
+(an accept lets the wave end, CI and the gate do not), and one milestone at a time.
+
+## Wave accept
+
+What users see is accepted once per wave, or at the step's checkpoint
+([`merging.md`](merging.md#the-wave-accept)). A step tag waits for it.
+
+## Health checklist
+
+The checklist (`HEALTH_CHECKLIST`) has no run or PR of its own: the step's deep review walks it
+over the files the step changed (the diff from the step's start tag to main, else the files of the
+step's merged PRs). Its items become one cleanup issue, `Step <title>: cleanup (health
+checklist)`, labelled `ready` and non-blocking, in the next wave: the step's own milestone when the
+review also files a polish issue, else the open milestone with the next higher number, else no
+milestone (the fast lane). Nothing to clean: the report says `Health: nothing to do` and no issue
+is filed. With `STEP_DEEP_REVIEW=0` the checklist is not walked. A `pkg-<m>-health` run started
+before the upgrade finishes as it began. The planner runs once per wave start; inside a wave
+(`WAVE_ROLLING=1`) it runs again only for an issue the last run was not given.
 
 ## Deep review and polish
 
 With `STEP_DEEP_REVIEW=1` (the default), a step whose work issues are all closed gets a deep review before its
-health pass: one worker run (`pkg-<m>-deep`, window `deep#<m>`, a fresh session on
+checkpoint: one worker run (`pkg-<m>-deep`, window `deep#<m>`, a fresh session on
 `DEEP_REVIEW_MODEL`, else `REVIEW_MODEL`, else `MODEL`, at `DEEP_REVIEW_EFFORT` (`medium`, capped by `REVIEW_EFFORT_MAX`), budget
 `BUDGET_DEEP_REVIEW`), charged to the step. The step's phase is `deep`: it stays current. The step field `deep` is `running`, `read`, `merged`, `closed` or `skipped` (a step finished before the upgrade that owes no deep review; `state.md`). The log
 says `#pkg-<m>-deep started: the deep review of step <title>`. Its prompt names the base (the
@@ -45,34 +69,34 @@ tag matching `STEP_TAG` exactly, `{n}` as digits only, so no round tag, with the
 below the step's own number, since with parallel tracks a later step's tag can be newer; with none
 below it, the step's merged PRs from `steps/<m>.packages`, since any other such tag is the step's
 own or a later step's), the head it reads (`origin/main`'s sha, the step field `deep_head`), the
-step's issues and its follow-up tickets (the `followups` key `step-<m>`, and the older `step-<m>-*`). It writes
-`docs/reports/step-<n>-deep-review.md` (`<n>`: the leading number of the milestone's title, else
-the milestone number) with the sections Architecture, Security, Contracts and Test quality, then
-the finding block of contracts §8 ending in `Review verdict: pass|changes <deep_head>`, and opens
-one PR with `Package: deep-review`, `Step: <title>`, `Risk: low — the step's deep-review report`
-and no `Closes` line. That PR is reviewed and merged like any other (the package names `deep`
-and `deep-r<r>` are reserved for it and its cadence rounds' branches, like `health`).
+step's issues and its follow-up tickets (the `followups` key `step-<m>`, and the older `step-<m>-*`).
 
-Once it merged, the dispatcher reads the report from `origin/main` with the review parsers:
+The run changes no file and opens no PR. Its final message is the report: the sections
+Architecture, Security, Contracts, Test quality and Cleanup, then the finding block of contracts §8
+ending in `Review verdict: pass|changes <deep_head>`. A message without that line: `needs-you`.
+The dispatcher keeps the report in `steps/<m>.deep.md` (a round's in `steps/<m>.deep-r<r>.md`) and
+posts it as a comment on the polish issue, else the step's follow-up issue, else the cleanup issue,
+checkpoint or epic. Then it reads it with the review parsers (the package names `deep`,
+`deep-r<r>` and `health` stay reserved):
 
 - blocking items left: one issue in the step's milestone, labelled `ready`, titled
-  `Step <title>: polish (deep review)`, with the items, the report and the PR. The step goes back
-  to `idle` and the planner plans it like any issue. Logged as
-  `step <title>: the deep review found <b> blocking finding(s); polish issue #<i> filed`. A create
-  that prints no link: the issue is the newest open one with that exact title; none found is
-  logged (`the polish issue was filed but gh printed no link …`) and the summary says `none`;
-- none: `step <title>: the deep review found nothing blocking; the health pass follows`;
-- the PR closed without merging: `#pkg-<m>-deep: PR #<pr> was closed without merging; the health
-  pass follows`;
-- no report on `origin/main` yet: one warning, read again each pass.
+  `Step <title>: polish (deep review)`, with the items. Its first fix PR commits the report as
+  `docs/reports/step-<n>-deep-review.md` (`<n>`: the leading number of the milestone's title, else
+  the milestone number). The step goes back to `idle` and the planner plans it like any issue.
+  Logged as `step <title>: the deep review found <b> blocking finding(s); polish issue #<i> filed`.
+  A create that prints no link: the issue is the newest open one with that exact title; none found
+  is logged (`the polish issue was filed but gh printed no link …`) and the summary says `none`;
+- none: `step <title>: the deep review found nothing blocking; the checkpoint follows`.
 
-Once the step's work issues (the polish issue too) are closed again, the health pass and the
-checkpoint run as before.
+A deep review started before the upgrade opens its report PR: it is reviewed and merged like any
+other and read from `origin/main`; closed without merging, the checkpoint follows.
+
+Once the step's work issues (the polish issue too) are closed again, the checkpoint follows.
 
 ## Checkpoint
 
-After the health pass, the step's checkpoint issue (labelled `checkpoint`) gets `needs-you` and
-one summary comment: the packages with their risk classes and PRs, the health PR, the spend
+After the deep review, the step's checkpoint issue (labelled `checkpoint`) gets `needs-you` and
+one summary comment: the packages with their risk classes and PRs, the cleanup issue, the spend
 against `STEP_BUDGET`, with `STEP_DEEP_REVIEW=1` the deep review
 (`**Deep review:** PR #<pr>, <b> blocking (polish #<i> | none)`), the roadmap notes and follow-ups. The step stays current, so no package of
 the next step starts, until you label the checkpoint `checkpoint-ok` (the newest such label
@@ -82,7 +106,7 @@ skips the pause. The step's epic closes once the step is done and its sub-issues
 
 **New work at the checkpoint** (#243). An open work issue in the step while it waits (your "not
 yet, polish these first") takes it back to `idle`: the checkpoint's `needs-you` goes and the
-planner plans that work like any. Once it is closed, the health pass and the checkpoint come
+planner plans that work like any. Once it is closed, the checkpoint comes
 again, with a fresh summary; the deep review is not redone. Logged: `step <title>: new open work
 at its checkpoint (#a, #b); back to planning`.
 

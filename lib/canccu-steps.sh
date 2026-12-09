@@ -6,6 +6,9 @@
 # State: steps/<m> (m: the milestone number). docs/canccu-dispatch.md, "Work packages per step".
 
 MILESTONES='[]' CHECKPOINTS='[]' CURRENT_STEPS='[]' STEPS_OK=0
+declare -gA LOOKAHEAD_FROM=()   # <m> -> the step it starts past, until step_init records it
+# shellcheck source=canccu-lookahead.sh
+. "$_canccu_lib/canccu-lookahead.sh"
 
 # fetch_steps: the pass's reads for steps (open milestones; issues labelled checkpoint, the open
 # ones apart: a list of all, newest first, would drop an open one behind 200 closed ones and end
@@ -20,6 +23,7 @@ fetch_steps() {
     { MILESTONES='[]' CHECKPOINTS='[]'; return 1; }
   CURRENT_STEPS=$(current_steps_pure "$MILESTONES" "$CHECKPOINTS" "$ISSUES" "$(step_phases)") || { CURRENT_STEPS='[]'; return 1; }
   STEPS_OK=1
+  lookahead_extend
 }
 
 # step_phases: {"<m>": {"phase": …, "health": …}} of every step with a state file
@@ -94,6 +98,7 @@ step_init() {
   local m=$1 e c
   [ -n "$(step_get "$m" phase)" ] || { step_set "$m" phase=idle started_at="$(now)" wave=0; log "step $(step_title "$m") is current"; }
   e=$(cur "$m" '.epic // empty'); c=$(cur "$m" '.checkpoint.issue // empty')
+  [ -z "${LOOKAHEAD_FROM[$m]:-}" ] || step_set "$m" ahead="${LOOKAHEAD_FROM[$m]}"
   step_set "$m" title="$(step_title "$m")" track="$(step_track "$m")" ${e:+epic="$e"} ${c:+checkpoint="$c"}
 }
 
@@ -241,14 +246,14 @@ package_status() {
   for d in $(cut -f4 <<<"$line"); do [ "$(package_status "$m" "$d")" = merged ] || { echo blocked; return; }; done
   echo pending
 }
-# wave_over <m>: no package of the wave runs or could start: all merged, waiting for the user's
-# accept or needs-you, or behind one (a waiting package holds only its dependants)
+# wave_over <m>: no package of the wave runs or could start: all merged, waiting (for the accept;
+# with look-ahead also CI or the gate) or needs-you, or behind one (a waiting package holds only its dependants)
 wave_over() {
   local s k
   while IFS=$'\t' read -r _ s _ _ k; do
     case $s in
       pending) return 1 ;;
-      running) [ "$(st_get "$k" phase)" = accept ] || return 1 ;;
+      running) waiting_phase "$(st_get "$k" phase)" || return 1 ;;
     esac
   done < <(plan_states "$1")
   return 0
@@ -262,7 +267,14 @@ wave_can_start() { plan_states "$1" | cut -f2 | grep -qx pending; }
 # claims to plan)
 wave_rolls() {
   [ "${WAVE_ROLLING:-0}" = 1 ] && ! wave_can_start "$1" && ! plan_unread "$1" && (( $(running_count) < CAP )) &&
-    [ -n "$(planner_issues "$1" | head -1)" ]
+    issues_added "$1"
+}
+# issues_added <m>: an issue to plan the last planner run was not given: the planner runs once per
+# wave start, and again inside a wave only for new issues (#431)
+issues_added() {
+  local n seen; seen=" $(step_get "$1" plan_issues) "
+  for n in $(planner_issues "$1"); do [[ $seen == *" $n "* ]] || return 0; done
+  return 1
 }
 # plan_states <m>: "<name>\t<status>\t<live 1|0>\t<issues>\t<unit key>" per package of the current plan, one
 # package_status each. Live: unfinished and able to run still: running (an accept or needs-you
@@ -314,7 +326,7 @@ carried_packages() {
     [.packages[] | select(live(.name)) | .carried_from //= $w | .depends_on = ((.depends_on // []) | map(select(live(.))))]' "$f"
 }
 
-# step_unit_finished <K> <PR state> <pr> <PR body>: a package or the health pass ended (from finish_unit)
+# step_unit_finished <K> <PR state> <pr> <PR body> [PR title]: a package or the health pass ended (from finish_unit)
 step_unit_finished() {
   local k=$1 m; m=$(st_get "$k" step); [ -n "$m" ] || return 0
   collect_notes "$m" "$3" "$4"
@@ -323,6 +335,7 @@ step_unit_finished() {
     return 0
   fi
   is_deep "$k" && { deep_finished "$k" "$2" "$3"; return 0; }
+  [ "$2" = MERGED ] && visible_record "$k" "$3" "${5:-}" "$4"
   (( CANCCU_DRY )) || printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$k" "$(st_get "$k" pkg)" "$(st_get "$k" wave)" "$(st_get "$k" members)" \
     "$(st_get "$k" risk)" "$3" "$([ "$2" = MERGED ] && echo merged || echo closed)" >> "$CANCCU_HOME/steps/$m.packages"
 }
