@@ -112,7 +112,7 @@ ny_lines() { status | awk '/^needs you:/ { f = 1; next } /^[^ ]/ { f = 0 } f'; }
 asks() { awk -F '\t' -v k="$1" '$4 == "ask" && $5 == k' "$CANCCU_HOME/events" 2>/dev/null; }
 # done_step <name>: step 12 was done and tagged, has no epic or checkpoint, and #101 joined it
 done_step() {
-  senv "$1" 1
+  senv "$1" 1 "STEP_TAG='step-{n}'"
   echo '[]' > "$FAKE/cps.json"; issue 101 ready "" "3 Events" | issues
   echo "step-3 step-12" > "$FAKE/tags"
   mkdir -p "$CANCCU_HOME/steps"; printf 'phase=done\ndone_at=%s\ntitle=3 Events\n' "$((NOW - 3600))" > "$CANCCU_HOME/steps/12"

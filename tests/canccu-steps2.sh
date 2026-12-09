@@ -603,7 +603,7 @@ ok "… its status is closed, and the wave is over" \
 # review 2: what the dispatcher does not handle on its own stops the step: needs-you, one line,
 # nothing starts; the step goes on once the lead sorted it out
 stops() { grep -c '^issue comment 90 .*Nothing of this step starts' "$FAKE/gh.log"; }
-senv stop-done-work 3
+senv stop-done-work 3 "STEP_TAG='step-{n}'"
 echo step-3 > "$FAKE/tags"
 cpi 95 CLOSED "3 Events" | jq -s . > "$FAKE/cps.json"
 { issue 90 epic "" "3 Events"; issue 105 ready "" "3 Events"; } | issues
