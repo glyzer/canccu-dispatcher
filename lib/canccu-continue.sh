@@ -5,11 +5,18 @@
 # build can need several runs, and each needs-you in between is a wait for a person; the unit's
 # USD work budget, not the turn count, is the real cap.
 
-# run_mark <K>: at a run's start, what its progress is measured against: its PR's head and draft
+# branch_head <K>: the sha of the unit's branch on origin ("" when it is not pushed or unknown)
+branch_head() {
+  local b; b=$(unit_branch "$1"); [ -n "$b" ] || return 0
+  guard 30 git -C "$CLONE" ls-remote origin "refs/heads/$b" 2>/dev/null | awk 'NR == 1 { print $1 }'
+}
+
+# run_mark <K>: at a run's start, what its progress is measured against: its PR's head and draft,
+# and its branch's head on origin (a run that pushed but opened no PR yet still made progress)
 run_mark() {
   local p h="" d=""; p=$(pr_for "$1")
   [ -z "$p" ] || { h=$(pr_get "$p" .headRefOid); d=$(pr_get "$p" .isDraft); }
-  st_set "$1" run_head="$h" run_draft="$d"
+  st_set "$1" run_head="$h" run_draft="$d" run_branch_head="$(branch_head "$1")"
 }
 
 # used_add <K>: the reaped run's turns, USD and seconds (its exit report's header) added to the
@@ -45,11 +52,12 @@ continue_budget() {
 }
 
 # budget_stop <K> <status>: a run stopped at a budget. At its turn or time budget with progress
-# (its PR's head moved, or the PR left draft, since the run started) it continues: phase
+# (its PR's head moved, or the PR left draft, or its branch on origin moved, since the run
+# started) it continues: phase
 # continue, which resume_step starts like any resume. Otherwise needs-you, saying which: no
 # progress, CONTINUE_MAX used, the USD work budget used, or a cost-budget stop.
 budget_stop() {
-  local n=$1 s=$2 max=${CONTINUE_MAX:-3} c p h="" d="" what fu uu
+  local n=$1 s=$2 max=${CONTINUE_MAX:-3} c p h="" d="" what fu uu bh moved=0
   [[ $max =~ ^[0-9]+$ ]] || max=3
   case $s in "stopped: turn"*) what="turn budget" ;; "stopped: time budget"*) what="time budget" ;; *) what="" ;; esac
   if [ -z "$what" ] || (( max == 0 )) || is_deep "$n"; then needs_you "$n" "the worker stopped: ${s#stopped: }" "$(run_msg "$n")"; return; fi
@@ -57,8 +65,11 @@ budget_stop() {
   # the pass read the list before the run's last push
   fetch_prs; p=$(pr_for "$n")
   [ -z "$p" ] || { h=$(pr_get "$p" .headRefOid); d=$(pr_get "$p" .isDraft); }
-  if [ -z "$p" ]; then needs_you "$n" "the worker stopped: ${s#stopped: }, with no PR to show progress" "$(run_msg "$n")"; return; fi
-  if [ "$h" = "$(st_get "$n" run_head)" ] && ! { [ "$(st_get "$n" run_draft)" = true ] && [ "$d" = false ]; }; then
+  # an empty head on either side is unknown (not pushed, or ls-remote failed): no progress
+  bh=$(branch_head "$n"); [ -z "$bh" ] || [ "$bh" = "$(st_get "$n" run_branch_head)" ] || moved=1
+  if [ -z "$p" ]; then
+    [ "$moved" = 1 ] || { needs_you "$n" "the worker stopped: ${s#stopped: }, with no PR and no new pushed commits" "$(run_msg "$n")"; return; }
+  elif [ "$moved" != 1 ] && [ "$h" = "$(st_get "$n" run_head)" ] && ! { [ "$(st_get "$n" run_draft)" = true ] && [ "$d" = false ]; }; then
     needs_you "$n" "the worker stopped: ${s#stopped: }, with no new pushed commits on PR #$p" "$(run_msg "$n")"; return
   fi
   if (( c >= max )); then needs_you "$n" "the worker stopped: ${s#stopped: }; its $max continuations (CONTINUE_MAX) are used" "$(run_msg "$n")"; return; fi
@@ -68,11 +79,18 @@ budget_stop() {
   fi
   c=$((c + 1))
   handoff_keep "$n" "$(run_msg "$n")"
-  st_set "$n" phase=continue cont="$c" cont_why="$what"
-  log "#$n stopped at its $what with progress (PR #$p at ${h:0:7}); continuation $c of $max"
+  st_set "$n" phase=continue cont="$c" cont_why="$what" run_branch_head="$bh"
+  if [ -n "$p" ]; then log "#$n stopped at its $what with progress (PR #$p at ${h:0:7}); continuation $c of $max"
+  else log "#$n stopped at its $what with progress (no PR yet, branch at ${bh:0:7}); continuation $c of $max"; fi
 }
 
 continue_task() {
   local h; h=$(cat "$(handoff_file "$1")" 2>/dev/null)
-  echo "Your earlier run stopped at its $(st_get "$1" cont_why) while it made progress: this is continuation $(st_get "$1" cont) of ${CONTINUE_MAX:-3}. It ended with this handoff: $(oneline 3000 "${h:-none; read the git log of the branch and the PR}"). Continue the task from where the branch and this handoff leave it; push at least every 30 turns."
+  echo "Your earlier run stopped at its $(st_get "$1" cont_why) while it made progress: this is continuation $(st_get "$1" cont) of ${CONTINUE_MAX:-3}. It ended with this handoff: $(oneline 3000 "${h:-none; read the git log of the branch and the PR}"). Continue the task from where the branch and this handoff leave it; push at least every 30 turns.$(continue_pr_line "$1")"
+}
+
+# continue_pr_line <K>: a unit with no PR yet is told to open it first; from then on progress is
+# measured on the PR
+continue_pr_line() {
+  [ -n "$(pr_for "$1")" ] || echo " The branch has no PR yet: open the PR (draft is fine) before anything else."
 }

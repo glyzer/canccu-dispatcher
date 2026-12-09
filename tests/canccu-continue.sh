@@ -73,6 +73,26 @@ last 5 'stopped: turn budget 250' 'Left: everything.'
 dispatch --once
 ok "no PR at all: needs-you" eq "$(runs) $(st 5 phase)" "0 needs-you"
 
+# a branch pushed but no PR yet (#442): the branch moving on origin is progress too
+cenv cont-nopr-moved run_branch_head=aaa111
+echo '[]' > "$FAKE/prs.json"; echo bbb222 > "$FAKE/remote-head"
+last 5 'stopped: time budget 300m' 'Left: the PR.'
+dispatch --once
+ok "no PR, but its branch moved on origin: continues, not needs-you" eq "$(runs) $(st 5 cont) $(st 5 run_branch_head)" "1 1 bbb222"
+ok "… told to open the PR before anything else" grep -qF 'open the PR (draft is fine) before anything else' <<<"$(wlast)"
+
+cenv cont-nopr-still run_branch_head=bbb222
+echo '[]' > "$FAKE/prs.json"; echo bbb222 > "$FAKE/remote-head"
+last 5 'stopped: time budget 300m' 'Left: the PR.'
+dispatch --once
+ok "no PR and the branch did not move: needs-you" eq "$(runs) $(st 5 phase)" "0 needs-you"
+
+cenv cont-pr-then run_head="$HA"
+echo aaa111 > "$FAKE/remote-head"
+last 5 'stopped: turn budget 250' 'Left: docs.'
+dispatch --once
+ok "a PR exists: the extra line is not given" eq "$(runs) $(grep -cF 'open the PR' <<<"$(wlast)")" "1 0"
+
 cenv cont-cap run_head="$HA" cont=3
 last 5 'stopped: turn budget 250' 'Left: docs.'
 dispatch --once
