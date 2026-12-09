@@ -262,6 +262,15 @@ rs
 ok "… a second red run while it is on: still red, the brake and its trigger unchanged" \
   eq "$rc $(cat "$CANCCU_HOME/brake") $(grep -c . "$CANCCU_HOME/events")" "1 2030-11-05T12:00:00Z review set missed defect-security $n"
 
+# #450.3: the committed baseline is read by the run: a missed defect is red against it
+env_new review-set-committed
+cp "$root/tests/review-set/expected-baseline" "$CANCCU_HOME/review-set-baseline"
+echo defect-security > "$FAKE/rs-miss"
+rs
+ok "the committed baseline: a missed defect is red, exit 1, named in red:" \
+  eq "$rc $(grep -c 'red:.*defect-security' "$E/out")" "1 1"
+rm -f "$FAKE/rs-miss"
+
 # #380: an expect line may name several places; a place with no line is any line of that file, for
 # a finding of the case's class only
 env_new review-set-places
