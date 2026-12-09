@@ -74,7 +74,7 @@ reap_planner() {
   # a stopped step keeps its stop and its reason: the wave starts once the stop is resolved (ny_from)
   if [ "$(step_get "$m" ny_kind)" = stop ]; then step_set "$m" ny_from=running ny_next=
   else step_set "$m" phase=running ny_reason=; fi
-  step_set "$m" wave="$w" plan="$own" plan_at="$(now)" plan_fix_err= plan_fix_plan= left_out="$(jqr '.left_out | map(tostring) | join(" ")' <<<"$v")" \
+  step_set "$m" wave="$w" "w${w}_start=$(now)" plan="$own" plan_at="$(now)" plan_fix_err= plan_fix_plan= left_out="$(jqr '.left_out | map(tostring) | join(" ")' <<<"$v")" \
     lead_adds=
   log "step $(step_title "$m"): wave $w planned: $(jqr '[.packages[].name] | join(", ")' "$own")"
   post_plan "$m"

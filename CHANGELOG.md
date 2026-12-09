@@ -12,6 +12,22 @@ Every release of canccu-dispatcher, newest first. The version is in `VERSION`;
   lines; `blocked` is a `Blocked by: #n` line; `needs-work` is a `needs work` comment; the fast
   lane is no milestone. Old labels are read for one release and never written. Upgrade every host,
   then run `canccu-dispatcher migrate-labels` ([`docs/upgrading.md`](docs/upgrading.md#the-old-labels)).
+- An idle project says so (#430): a `queue-empty` feed line when nothing runs, is ready or waits on
+  anyone for `IDLE_ALARM_MIN`, a `queue low` line when a step's wave has nothing ready behind it, an
+  `idle` line for a unit nobody is asked about, and `idle since` in `canccu-status`.
+- What users see is accepted once per wave (#433). New: `VISIBLE_ACCEPT`, default `wave`: a step's
+  user-visible PRs merge without a per-PR accept and are listed in one `ask wave-accept`, answered
+  with `canccu-ship --wave` or the checkpoint's `accepted` label; no step tag is made before.
+  `hosts/` and extra `Closes` lines become leader accepts. `VISIBLE_ACCEPT=pr` keeps the old rules.
+- The next wave builds while the current one waits on accepts, CI or the gate, in the same
+  milestone or the next one (#434). New: `LOOKAHEAD_WAVES`, default `1`; `0` keeps the old waits.
+  A step with an open checkpoint is never passed.
+- Less work per step (#431). Two runs per step are gone: the health pass (`pkg-<m>-health`, its PR
+  and that PR's review) and the review of the deep review's report PR, which is no longer opened.
+  The report is an issue comment, the health checklist is walked by the deep review and its items
+  become one cleanup issue in the next wave. With `STEP_DEEP_REVIEW=0` the checklist is not walked.
+  `BUDGET_HEALTH`, `HEALTH_MODEL` and `HEALTH_EFFORT` are deprecated. With `WAVE_ROLLING=1` the
+  planner runs again inside a wave only for issues added since its last run.
 - `review-gate` runs on `pull_request_target`, so its workflow file, like its script, is never the
   PR's copy (#410). Copy `.github/workflows/review-gate.yml` from `templates/repo/.github/` again to
   get it in your repo, and then:

@@ -138,7 +138,8 @@ owner_of() {
   fi
   if [ "$kind" = accept ]; then
     case $r in
-      "users see it:"*|"changes agent config"*|"changes a gated path"*|"changes "*"/ ("*|"maintainer accept:"*|"the issue says Accept: po"*|"the issue has manual-accept"*)
+      "changes hosts/ ("*) wave_mode || { echo po; return 0; } ;;
+      "users see it:"*|"changes agent config"*|"changes a gated path"*|"changes "*"/ ("*|"maintainer accept:"*|"the issue says Accept: po"*)
         echo po; return 0 ;;
     esac
     [[ $r == "risk high"* ]] && [ "${LEADER_ACCEPTS_HIGH_RISK:-0}" != 1 ] && { echo po; return 0; }

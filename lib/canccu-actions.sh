@@ -184,6 +184,8 @@ to_accept() {
   # armed by someone else (a worker acting as the user): a manual PR never merges on its own
   [ "$(pr_get "$pr" '.autoMergeRequest != null')" = true ] && mut gh pr merge "$pr" -R "$REPO" --disable-auto
   st_set "$n" phase=accept accept_sha="$head" accept_at="$(now)" reason="$(oneline 200 "$reason")" accept_reason="$(oneline 200 "$reason")"
+  # who saw this PR: the wave's list (visible_record) leaves out what the product owner accepted
+  st_set "$n" accept_owner="$(owner_of "$n" accept)"
   auto_merge_read
   ask_block "$n" "$pr" "$(accept_lines "$n")"
   log "#$n PR #$pr: awaiting accept ($reason)$(its_url "$(pr_url "$pr")")"

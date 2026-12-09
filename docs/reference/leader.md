@@ -179,7 +179,8 @@ terminal ([`lead-tools.md`](lead-tools.md)).
 | `run-ended` | A run ended with no PR, by a crash or a budget | Read the run's report; comment to resume, or reword the issue |
 | `live-comment` | A product owner's comment came while a run was alive under the same login and was not taken (owner `po`; the link is the comment) | Post it again once the run ends; a later comment that is taken settles it |
 | `checkpoint` | A step waits for `accepted` | Read the summary; the product owner decides |
-| `idle` | A unit no rule moved for `IDLE_ALARM_MIN` minutes with nothing running | `canccu-status` and the log: why it sits; `canccu-run`, or a comment |
+| `idle` | A unit no rule moved for `IDLE_ALARM_MIN` minutes with nothing running; with unit `-`: nothing has run that long and nobody is asked about a unit | `canccu-status` and the log: why it sits; `canccu-run`, or a comment |
+| `queue-empty` | Nothing runs, is ready or waits on anyone for `IDLE_ALARM_MIN` minutes; or (`queue low`) a step's wave has nothing ready behind it. Once per spell, closed when work starts. `canccu-status` shows `idle since <time>: <reason>` | Triage what the line names (follow-ups, notes, the polish list) and label work `ready` |
 | `hold` | Nothing new starts: low disk or `STEP_BUDGET` (class `ask`), the usage back-off or a GitHub rate limit (class `info`, the end time in the text) | Free disk, raise `STEP_BUDGET`; a timer ends the others |
 | `dispatcher` | The dispatcher started after a stop it did not plan (killed, a crash, a reboot) | The log's last lines before the start |
 | `step-done` | A step is done (class `info`; owner `leader` when `LEADER=on`, else `-`) | The leader: the release work that follows a step |

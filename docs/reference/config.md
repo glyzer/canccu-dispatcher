@@ -44,7 +44,7 @@ runs' models in [`config-runs.md`](config-runs.md).
 | `GUARD_VMEM_KB` | `2000000` | The virtual-memory cap, in KB, of every `gh`, `jq` and `python3` call (`guard`): a runaway kills itself, not the host. A host key: raise it on a host with much memory and big repos |
 | `WORKER_SKILLS` | empty | The skill sentence of the worker, package and health prompts, and of the plan-OK resume; it replaces the worker method. Empty: the worker, package and plan-OK prompts carry the method in plain words, the health prompt nothing. [`../hosts.md`](../hosts.md#skills) has a preset for a skills plugin. Locked |
 | `REVIEW_SKILLS` | `code-review security-review` | The reviewer's two skills: the first reviews the diff (the full review and the fix-check), the second is the security review its trigger asks for. Locked |
-| `HEALTH_CHECKLIST` | the four points | The health pass's checklist, and nothing else on it: by default files over the size limit split, dead code removed, comments to the comment rule, duplicated logic merged. Locked |
+| `HEALTH_CHECKLIST` | the four points | The deep review also walks this list (`steps.md`), nothing else: by default files over the size limit split, dead code removed, comments to the comment rule, duplicated logic merged. Locked |
 | `MERGE_METHOD` | `squash` | How a PR merges when the repo has no merge queue: `squash`, `merge` or `rebase`. One the repo does not allow: the repo's own method, with a warning. With a merge queue the queue's method applies. Locked |
 | `MODEL` | empty | Passed as `--model` to every run; empty: no `--model`, the account's default model |
 | `USER_LOGIN` | empty | Your GitHub login: whose PRs are ours, who is assigned and pinged, whose comments resume a worker. Unset: the dispatcher does nothing |

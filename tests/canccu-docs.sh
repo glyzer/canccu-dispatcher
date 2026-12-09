@@ -291,11 +291,11 @@ ok "docs/roles.md exists with its SPDX line" eq "$(head -1 "$O" 2>/dev/null)" "<
 ok "… at most 120 lines" test "$(wc -l < "$O" 2>/dev/null || echo 999)" -le 120
 ok "… one table with the issue's columns" eq "$(grep -cE '^\| Role \| What it does \| AI \| Holds \| Never \| Where \|$' "$O" 2>/dev/null)" 1
 miss=""
-for r in 'Product owner' Leader Dispatcher Worker Reviewer Fix-checker Answerer Planner 'Health pass' 'Reviewer bot account'; do
+for r in 'Product owner' Leader Dispatcher Worker Reviewer Fix-checker Answerer Planner 'Reviewer bot account'; do
   grep -qE "^\| \*\*$r\*\* \|" "$O" 2>/dev/null || miss+=" '$r'"
 done
-ok "… its ten rows" eq "${miss# }" ""
-ok "… and no other" eq "$(grep -cE '^\| \*\*' "$O" 2>/dev/null)" 10
+ok "… its nine rows" eq "${miss# }" ""
+ok "… and no other" eq "$(grep -cE '^\| \*\*' "$O" 2>/dev/null)" 9
 
 L=llms.txt
 ok "llms.txt exists, at most 40 lines" test "$(wc -l < "$L" 2>/dev/null || echo 999)" -le 40

@@ -383,6 +383,15 @@ dispatch --once
 ok "rolling (#166): nothing left to plan → no early plan, the wave runs on" \
   eq "$(rolls) $(plans12) $(sed -n 's/^phase=//p' "$CANCCU_HOME/steps/12")" "0 0 running"
 
+# #431: the planner runs once per wave start; inside a wave only for an issue added since
+rollenv rolling-seen WAVE_ROLLING=1
+echo 'plan_issues=101 104 105 ' >> "$CANCCU_HOME/steps/12"
+dispatch --once
+ok "rolling (#431): nothing added since the last planner run → no second run inside the wave" eq "$(rolls) $(plans12)" "0 0"
+{ issue 90 epic "" "3 Events"; issue 101 in-progress "" "3 Events"; issue 104 ready "" "3 Events"; issue 105 ready "" "3 Events"; issue 106 ready "" "3 Events"; } | issues
+dispatch --once
+ok "… an issue added → planned" eq "$(rolls) $(plans12)" "1 1"
+
 rollenv rolling-off
 dispatch --once
 ok "rolling (#166): WAVE_ROLLING=0 → the wave waits (today's barrier)" eq "$(rolls) $(plans12) $(sed -n 's/^phase=//p' "$CANCCU_HOME/steps/12")" "0 0 running"

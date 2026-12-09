@@ -96,8 +96,7 @@ flowchart LR
   waves --> deep["Deep review"]
   deep -- blocking findings --> polish["Polish issue"]
   polish --> planner
-  deep -- nothing blocking --> health["Health pass"]
-  health --> cp["Checkpoint"]
+  deep -- nothing blocking --> cp["Checkpoint"]
   cp --> ok["accepted"]
   ok --> next["Next step"]
   waves -. every CADENCE_DAYS .-> round["Cadence round:<br/>deep review, polish,<br/>accepted"]
@@ -114,8 +113,8 @@ flowchart LR
   (`STEP_DEEP_REVIEW=1`) ([`reference/steps.md`](reference/steps.md#deep-review-and-polish)).
 - **Polish issue**: its blocking findings as one `ready` issue in the step, planned like any
   other ([`reference/steps.md`](reference/steps.md#deep-review-and-polish)).
-- **Health pass**: one package splits big files, removes dead code and fixes comments, with no
-  behaviour change ([`reference/steps.md`](reference/steps.md#health-pass)).
+- **Health checklist**: the deep review walks it too and files what it finds as a cleanup issue
+  ([`reference/steps.md`](reference/steps.md#health-checklist)).
 - **Checkpoint** and **`accepted`**: the step pauses on a summary until the product owner
   labels the checkpoint `accepted` or closes it ([`reference/steps.md`](reference/steps.md#checkpoint)).
 - **Next step**: the step is done (tagged with `STEP_TAG`), and the next milestone's packages

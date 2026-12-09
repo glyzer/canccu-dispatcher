@@ -87,7 +87,7 @@ same time never lose a key. The state of an issue goes when the issue closes.
 
 `steps/<m>` holds the step's `phase` (`idle`, `planning`, `running`, `health-due`, `deep`, `health`,
 `checkpoint`, `done`, `needs-you`), `title`, `track` (`main` or `parallel`), `wave`, `plan`,
-`left_out`, the needs-you reason, `health`, `health_pr`, `checkpoint` and the summary's link;
+`left_out`, the needs-you reason, `health`, `health_pr`, `cleanup` (the checklist's issue; the report itself is `steps/<m>.deep.md`), `checkpoint` and the summary's link;
 with `STEP_DEEP_REVIEW=1` `deep` (`running`, `read`: merged, its report not read yet, `merged`,
 `closed`), `deep_head`, `deep_pr`, `deep_blocking` and `polish` ([`steps.md`](steps.md#deep-review-and-polish)).
 The deep review's unit adds `deep=1` and `deep_base` (and `round` in a cadence round). A cadence

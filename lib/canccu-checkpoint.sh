@@ -22,12 +22,12 @@ checkpoint_summary() {
   local m=$1 sp nc
   read -r sp nc <<<"$(step_spend "$m")"
   printf '**Checkpoint** for step %s (canccu-dispatch)\n\n**Packages**\n' "$(step_title "$m")"
-  local k nm w is rk pr out
+  local k nm w is rk pr out c
   while IFS=$'\t' read -r k nm w is rk pr out; do
     [ -n "$k" ] && printf -- '- %s (%s risk): %s · PR #%s · %s\n' "$nm" "$rk" "$(sed -E 's/([0-9]+)/#\1/g; s/ /, /g' <<<"$is")" "$pr" "$out"
   done < "$CANCCU_HOME/steps/$m.packages" 2>/dev/null
   printf '\n**Health pass:** %s\n\n**Spend:** $%s of STEP_BUDGET $%s%s\n\n' \
-    "$(case $(step_get "$m" health) in skipped) echo "nothing to do" ;; closed) echo "PR #$(step_get "$m" health_pr) closed without merging" ;;
+    "$(case $(step_get "$m" health) in skipped) c=$(step_get "$m" cleanup); if [ -n "$c" ]; then echo "cleanup issue #$c"; else echo "nothing to do"; fi ;; closed) echo "PR #$(step_get "$m" health_pr) closed without merging" ;;
          *) echo "PR #$(step_get "$m" health_pr)" ;; esac)" \
     "$sp" "$STEP_BUDGET" "$( (( nc > 0 )) && echo " (+$nc runs without a reported cost)")"
   deep_summary "$m"
@@ -97,7 +97,7 @@ checkpoint_tick() {
   fi
   mut gh issue edit "$c" -R "$REPO" --remove-label needs-you
   step_done "$m" "checkpoint #$c OK"
-  local t; t=$(step_tag_name "$m") && step_tag "$m" "$t"
+  local t; t=$(step_tag_name "$m") && release_tag "$m" "$t"
 }
 # step_done <m> <why>: the step is done (done_at: from now on, new open work or an open
 # checkpoint in it is the lead's, see step_stop_reason); its epic closes when its sub-issues are;
@@ -162,7 +162,7 @@ step_open_work() {
 checkpoint_back() {
   local m=$1 c; c=$(cur "$m" '.checkpoint.issue // empty')
   [ -z "$c" ] || mut gh issue edit "$c" -R "$REPO" --remove-label needs-you || true
-  step_set "$m" phase=idle health= health_pr= checkpoint_at= checkpoint_url=
+  step_set "$m" phase=idle health= health_pr= cleanup= checkpoint_at= checkpoint_url=
   feed_settle "checkpoint-$m" "new work"
   log "step $(step_title "$m"): new open work at its checkpoint ($(step_open_work "$m")); back to planning"
 }
@@ -192,11 +192,14 @@ step_tick() {
     feed_settle "step-stop-$m" "the stop is resolved"
   fi
   pre5_tick "$m"
+  lookahead_tick
   xblock_tick "$m"; budget_tick "$m"; notes_tick "$m"; cadence_tick "$m" "$go"
   ph=$(step_get "$m" phase)
   case $ph in
     needs-you) plan_retry "$m" ;;
     running)
+      # when the wave was first over: lookahead_held's measure of one wave's time
+      if wave_over "$m" && [ -z "$(step_get "$m" "w$(step_get "$m" wave)_end")" ]; then step_set "$m" "w$(step_get "$m" wave)_end=$(now)"; fi
       if wave_over "$m"; then step_set "$m" phase=idle; log "step $(step_title "$m"): wave $(step_get "$m" wave) is over"
       elif wave_rolls "$m"; then step_set "$m" phase=idle; log "step $(step_title "$m"): wave $(step_get "$m" wave) rolls on; planning the next one"; fi ;;
     # an accept that came after the wave was over lets a dependant start: the wave goes on
@@ -211,9 +214,13 @@ step_tick() {
   # every work issue closed: the step stays current (health-due) until its health pass starts
   [ "$ph" = idle ] && health_due "$m" && { step_set "$m" phase=health-due; ph=health-due; }
   case $ph in idle|planning|health-due) ;; *) return 0 ;; esac
+  # the health checklist is part of the deep review (#431): without one due, nothing runs
+  if health_due "$m" && ! deep_due "$m"; then step_set "$m" phase=health health=skipped; return 0; fi
   [ "$ph" = planning ] && [ -n "$(step_get "$m" planner_started)" ] && return 0
   (( go )) || return 0
-  if health_due "$m"; then if deep_due "$m"; then start_deep "$m"; else start_health "$m"; fi
-  else start_planner "$m" || { [ "$ph" = planning ] && [ -z "$(planner_issues "$1" | head -1)" ] && step_set "$m" phase=idle; }; fi
+  if health_due "$m"; then start_deep "$m"
+  else
+    lookahead_may_plan || return 0
+    start_planner "$m" || { [ "$ph" = planning ] && [ -z "$(planner_issues "$1" | head -1)" ] && step_set "$m" phase=idle; }; fi
   return 0
 }

@@ -143,7 +143,7 @@ finish_unit() {
     mut rm -f "$(qfile "$n")"
   fi
   is_step_run "$n" && health_labels_clear "$n"
-  step_unit_finished "$n" "$state" "$pr" "$body"
+  step_unit_finished "$n" "$state" "$pr" "$body" "$title"
   while read -r m l; do
     [ -n "$m" ] || continue
     grep -qw -- needs-you <<<"$(grep "^$m " <<<"$lbls")" && mut gh issue edit "$m" -R "$REPO" --remove-label needs-you

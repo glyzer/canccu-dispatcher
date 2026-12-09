@@ -89,33 +89,20 @@ start_packages() {
 # origin/$BASE_BRANCH, else the files of its merged PRs (read by the dispatcher, not the worker)
 step_files() {
   local t n; t=$(deep_base_tag "$1")
-  if [ -n "$t" ]; then guard 20 git -C "$CLONE" diff --name-only "$t" "origin/$BASE_BRANCH" 2>/dev/null; return 0; fi
+  if [ -n "$t" ] && ! step_passed "$1"; then guard 20 git -C "$CLONE" diff --name-only "$t" "origin/$BASE_BRANCH" 2>/dev/null; return 0; fi
   for n in $(awk -F '\t' '$7 == "merged" && $6 != "" { print $6 }' "$CANCCU_HOME/steps/$1.packages" 2>/dev/null); do
     ghj pr view "$n" -R "$REPO" --json files 2>/dev/null | jqr '.files[]?.path' 2>/dev/null
   done | sort -u
 }
-# health_prompt <m> <K>: the health pass of a finished step. It runs right after the deep review,
-# which read the step's whole diff: it gets the files to work on, never the diffs again.
+# health_prompt <m> <K>: a health pass started before #431, resumed without its session. No new
+# one starts: the deep review walks the checklist.
 health_prompt() {
   local m=$1 fs
   fs=$(step_files "$m" | grep . | head -300 | paste -sd, | sed 's/,/, /g')
   echo "You run the HEALTH PASS for $REPO step \"$(step_title "$m")\" in this worktree. Every issue of the step is closed; the files it changed: ${fs:-none recorded}. Work only on those files and the code right around them. The checklist, and nothing else: $HEALTH_CHECKLIST Change no behaviour. Create the branch $2 from origin/$BASE_BRANCH in this worktree and open one PR with the lines \`Package: health\`, \`Step: $(step_title "$m")\` and \`Risk: <normal|high> — <why>\` (high if you touched $HIGH_RISK_TEXT), and no \`Closes\` line. If nothing on the checklist needs changing, open no PR and end with the line \`Health: nothing to do\`. Keep that report short: the lead reads it, so name the files you changed and why, never the diff. ${WORKER_SKILLS:+$WORKER_SKILLS }$SKILL_RULES $(common_rules)"
 }
 
-# start_health <m>: the step's one health pass
-start_health() {
-  local m=$1 k="pkg-$1-health"
-  [ "$(step_get "$m" ny_kind)" != stop ] || return 1
-  step_blocked_to_start "$m" && return 1
-  take_slot "$k" || return 1
-  st_set "$k" pkg=health step="$m" health=1 members= branch="$k" risk=normal risk_reason="the health pass" exclusive=0
-  if ! run_worker "$k" "$(health_prompt "$m" "$k")" "$BUDGET_HEALTH"; then st_rm "$k"; return 1; fi
-  took_slot; new_cycle "$k"; step_key "$m" "$k"
-  step_set "$m" phase=health health=running
-  log "#$k started: the health pass of step $(step_title "$m")"
-}
-
-# health_nothing <K>: the health worker found nothing to change (no PR, "Health: nothing to do")
+# health_nothing <K>: a health run started before #431: its worker found nothing to change (no PR, "Health: nothing to do")
 health_nothing() {
   local k=$1 m; m=$(st_get "$k" step)
   step_set "$m" health=skipped

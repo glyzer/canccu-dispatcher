@@ -12,7 +12,7 @@ change a setting and the settings table are in [`config.md`](config.md); the rul
 | `TEST_TIER` | `targeted` | The test rule of worker prompts, fix rounds and the fix-check ([`hosts.md`](hosts.md#the-test-tier)): `targeted`, the touched areas' tests plus `tests/run repo`; `full`, the full suite once before ready. Other values: `targeted` |
 | `STEP_BUDGET` | `400` | USD per step: its planner, package, review, fix-check, answerer and health runs ([`steps.md`](steps.md)) |
 | `BUDGET_PLAN` | `60 10 30` | The planner of a step's wave |
-| `BUDGET_HEALTH` | `250 60 150` | The health pass at the end of a step |
+| `BUDGET_HEALTH` | `250 60 150` | Deprecated: no new health run starts (the deep review walks the checklist). Used only by one started before the upgrade |
 | `BUDGET_PACKAGE_MAX` | `600 200 360` | A package's work, resume and review budgets are the issue's times its issue count, each part capped by this |
 | `PACKAGE_LINES` | `1500` | The planner's size guide: changed lines per package |
 | `BUDGET_LINES` | `300` | Above 0: a package's work, resume and review budgets are multiplied by its planned changed lines over this (rounded up) when that is more than its issue count, still capped by `BUDGET_PACKAGE_MAX`; the planner then gives each package `lines` ([`packages.md`](packages.md#the-planner)). `0`: the issue count only |
@@ -22,6 +22,8 @@ change a setting and the settings table are in [`config.md`](config.md); the rul
 | `BUDGET_PACK` | `30 1 15` | The context pack run: turns, USD, minutes |
 | `PLAN_MODEL` | empty | The planner's model; empty: `MODEL` |
 | `WAVE_ROLLING` | `0` | `1`: the next wave is planned while this one runs, once no package of it waits to start and a run slot is free (`CAP`); `0`: the planner waits for the wave to be over ([`packages.md`](packages.md#waves)). Locked |
+| `VISIBLE_ACCEPT` | `wave` | `wave`: a step's user-visible PRs are accepted once per wave ([`merging.md`](merging.md#the-wave-accept)); `pr`: each on its own. Locked |
+| `LOOKAHEAD_WAVES` | `1` | Waves that may start past one that only waits on an accept, CI or the gate, the next milestone's too ([`steps.md`](steps.md#look-ahead)); `0`: none. Locked |
 | `REVIEW_MODEL` | empty | The full reviewer's model; empty: `MODEL` ([`reviews.md`](reviews.md), "Model by kind") |
 | `REVIEW_MODEL_LIGHT` | empty | The full reviewer's model for a light PR: every path docs, a test (`TEST_PATHS`) or a `LIGHT_REVIEW_PATHS` match, none gated; empty: `REVIEW_MODEL` ([`reviews.md`](reviews.md), "Model by kind") |
 | `PRE_PUSH_CMD` | empty | A quick check (lint, unit tests) that a worker worktree's pre-push hook runs on the changed files (as arguments and in `CANCCU_CHANGED_FILES`); a failure refuses the push and shows the last 80 lines; `--no-verify` is refused ([`engine.md`](engine.md#the-pre-push-check)); empty: off |
@@ -33,8 +35,8 @@ change a setting and the settings table are in [`config.md`](config.md); the rul
 | `FINDINGS_RECUR` | `3` | Merged PRs with findings of the same key (class + file) within `FINDINGS_RECUR_DAYS` days before the dispatcher files one issue `Recurring finding: <class> in <file>`, not `ready` ([`findings.md`](findings.md#recurring-findings)); `0`: never, and nothing is counted |
 | `FINDINGS_RECUR_DAYS` | `30` | The window, in days, `FINDINGS_RECUR` counts over |
 | `REVIEW_EFFORT_MAX` | empty | The highest effort of a full review and a fix-check on this machine: `low`, `medium` or `high`. It lowers, never raises, and has no exceptions: gated paths and agent configuration are capped too. `reviews/<pr>.effort` then says `(capped)`. Another value is said once in the log and ignored ([`reviews.md`](reviews.md), "Effort by risk") |
-| `HEALTH_MODEL` | empty | The health pass's model (its resumes too), for example a cheaper one; empty: `MODEL` ([`steps.md`](steps.md)) |
-| `HEALTH_EFFORT` | empty | The health pass's `--effort` (`low`, `medium`, `high`, `xhigh`, `max`); empty: none, the account's default effort, as for every other run. Another value is said once in the log and not passed |
+| `HEALTH_MODEL` | empty | Deprecated, as `BUDGET_HEALTH`: the model of a health run started before the upgrade; empty: `MODEL` ([`steps.md`](steps.md)) |
+| `HEALTH_EFFORT` | empty | Deprecated, as `BUDGET_HEALTH`: that run's `--effort` (`low`, `medium`, `high`, `xhigh`, `max`); empty: none, the account's default effort, as for every other run. Another value is said once in the log and not passed |
 | `STEP_DEEP_REVIEW` | `1` | `1`: a step whose work is done gets a deep review of its whole change before the health pass; its blocking findings become one polish issue ([`steps.md`](steps.md#deep-review-and-polish)) |
 | `DEEP_REVIEW_MODEL` | empty | The deep review's model; empty: `REVIEW_MODEL`, else `MODEL` |
 | `DEEP_REVIEW_EFFORT` | `medium` | The deep review's `--effort` (`low`, `medium`, `high`, `xhigh`, `max`), capped by `REVIEW_EFFORT_MAX` like every review. A host profile sets it by plan ([`hosts.md`](hosts.md)) |
