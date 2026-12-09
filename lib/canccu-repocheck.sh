@@ -58,15 +58,17 @@ _rc_md() {
 # nothing for a piece that is there. Only a missing line asks for a fix: unknown is what the
 # narrow token cannot read (variables, protection), a note what a repo may well have chosen.
 repo_check() {
-  local tree=$1 d=$RC_DOCS am f p n t rules="" ru="" prot="" pu="" pread=0 miss=""
-  if ! _rc_get api "repos/$REPO" --jq .allow_auto_merge; then
+  local tree=$1 d=$RC_DOCS am f p n t rules="" ru="" prot="" pu="" pread=0 miss="" pub=0
+  if ! _rc_get api "repos/$REPO" --jq '.allow_auto_merge, .private'; then
     # a rate limit says 403 too, and is no answer about the repo
     if [[ $(_rc_code) =~ ^(401|403|404)$ ]] && ! grep -qi 'rate limit' <<<"$RC_ERR"; then
       _rc missing "the repo $REPO is not reachable with this project's gh login: $d/reference/projects.md#a-narrow-token-per-project"
     else _rc_unknown repo; fi
     return 0
   fi
-  am=$RC_OUT
+  am=${RC_OUT%%$'\n'*}
+  # only a literal false is public: a missing answer must not ask a private repo for a policy
+  [ "${RC_OUT#*$'\n'}" = false ] && pub=1
 
   if [ -z "$REVIEWER_LOGIN" ]; then
     _rc missing "REVIEWER_LOGIN is not set ($(login_where)): $d/getting-started.md"
@@ -116,6 +118,14 @@ repo_check() {
     if [ -n "$pu$ru" ]; then RC_ERR=${pu:-$ru}; _rc_unknown "required $n"
     else _rc missing "the check $n is not required on $BASE_BRANCH: add it to a ruleset: $d/repo-contract.md"; fi
   done
+
+  # GitHub blocks pull_request_target in a public repo without an event policy for the gate's
+  # workflow: the check then never reports and nothing merges
+  if (( pub )); then
+    if _rc_get api "repos/$REPO/actions/policies" --jq ".policies[] | select(.name == \"$GP_NAME\") | .id"; then
+      [ -n "$RC_OUT" ] || _rc missing "no Actions event policy \"$GP_NAME\" on the public repo $REPO (GitHub blocks pull_request_target without it, so review-gate never reports): create it as an admin: $(gp_command "$REPO"): $d/repo-contract.md"
+    else _rc_unknown policy; fi
+  fi
 
   [ "$am" != false ] || _rc note "auto-merge is off: the dispatcher merges directly"
 
