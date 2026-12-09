@@ -27,7 +27,7 @@ ok "VISIBLE_ACCEPT=pr: the per-PR accept, as before" eq "$(cls)" "manual: users 
 cenv vis-sec "$WEB" security 101
 ok "a security issue keeps its per-PR accept" eq "$(cls)" "manual: users see it: web/page.html"
 cenv vis-manual "$WEB" manual-accept 101
-ok "manual-accept stays per PR" eq "$(cls)" "manual: the issue has manual-accept"
+ok "manual-accept stays per PR" eq "$(cls)" "manual: the issue says Accept: po"
 cenv vis-lone "$WEB" "" 101; state pkg-12-a members=101 branch=pkg-12-a phase=check pr=50
 ok "no step (no wave): per PR" eq "$(cls)" "manual: users see it: web/page.html"
 
@@ -41,7 +41,7 @@ ok "… the product owner's with VISIBLE_ACCEPT=pr" eq "$(lib owner_of pkg-12-a 
 cenv hosts-gh '[{"filename": "hosts/box"}, {"filename": ".github/x.yml"}]' "" 101 "GATED_PATHS='^(hosts|\\.github)/'"
 ok "… .github/ beside it wins" eq "$(cls)" "manual: changes .github/ (.github/x.yml)"
 cenv hosts-manual '[{"filename": "hosts/box"}]' manual-accept 101 "GATED_PATHS='^(hosts|\\.github)/'"
-ok "… so does manual-accept" eq "$(cls)" "manual: the issue has manual-accept"
+ok "… so does manual-accept" eq "$(cls)" "manual: the issue says Accept: po"
 
 cenv extra '[{"filename": "src/a.ts"}]' "" "101 200"
 ok "closing an issue outside the package: still an accept" eq "$(cls)" "manual: PR #50 closes 101 200, not the package's 101"
