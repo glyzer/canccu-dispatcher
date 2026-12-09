@@ -621,5 +621,35 @@ for st in "phase=checkpoint" "phase=health health=merged" "phase=health health=c
     eq "[$(sf budget_ny)] $(grep -cE 'issue edit 90 .*needs-you' "$FAKE/gh.log") $(cat "$CANCCU_HOME/feed.open" 2>/dev/null | grep -c hold-budget-12)" "[] 0 0"
 done
 
+# ---------------------------------------------------------------- a done step reopens (#440)
+
+# reopened: step 4 was done with a deep review read at h0; new ready work 105 joined it
+denv deep-reopen STEP_DEEP_REVIEW=1
+h0=$(rg rev-parse origin/main)
+cpi 95 CLOSED "4 Search" | jq -s . > "$FAKE/cps.json"
+{ issue 90 epic "" "4 Search"; issue 105 ready "" "4 Search"; } | issues
+printf 'phase=done\nhealth=merged\ndeep=merged\ndeep_head=%s\ndone_at=%s\ntitle=4 Search\nepic=90\ncheckpoint=95\n' "$h0" "$((NOW - 60))" > "$CANCCU_HOME/steps/12"
+dpass
+ok "reopen: new ready work in an untagged done step → not done any more, planned" \
+  eq "$(sf done_at)|$(sf deep)|$(sf deep_prev)|$(grep -c -- '--key plan-12' "$FAKE/worker.log")" "||$h0|1"
+echo more >> "$E/code/web/README.md"; rg commit -qam "the new work"; rg push -q origin HEAD:main 2>/dev/null; rg fetch -q origin
+{ issue 90 epic "" "4 Search"; } | issues
+jq -s . > "$FAKE/ms.json" < <(ms 12 "4 Search" 4 "$DESC"; ms 13 "5 Later")
+printf 'phase=idle\nhealth=\ndeep_prev=%s\ntitle=4 Search\nepic=90\ncheckpoint=95\n' "$h0" > "$CANCCU_HOME/steps/12"
+dpass
+p=$(grep -- '--key pkg-12-deep' "$FAKE/worker.log")
+ok "… once it is merged, the deep review reads from the last reviewed head only" \
+  eq "$(grep -cF "from the head $h0 of the step's earlier deep review (git diff $h0..<head>) up to" <<<"$p") $(sf deep_prev)|" "1 |"
+
+# a tagged done step: the new work is a stop that names the way out
+denv deep-tagged STEP_DEEP_REVIEW=1 "STEP_TAG='step-{n}'"
+rg tag step-4; rg push -q origin refs/tags/step-4 2>/dev/null
+cpi 95 CLOSED "4 Search" | jq -s . > "$FAKE/cps.json"
+{ issue 90 epic "" "4 Search"; issue 105 ready "" "4 Search"; } | issues
+printf 'phase=done\nhealth=merged\ndeep=merged\ndone_at=%s\ntitle=4 Search\nepic=90\ncheckpoint=95\n' "$((NOW - 60))" > "$CANCCU_HOME/steps/12"
+dpass
+ok "tagged done step with new ready work → a stop for a new milestone, not reopened" \
+  eq "$(sf phase) $(grep -c '^issue comment 90 .*use a new milestone: the step was done and is tagged, and has new open work: #105' "$FAKE/gh.log") $(sf done_at | grep -c .)" "needs-you 1 1"
+
 echo "canccu-deep tests: $npass passed, $nfail failed"
 (( nfail == 0 ))

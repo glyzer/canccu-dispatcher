@@ -251,8 +251,9 @@ case " $a " in *" diff -U0 "*) exit 128 ;; esac
 # --count: $FAKE/behind), its commits (log --oneline: $FAKE/gitlog) and their diff stat (diff --stat:
 # $FAKE/diffstat); $FAKE/merge-conflict: a merge
 # of main fails, and diff --diff-filter=U lists that file's lines as the conflicting paths;
-# $FAKE/dirty: status --porcelain prints it; $FAKE/push-fail: a push is rejected
+# $FAKE/tags: the tags (words) ls-remote --tags finds on origin; $FAKE/dirty: status --porcelain prints it; $FAKE/push-fail: a push is rejected
 case " $a " in
+  *" ls-remote --tags "*) for t in $(cat "$FAKE/tags" 2>/dev/null); do case " $a " in *" refs/tags/$t "*) printf 'aaaa\trefs/tags/%s\n' "$t" ;; esac; done ;;
   *" status --porcelain "*) [ -e "$FAKE/dirty" ] && cat "$FAKE/dirty" ;;
   *" push origin HEAD:"*) [ -e "$FAKE/push-fail" ] && { echo "remote: rejected by a pre-receive hook" >&2; exit 1; } ;;
   *" branch --show-current "*) [ -e "$FAKE/branch" ] && cat "$FAKE/branch" ;;

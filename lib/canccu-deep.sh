@@ -112,12 +112,15 @@ start_deep() {
   deep_wt_reset "$k" || return 1
   mut rm -f "$(deep_saved "$m" "$r")"
   base=${2:-$(deep_base "$m")}
+  # a reopened step's review covers the new range only (step_reopen_check)
+  [ -n "${2:-}" ] || [ -n "$r" ] || [ -z "$(step_get "$m" deep_prev)" ] ||
+    base="the head $(step_get "$m" deep_prev) of the step's earlier deep review (git diff $(step_get "$m" deep_prev)..<head>)"
   st_set "$k" pkg=deep step="$m" deep=1 members= branch="$(deep_branch "$m" "$r")" risk=low risk_reason="the step's deep-review report" exclusive=0 \
     deep_base="$(oneline 600 "$base")" round="$r"
   if ! run_worker "$k" "$(deep_prompt "$m" "$(deep_branch "$m" "$r")" "$base" "$head" "$r")" "$BUDGET_DEEP_REVIEW" deep --fresh; then st_rm "$k"; return 1; fi
   took_slot; new_cycle "$k"; step_key "$m" "$k"
   if [ -n "$r" ]; then step_set "$m" round="$r" round_phase=deep round_head="$head" round_pr= round_blocking= round_polish= round_cp_at=
-  else step_set "$m" phase=deep deep=running deep_head="$head" deep_pr= deep_blocking= polish=; fi
+  else step_set "$m" phase=deep deep=running deep_head="$head" deep_pr= deep_blocking= polish= deep_prev=; fi
   log "#$k started: the deep review of step $(step_title "$m")"
 }
 

@@ -110,6 +110,15 @@ planner plans that work like any. Once it is closed, the checkpoint comes
 again, with a fresh summary; the deep review is not redone. Logged: `step <title>: new open work
 at its checkpoint (#a, #b); back to planning`.
 
+**New work in a done step** (#440). An open `ready` work issue added to a step that is done
+(Parallel tracks too) reopens it: `done_at` and the health pass go, the step is `idle` and the
+planner plans the work like any. Logged, with an `info` feed line (`step-reopened`): `step <title>:
+reopened for new work (#a, #b)`. Once that work is merged, the health pass and the checkpoint (if it
+has one) come again, and the deep review reads only the new range, from the head the last one read.
+Not `ready`: no stop and no planning; the issue waits under "Waiting for the product owner". Still a
+stop: an open checkpoint, and a step whose tag (`STEP_TAG`) is on origin: the work waits under
+`needs-you` with "use a new milestone".
+
 **Step tag.** With `STEP_TAG` set (locked: a tag push can start a release workflow; the default
 `step-{n}`, `{n}` as above), the checkpoint OK fetches, tags `origin/main`'s head and pushes the
 tag with the project's own login, as a merge of main is pushed. An existing tag is never moved.

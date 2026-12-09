@@ -110,10 +110,11 @@ status() { PATH="$fb:$PATH" CANCCU_WORKER="$fb/worker" COLUMNS=200 "$root/bin/ca
 # ny_lines: what canccu-status lists under "needs you:"
 ny_lines() { status | awk '/^needs you:/ { f = 1; next } /^[^ ]/ { f = 0 } f'; }
 asks() { awk -F '\t' -v k="$1" '$4 == "ask" && $5 == k' "$CANCCU_HOME/events" 2>/dev/null; }
-# done_step <name>: step 12 was done, has no epic or checkpoint, and #101 joined it
+# done_step <name>: step 12 was done and tagged, has no epic or checkpoint, and #101 joined it
 done_step() {
   senv "$1" 1
   echo '[]' > "$FAKE/cps.json"; issue 101 ready "" "3 Events" | issues
+  echo "step-3 step-12" > "$FAKE/tags"
   mkdir -p "$CANCCU_HOME/steps"; printf 'phase=done\ndone_at=%s\ntitle=3 Events\n' "$((NOW - 3600))" > "$CANCCU_HOME/steps/12"
 }
 
@@ -121,11 +122,11 @@ done_step stop-noissue
 dispatch --once
 ny=$(asks needs-you)
 ok "stop, no issue (#401): one feed ask for the product owner, with the reason" \
-  eq "$(cut -f3,8,9 <<<"$ny")" "po	https://github.com/example-org/web/milestone/12	step 3 Events stopped: the step was done and has new open work: #101"
+  eq "$(cut -f3,8,9 <<<"$ny")" "po	https://github.com/example-org/web/milestone/12	step 3 Events stopped: use a new milestone: the step was done and is tagged, and has new open work: #101"
 dispatch --once
 ok "… written once" eq "$(asks needs-you | wc -l)" 1
 ok "… canccu-status lists it under needs you, with the reason" \
-  grep -q '^  step 3 Events · the step was done and has new open work: #101' <<<"$(ny_lines)"
+  grep -q '^  step 3 Events · use a new milestone: the step was done and is tagged, and has new open work: #101' <<<"$(ny_lines)"
 echo -n | issues
 dispatch --once
 ok "… the stop resolved: the ask is settled" \
@@ -139,7 +140,7 @@ done_step stop-long
 dispatch --once
 t=$(asks needs-you | cut -f9)
 ok "stop ask (#415): a long title, the reason and #101 survive within 200" \
-  eq "$(grep -c 'stopped: the step was done and has new open work: #101$' <<<"$t") $(LC_ALL=C; echo $(( ${#t} <= 200 )))" "1 1"
+  eq "$(grep -c 'stopped: use a new milestone: the step was done and is tagged, and has new open work: #101$' <<<"$t") $(LC_ALL=C; echo $(( ${#t} <= 200 )))" "1 1"
 
 # the room is in bytes: a title of multi-byte characters must be cut in bytes too
 LT="3 Gate — stop — $(printf 'é%.0s' {1..190})"
@@ -148,12 +149,12 @@ done_step stop-utf8
 LC_ALL=C.UTF-8 dispatch --once
 t=$(asks needs-you | cut -f9)
 ok "stop ask (#415): a non-ASCII long title leaves the reason and #101" \
-  eq "$(grep -c 'stopped: the step was done and has new open work: #101$' <<<"$t") $(LC_ALL=C; echo $(( ${#t} <= 200 )))" "1 1"
+  eq "$(grep -c 'stopped: use a new milestone: the step was done and is tagged, and has new open work: #101$' <<<"$t") $(LC_ALL=C; echo $(( ${#t} <= 200 )))" "1 1"
 ok "… and no character is split" iconv -f UTF-8 -t UTF-8 -o /dev/null <<<"$t"
 
 # a step stopped before the dispatcher had this ask gets it on the next pass
 done_step stop-noissue-old
-printf 'phase=needs-you\nny_kind=stop\nny_from=done\nny_reason=the step was done and has new open work: #101\ndone_at=%s\ntitle=3 Events\n' "$((NOW - 3600))" > "$CANCCU_HOME/steps/12"
+printf 'phase=needs-you\nny_kind=stop\nny_from=done\nny_reason=use a new milestone: the step was done and is tagged, and has new open work: #101\ndone_at=%s\ntitle=3 Events\n' "$((NOW - 3600))" > "$CANCCU_HOME/steps/12"
 dispatch --once
 ok "stop, no issue (#401): a step already stopped gets its ask" eq "$(asks needs-you | wc -l)" 1
 
