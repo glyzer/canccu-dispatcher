@@ -101,7 +101,7 @@ pkgpr pkg-closed-member "101 103"
 ok "packages: a member closed by hand: the Closes set still matches" eq "$(lf classify 50 pkg-12-auth)" auto
 ok "… and the package still runs (open)" lf unit_open pkg-12-auth
 json i103.json '{"labels": [{"name": "manual-accept"}]}'
-ok "packages: manual-accept on any member → manual" eq "$(lf classify 50 pkg-12-auth)" "manual: the issue has manual-accept"
+ok "packages: manual-accept on any member → manual" eq "$(lf classify 50 pkg-12-auth)" "manual: the issue says Accept: po"
 
 pkgpr pkg-review "101 103"
 out=$(lf review_prompt 50 pkg-12-auth "$HA" /tmp/f high)
@@ -151,7 +151,7 @@ ok "… before the manual-accept label" eq "$(uv web/pages/a.tsx "" manual-accep
 ok "… TEST_PATHS is the project's" eq "$(lib eval "USER_VISIBLE_PATHS='^docs/briefs/'; TEST_PATHS='^docs/briefs/drafts/'; classify_pure docs/briefs/drafts/x.md '' '' '' example-org/web 0")" auto
 ok "… a pattern grep refuses waits" eq "$(lib eval "USER_VISIBLE_PATHS='(web'; classify_pure src/a.ts '' '' '' example-org/web 0")" "manual: users see it: USER_VISIBLE_PATHS is not a valid pattern"
 ok "… a TEST_PATHS grep refuses: no path counts as a test" eq "$(lib eval "USER_VISIBLE_PATHS='^web/'; TEST_PATHS='(t'; classify_pure web/tests/a.ts '' '' '' example-org/web 0")" "manual: users see it: web/tests/a.ts"
-ok "USER_VISIBLE_PATHS empty: the answers of today" eq "$(c web/pages/a.tsx "" "" "" example-org/web 0) | $(c web/pages/a.tsx "" manual-accept "" example-org/web 0) | $(c web/pages/a.tsx "" "" "" example-org/web 0 "high (plan)")" "auto | manual: the issue has manual-accept | manual: risk high (plan)"
+ok "USER_VISIBLE_PATHS empty: the answers of today" eq "$(c web/pages/a.tsx "" "" "" example-org/web 0) | $(c web/pages/a.tsx "" manual-accept "" example-org/web 0) | $(c web/pages/a.tsx "" "" "" example-org/web 0 "high (plan)")" "auto | manual: the issue says Accept: po | manual: risk high (plan)"
 
 # ---------------------------------------------------------------- the owner of a waiting item (#70)
 
@@ -179,7 +179,7 @@ ok "… plan tier → po, whatever LEADER_ACCEPTS* say (rule 5)" eq "$(ow 5 acce
 ok "… LEADER_ACCEPTS=none: plan tier → po" eq "$(ow 5 accept "LEADER=on LEADER_ACCEPTS=none")" po
 rows=""
 for r in "manual: changes agent config (CLAUDE.md)" "manual: changes a gated path (a/infra/x)" "manual: changes .github/ (.github/x.yml)" \
-         "manual: maintainer accept: breaking contract" "manual: the issue has manual-accept"; do
+         "manual: maintainer accept: breaking contract" "manual: the issue says Accept: po"; do
   rsn 5 "$r"; rows+="$(ow 5 accept "$L LEADER_ACCEPTS_HIGH_RISK=1") "
 done
 ok "… gated, agent config, <dir>/, maintainer accept, manual-accept → po" eq "$rows" "po po po po po "
@@ -213,8 +213,8 @@ jq '.state = "MERGED" | .body = "Follow-up: a later thing"' "$FAKE/pr50.json" > 
 mkdir -p "$CANCCU_HOME/steps" "$WORKERS_DIR/worktrees/web/pkg-12-auth/.git"; printf 'title=3 Events\n' > "$CANCCU_HOME/steps/12"
 dispatch --once
 ok "packages: all members closed and the PR merged → finished: the state goes" test ! -e "$CANCCU_HOME/state/pkg-12-auth"
-ok "… in-progress off every member, needs-you too" \
-  eq "$(grep -cE '^issue edit (101 -R example-org/web --remove-label in-progress|103 -R example-org/web --remove-label (in-progress|needs-you))' "$FAKE/gh.log")" 3
+ok "… needs-you off the member that has it, nothing else" \
+  eq "$(grep -cE '^issue edit 10[13] -R example-org/web --remove-label' "$FAKE/gh.log") $(grep -c '^issue edit 103 -R example-org/web --remove-label needs-you$' "$FAKE/gh.log")" "1 1"
 ok "… its worktree removed" grep -qF "worktree remove --force $WORKERS_DIR/worktrees/web/pkg-12-auth" "$FAKE/git.log"
 ok "… one line in the step's packages" eq "$(cut -f1,2,4,6,7 "$CANCCU_HOME/steps/12.packages" | tr '\t' '|')" "pkg-12-auth|auth|101 103|50|merged"
 ok "… its notes kept" grep -q 'a later thing' "$CANCCU_HOME/steps/12.notes"

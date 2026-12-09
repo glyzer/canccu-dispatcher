@@ -27,15 +27,15 @@ common_rules() {
 # start_package <m> <name> <issues "a b"> <risk> <reason> [planned lines]: claim the package's issues
 # and start its worker
 start_package() {
-  local m=$1 nm=$2 is=$3 k br c=0 i n budget rc p="" pl=()
+  local m=$1 nm=$2 is=$3 k br c=0 i n budget rc p=""
   # every issue is checked against GitHub here, whatever the plan says: only the dispatcher's
   # rule (eligible_issue) lets an issue be built
   for i in $is; do eligible_issue "$m" "$i" || { log "step $(step_title "$m"): package $nm not started: #$i is not an eligible issue of the step"; return 2; }; done
   k=$(package_key "$m" "$nm" "$is")
   if is_pkg "$k"; then br=$k; else br="$k-$(slug "$(jqr --argjson n "$k" '.[] | select(.number == $n) | .title' <<<"$ISSUES")")"; fi
   for i in $is; do is_exclusive "$i" && c=1; done
-  # plan-ok on its issues: their plan PR merged (plan_back); the build executes that plan
-  for i in $is; do has_label "$i" plan-ok && p=1 pl=(--remove-label plan-ok); done
+  # an approved plan on its issues: their plan PR merged (plan_back); the build executes that plan
+  for i in $is; do { planok_held "$i" || has_label "$i" plan-ok; } && p=1; done
   st_set "$k" plan_ok=$p pkg="$nm" step="$m" wave="$(step_get "$m" wave)" members="$is" branch="$br" risk="$4" risk_reason="$(oneline 200 "$5")" exclusive=$c \
     plan_lines="$( [[ ${6:-} =~ ^[1-9][0-9]*$ ]] && echo "$6")"
   n=$(budget_factor "$k"); budget=$(pkg_budget "$BUDGET_WORK" "$n")
@@ -43,7 +43,8 @@ start_package() {
   PACK_MODEL=$CONTEXT_PACK_MODEL PACK_PROMPT=$( [ -z "$CONTEXT_PACK_MODEL" ] || pack_prompt "$k") \
     run_worker "$k" "$(package_prompt "$k")" "$budget" || { rc=$?; st_rm "$k"; (( rc == SLOT_REFUSED )) && return "$rc"; return 1; }
   took_slot
-  edit_members "$k" --add-label in-progress --remove-label ready --add-assignee "$USER_LOGIN" "${pl[@]}"
+  edit_members "$k" --remove-label ready --add-assignee "$USER_LOGIN"
+  for i in $is; do planok_clear "$i"; forgot_clear "$i"; done
   new_cycle "$k"; step_key "$m" "$k"
   log "#$k started: package $nm (${is// /, }; $4 risk) of step $(step_title "$m")"
 }

@@ -4,7 +4,7 @@
 # claim_warning): the dispatcher claim, one dispatcher per repo across hosts (docs/hosts.md,
 # "The dispatcher claim").
 #
-# The claim is the body of the repo's lowest-numbered open issue labelled dispatcher-claim: a
+# The claim is the body of the repo's lowest-numbered open issue titled "Dispatcher claim" by USER_LOGIN: a
 # marker, then "host: <id>", "label: <HOST_LABEL>" and "at: <UTC time>" lines. Only the body is
 # ever edited (an edit notifies no watcher; a comment would), so it needs Issues write and
 # nothing more. A released claim has an empty host. $CANCCU_HOME/claim caches what the last pass
@@ -18,6 +18,7 @@ CLAIM_ISSUE="" CLAIM_HOST="" CLAIM_HLABEL="" CLAIM_AT=""
 # canccu-init calls claim_warning before canccu-common.sh is loaded: jq unguarded, and the clock
 # (CANCCU_NOW too, as now() reads it) and iso_epoch of its own
 _claim_jq() { if declare -F guard >/dev/null; then guard 20 jq "$@"; else jq "$@"; fi; }
+declare -F ghj >/dev/null || ghj() { timeout 30 gh "$@"; }
 declare -F now >/dev/null || now() { echo "${CANCCU_NOW:-$(date +%s)}"; }
 declare -F iso_epoch >/dev/null || iso_epoch() { [ -n "$1" ] && date -u -d "$1" +%s 2>/dev/null; return 0; }
 
@@ -51,11 +52,28 @@ claim_parse() {
   CLAIM_AT=$(iso_epoch "$at")
   return 0
 }
+# claim_list <repo> <login>: the open claim issues as [{number, body}]: the login's own with the
+# title and the marker; one with the old label (read for one release); and, since the search lags a
+# new issue, the one this host saw last
+claim_list() {
+  local j s c own='select((.author.login // "") == $u and .title == $t and (.body // "" | contains($m)))'
+  j=$(ghj issue list -R "$1" -s open -l "$CLAIM_LABEL" -L 20 --json number,body) || return 1
+  s=$(ghj issue list -R "$1" -s open --search "\"$CLAIM_TITLE\" in:title" -L 50 --json number,title,body,author) || return 1
+  s=$(_claim_jq -c --arg u "$2" --arg t "$CLAIM_TITLE" --arg m "$CLAIM_MARK" "[.[] | $own | {number, body}]" <<<"$s") || return 1
+  j=$(_claim_jq -cs 'add | unique_by(.number)' <<<"$j$s") || return 1
+  c=""; ! declare -F claim_get >/dev/null || [ -z "${CANCCU_HOME:-}" ] || c=$(claim_get issue)
+  if [ "$j" = "[]" ] && [[ $c =~ ^[0-9]+$ ]]; then
+    s=$(ghj issue view "$c" -R "$1" --json number,title,body,author,state 2>/dev/null) &&
+      j=$(_claim_jq -c --arg u "$2" --arg t "$CLAIM_TITLE" --arg m "$CLAIM_MARK" "[select(.state == \"OPEN\") | $own | {number, body}]" <<<"$s") || j="[]"
+    [ -n "$j" ] || j="[]"
+  fi
+  printf '%s' "$j"
+}
 # claim_read [<new issue> <host>]: the claim as GitHub has it now; 1 on a gh error. GitHub lists a
 # new issue a few seconds late: the claim issue this pass created counts as listed, with its body.
 claim_read() {
   local j
-  j=$(ghj issue list -R "$REPO" -s open -l "$CLAIM_LABEL" -L 20 --json number,body) || return 1
+  j=$(claim_list "$REPO" "${USER_LOGIN:-}") || return 1
   # only when the list shows no claim issue at all: with another listed, the lowest number wins
   if [ -n "${1:-}" ] && [ "$(_claim_jq 'length' <<<"$j")" = 0 ]; then
     j=$(_claim_jq -c --argjson n "$1" --arg b "host: $2"$'\n'"at: $(iso "$(now)")" \
@@ -87,25 +105,20 @@ claim_write() {
   rm -f "$f"
   return "$rc"
 }
-# claim_create <host>: a new claim issue, pinned (a failed pin only warns: the label finds it);
+# claim_create <host>: a new claim issue, pinned (a failed pin only warns: its title finds it);
 # CLAIM_NEW is its number
 claim_create() {
   local f rc
   CLAIM_NEW=""
   f=$(claim_body_file "$1") || return 1
-  mut_out gh issue create -R "$REPO" --title "$CLAIM_TITLE" --label "$CLAIM_LABEL" --body-file "$f"; rc=$?
-  # a repo without the label (ensure_labels runs once at startup and a rate limit skips it): create
-  # it, then try once more
-  if (( rc != 0 )) && ! (( CANCCU_DRY )) && mut gh label create "$CLAIM_LABEL" -R "$REPO" >/dev/null 2>&1; then
-    mut_out gh issue create -R "$REPO" --title "$CLAIM_TITLE" --label "$CLAIM_LABEL" --body-file "$f"; rc=$?
-  fi
+  mut_out gh issue create -R "$REPO" --title "$CLAIM_TITLE" --body-file "$f"; rc=$?
   rm -f "$f"
   (( rc == 0 )) || return 1
   (( CANCCU_DRY )) && return 0
   CLAIM_NEW=$(grep -oE '/issues/[0-9]+' <<<"$MUT_OUT" | tail -1); CLAIM_NEW=${CLAIM_NEW##*/}
   log "claim: created #${CLAIM_NEW:-?} ($CLAIM_TITLE) for this host"
   [ -n "$CLAIM_NEW" ] && { mut gh issue pin "$CLAIM_NEW" -R "$REPO" >/dev/null ||
-    warn_once claim-pin "could not pin the claim issue #$CLAIM_NEW; pin it by hand (the label finds it anyway)"; }
+    warn_once claim-pin "could not pin the claim issue #$CLAIM_NEW; pin it by hand (its title finds it anyway)"; }
   return 0
 }
 
@@ -219,11 +232,11 @@ claim_text() {
   esac
 }
 
-# claim_warning <repo>: canccu-init's warning for a repo another host holds a fresh claim on;
+# claim_warning <repo> <login>: canccu-init's warning for a repo another host holds a fresh claim on;
 # nothing otherwise, a gh error included (init never refuses for it)
 claim_warning() {
   local j id
-  j=$(timeout 30 gh issue list -R "$1" -s open -l "$CLAIM_LABEL" -L 20 --json number,body 2>/dev/null) || return 0
+  j=$(claim_list "$1" "${2:-}" 2>/dev/null) || return 0
   claim_parse "$j" && [ -n "$CLAIM_ISSUE" ] || return 0
   { read -r id < "$CANCCU_ROOT/host-id"; } 2>/dev/null
   [ "$CLAIM_HOST" = "${id:-}" ] && return 0

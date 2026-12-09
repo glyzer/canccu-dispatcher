@@ -373,7 +373,7 @@ route 'api repos/example-org/web/issues/106/dependencies/blocked_by' deps106.jso
 wave 1 "$P2"; state pkg-12-a pkg=a step=12 wave=1 "members=101 103" branch=pkg-12-a phase=needs-you
 mkdir -p "$CANCCU_HOME/blocked"; : > "$CANCCU_HOME/blocked/106"   # the dispatcher's own labels
 dispatch --once
-ok "waves: an issue unblocked mid-step (blockers closed, no merge) → ready" has gh.log "issue edit 106 -R example-org/web --remove-label blocked --add-label ready"
+ok "waves: an issue unblocked mid-step (blockers closed, no merge) → ready" has gh.log "issue edit 106 -R example-org/web --add-label ready"
 ok "… and the next wave's planner includes it (not #104: it waits for its needs-you dependency)" eq "$(plans) $(pissues)" "1 #106"
 
 senv waves-idle 0
@@ -418,11 +418,11 @@ ok "health (#431): every work issue closed → no health run of its own" \
   eq "$(grep -c -- '--key pkg-12-health' "$FAKE/worker.log") $(sed -n 's/^phase=//p' "$CANCCU_HOME/steps/12")" "0 health"
 dispatch --once
 ok "health: skipped, then the checkpoint: needs-you and the summary" \
-  eq "$(sed -n 's/^health=//p' "$CANCCU_HOME/steps/12") $(grep -c '^issue edit 95 -R example-org/web --add-label needs-you' "$FAKE/gh.log") $(grep -c '^issue comment 95 .*Checkpoint.*Label this issue `checkpoint-ok`' "$FAKE/gh.log")" "skipped 1 1"
+  eq "$(sed -n 's/^health=//p' "$CANCCU_HOME/steps/12") $(grep -c '^issue edit 95 -R example-org/web --add-label needs-you' "$FAKE/gh.log") $(grep -c '^issue comment 95 .*Checkpoint.*Label this issue `accepted`' "$FAKE/gh.log")" "skipped 1 1"
 ok "… the summary comment's link is kept for the monitor" \
   eq "$(sed -n 's/^checkpoint_url=//p' "$CANCCU_HOME/steps/12")" "https://github.com/example-org/web/issues/95#issuecomment-95"
 ok "… the dispatcher's checkpoint line ends with it" \
-  grep -qE 'step 3 Events: checkpoint #95 waits for checkpoint-ok · https://github.com/example-org/web/issues/95#issuecomment-95$' "$E/out"
+  grep -qE 'step 3 Events: checkpoint #95 waits for accepted · https://github.com/example-org/web/issues/95#issuecomment-95$' "$E/out"
 ok "… a dry run's would: line for the summary goes to stdout, as mut's do" \
   grep -q '^  would: gh issue comment 95 -R example-org/web ' <<<"$(CANCCU_DRY=1 lib comment_issue_url 95 x)"
 senv health-old 3
@@ -445,20 +445,20 @@ cpenv cp-wait
 dispatch --once
 ok "checkpoint: the next step's packages and planner do not start while it waits" not grep -q -- '--key plan-13' "$FAKE/worker.log"
 ok "checkpoint: the fast lane still runs during the pause" started 5
-cpenv cp-ok checkpoint-ok
-json ev95.json "$(jq -n --arg t 2030-11-05T13:00:00Z '[{event: "labeled", label: {name: "checkpoint-ok"}, actor: {login: "octo"}, created_at: $t}]')"
+cpenv cp-ok accepted
+json ev95.json "$(jq -n --arg t 2030-11-05T13:00:00Z '[{event: "labeled", label: {name: "accepted"}, actor: {login: "octo"}, created_at: $t}]')"
 route 'api --paginate repos/example-org/web/issues/95/events' ev95.json
 dispatch --once
-ok "checkpoint: checkpoint-ok by the user → closed by the dispatcher, the step done" \
+ok "checkpoint: accepted by the user → closed by the dispatcher, the step done" \
   eq "$(grep -c '^issue close 95 ' "$FAKE/gh.log") $(sed -n 's/^phase=//p' "$CANCCU_HOME/steps/12")" "1 done"
-cpi 95 CLOSED "3 Events" checkpoint-ok | jq -s . > "$FAKE/cps.json"
+cpi 95 CLOSED "3 Events" accepted | jq -s . > "$FAKE/cps.json"
 dispatch --once
 ok "… and the next step is current: its planner starts" grep -q -- '--key plan-13' "$FAKE/worker.log"
-cpenv cp-other checkpoint-ok
-json ev95.json "$(jq -n --arg t 2030-11-05T13:00:00Z '[{event: "labeled", label: {name: "checkpoint-ok"}, actor: {login: "someone"}, created_at: $t}]')"
+cpenv cp-other accepted
+json ev95.json "$(jq -n --arg t 2030-11-05T13:00:00Z '[{event: "labeled", label: {name: "accepted"}, actor: {login: "someone"}, created_at: $t}]')"
 route 'api --paginate repos/example-org/web/issues/95/events' ev95.json
 dispatch --once
-ok "checkpoint: checkpoint-ok added by another login → ignored" eq "$(grep -c '^issue close 95 ' "$FAKE/gh.log") $(sed -n 's/^phase=//p' "$CANCCU_HOME/steps/12")" "0 checkpoint"
+ok "checkpoint: accepted added by another login → ignored" eq "$(grep -c '^issue close 95 ' "$FAKE/gh.log") $(sed -n 's/^phase=//p' "$CANCCU_HOME/steps/12")" "0 checkpoint"
 # new work filed in the step while it waits ("not yet, polish these first", #243): back to planning
 cpenv cp-new
 { issue 90 epic "" "3 Events"; issue 106 ready "" "3 Events"; issue 95 checkpoint,needs-you "" "3 Events"; } | issues
@@ -468,14 +468,14 @@ ok "… the health pass and the summary are to come again" \
   eq "$(sed -n 's/^health=//p; s/^checkpoint_at=//p' "$CANCCU_HOME/steps/12" | grep -c .)" 0
 ok "… the checkpoint's needs-you goes" grep -q '^issue edit 95 -R example-org/web --remove-label needs-you' "$FAKE/gh.log"
 ok "… logged" grep -qF 'step 3 Events: new open work at its checkpoint (#106); back to planning' "$CANCCU_HOME/dispatch.log"
-# the checkpoint waiting for checkpoint-ok is the product owner's: its own ping (canccu
+# the checkpoint waiting for accepted is the product owner's: its own ping (canccu
 # PING_KINDS has checkpoint), on the checkpoint, linking the summary comment
-CPLINE='@octo For the product owner: this checkpoint waits for your `checkpoint-ok`: read the summary (https://github.com/example-org/web/issues/95#issuecomment-95), then label this issue `checkpoint-ok`, or close it.'
+CPLINE='@octo For the product owner: this checkpoint waits for your `accepted`: read the summary (https://github.com/example-org/web/issues/95#issuecomment-95), then label this issue `accepted`, or close it.'
 cpenv cp-ping
 { issue 90 epic "" "3 Events"; issue 95 checkpoint,needs-you "" "3 Events"; } | issues
 echo 'checkpoint_url=https://github.com/example-org/web/issues/95#issuecomment-95' >> "$CANCCU_HOME/steps/12"
 dispatch --once
-ok "checkpoint waiting for checkpoint-ok → one ping, on the checkpoint" eq "$(grep -c '^issue comment 95 -R example-org/web --body @octo' "$FAKE/gh.log")" 1
+ok "checkpoint waiting for accepted → one ping, on the checkpoint" eq "$(grep -c '^issue comment 95 -R example-org/web --body @octo' "$FAKE/gh.log")" 1
 ok "… its own line, linking the summary comment" has gh.log "issue comment 95 -R example-org/web --body $CPLINE"
 ok "… nothing else pinged" eq "$(grep -c '^issue comment .* --body @octo' "$FAKE/gh.log")" 1
 ok "… recorded as checkpoint" eq "$(cat "$CANCCU_HOME/pings/95" 2>/dev/null)" checkpoint
@@ -485,13 +485,13 @@ cpenv cp-ping-nolabel
 { issue 90 epic "" "3 Events"; issue 95 checkpoint "" "3 Events"; } | issues
 dispatch --once
 ok "checkpoint: its needs-you label did not land → pinged all the same; no summary link: \"above\"" \
-  has gh.log 'issue comment 95 -R example-org/web --body @octo For the product owner: this checkpoint waits for your `checkpoint-ok`: read the summary above, then label'
-cpenv cp-ping-ok checkpoint-ok
-{ issue 90 epic "" "3 Events"; issue 95 checkpoint,needs-you,checkpoint-ok "" "3 Events"; } | issues
-json ev95.json "$(jq -n --arg t 2030-11-05T13:00:00Z '[{event: "labeled", label: {name: "checkpoint-ok"}, actor: {login: "octo"}, created_at: $t}]')"
+  has gh.log 'issue comment 95 -R example-org/web --body @octo For the product owner: this checkpoint waits for your `accepted`: read the summary above, then label'
+cpenv cp-ping-ok accepted
+{ issue 90 epic "" "3 Events"; issue 95 checkpoint,needs-you,accepted "" "3 Events"; } | issues
+json ev95.json "$(jq -n --arg t 2030-11-05T13:00:00Z '[{event: "labeled", label: {name: "accepted"}, actor: {login: "octo"}, created_at: $t}]')"
 route 'api --paginate repos/example-org/web/issues/95/events' ev95.json
 dispatch --once
-ok "checkpoint already labelled checkpoint-ok: no ping (this pass acts on it)" \
+ok "checkpoint already labelled accepted: no ping (this pass acts on it)" \
   eq "$(grep -c '^issue comment 95 -R example-org/web --body @octo' "$FAKE/gh.log") $(test -e "$CANCCU_HOME/pings/95"; echo $?)" "0 1"
 cpenv cp-ping-done
 { issue 90 epic "" "3 Events"; issue 95 checkpoint,needs-you "" "3 Events"; } | issues
@@ -499,21 +499,21 @@ sed -i 's/^phase=.*/phase=done/' "$CANCCU_HOME/steps/12"
 dispatch --once
 ok "a checkpoint whose step is not waiting on it: the plain needs-you (not a canccu kind: no ping)" \
   eq "$(grep -c '^issue comment 95 -R example-org/web --body @octo' "$FAKE/gh.log")" 0
-# review of #76, finding 1: a checkpoint-ok the dispatcher ignores (another login, or added before
+# review of #76, finding 1: a accepted the dispatcher ignores (another login, or added before
 # the summary) leaves the step waiting: the checkpoint still pings
-cpenv cp-ping-ok-other checkpoint-ok
-{ issue 90 epic "" "3 Events"; issue 95 checkpoint,needs-you,checkpoint-ok "" "3 Events"; } | issues
-json ev95.json "$(jq -n --arg t 2030-11-05T13:00:00Z '[{event: "labeled", label: {name: "checkpoint-ok"}, actor: {login: "someone"}, created_at: $t}]')"
+cpenv cp-ping-ok-other accepted
+{ issue 90 epic "" "3 Events"; issue 95 checkpoint,needs-you,accepted "" "3 Events"; } | issues
+json ev95.json "$(jq -n --arg t 2030-11-05T13:00:00Z '[{event: "labeled", label: {name: "accepted"}, actor: {login: "someone"}, created_at: $t}]')"
 route 'api --paginate repos/example-org/web/issues/95/events' ev95.json
 dispatch --once
-ok "checkpoint-ok added by another login (ignored): the checkpoint still pings" \
+ok "accepted added by another login (ignored): the checkpoint still pings" \
   eq "$(grep -c '^issue comment 95 -R example-org/web --body @octo For the product owner: this checkpoint waits' "$FAKE/gh.log") $(cat "$CANCCU_HOME/pings/95" 2>/dev/null)" "1 checkpoint"
-cpenv cp-ping-ok-early checkpoint-ok
-{ issue 90 epic "" "3 Events"; issue 95 checkpoint,needs-you,checkpoint-ok "" "3 Events"; } | issues
-json ev95.json "$(jq -n --arg t 2030-11-05T10:00:00Z '[{event: "labeled", label: {name: "checkpoint-ok"}, actor: {login: "octo"}, created_at: $t}]')"
+cpenv cp-ping-ok-early accepted
+{ issue 90 epic "" "3 Events"; issue 95 checkpoint,needs-you,accepted "" "3 Events"; } | issues
+json ev95.json "$(jq -n --arg t 2030-11-05T10:00:00Z '[{event: "labeled", label: {name: "accepted"}, actor: {login: "octo"}, created_at: $t}]')"
 route 'api --paginate repos/example-org/web/issues/95/events' ev95.json
 dispatch --once
-ok "checkpoint-ok by the user before the summary (ignored): the checkpoint still pings" \
+ok "accepted by the user before the summary (ignored): the checkpoint still pings" \
   eq "$(grep -c '^issue comment 95 -R example-org/web --body @octo For the product owner: this checkpoint waits' "$FAKE/gh.log") $(sed -n 's/^phase=//p' "$CANCCU_HOME/steps/12")" "1 checkpoint"
 # non-blocking: open is read from the checkpoint list (the one checkpoint_tick reads), not only
 # from the open issues (their newest 300)
@@ -641,8 +641,8 @@ ok "health (#431): paused when the last wave ends → no run; with no open check
   eq "$(grep -c -- '--key pkg-12-health' "$FAKE/worker.log") $(grep -c 'step 3 Events is done: it has no open checkpoint, so it skips the checkpoint pause' "$CANCCU_HOME/dispatch.log")" "0 1"
 
 # finding 5: a failed close of the checkpoint is retried; the step is not done before it went through
-cpenv cp-close-fails checkpoint-ok
-json ev95.json "$(jq -n --arg t 2030-11-05T13:00:00Z '[{event: "labeled", label: {name: "checkpoint-ok"}, actor: {login: "octo"}, created_at: $t}]')"
+cpenv cp-close-fails accepted
+json ev95.json "$(jq -n --arg t 2030-11-05T13:00:00Z '[{event: "labeled", label: {name: "accepted"}, actor: {login: "octo"}, created_at: $t}]')"
 route 'api --paginate repos/example-org/web/issues/95/events' ev95.json; echo 'fail:issue close' >> "$FAKE/routes"
 dispatch --once
 ok "checkpoint (finding 5): the close failed → the step is not done" eq "$(sed -n 's/^phase=//p' "$CANCCU_HOME/steps/12")" checkpoint

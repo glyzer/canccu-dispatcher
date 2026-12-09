@@ -38,12 +38,12 @@ fixcheck_passes() {
 nwenv nw-fixcheck 'Only the off-by-one is left: use <= there.'
 ok "fix-check changes: the head with open items is kept" eq "$(st 5 open_sha)" "$HB"
 ok "… its open items are saved for a later fix-check" grep -qF 'src/a.ts:3 still uses <' "$CANCCU_HOME/reviews/50/$HB.open.md"
-ok "… the needs-you names needs-work and the full review line" grep -qF 'with `needs-work`, a line `full review` in your comment asks for a new full review instead' "$CANCCU_HOME/dispatch.log"
+ok "… the needs-you names the needs work line and the full review line" grep -qF 'line `needs work` gives one more fix round and a fix-check of these items; with it, a line `full review` in your comment asks for a new full review instead' "$CANCCU_HOME/dispatch.log"
 dispatch --once
 ok "needs-work after the fix-check: the worker resumes for one more fix round" \
   grep -q 'web 5 Rules for this run: .* The user asked for one more fix round on PR #50 (needs-work) for the open items of its fix-check.*src/a.ts:3 still uses <.*Their comments: Only the off-by-one is left' "$FAKE/worker.log"
 ok "… a narrow fix-check of this fix follows, the worker is told" grep -qF 'A narrow fix-check of this fix diff against those items follows' "$FAKE/worker.log"
-ok "… needs-work removed" has gh.log "issue edit 5 -R example-org/web --remove-label needs-work"
+ok "… the old needs-work label counts once and is not written" eval '[ "$(st 5 nw_used)" = 1 ] && ! grep -q -- "--remove-label needs-work" "$FAKE/gh.log"'
 ok "… still in the fix round, from the head with open items" eq "$(st 5 stage) $(st 5 reviewed_sha)" "fixing $HB"
 ok "… the lead's comments join the items the fix-check checks" grep -qF 'Only the off-by-one is left' "$CANCCU_HOME/reviews/50/$HB.findings.md"
 { issue 5 in-progress; } | issues   # the labels the resume removed
@@ -63,7 +63,7 @@ rm -f "$WORKERS_DIR/web-5.lock"; last 5 "done" 'CI red'
 sed -i 's/^phase=.*/phase=needs-you/' "$CANCCU_HOME/state/5"; echo ny_stage=ci >> "$CANCCU_HOME/state/5"
 { issue 5 in-progress,needs-you,needs-work; } | issues
 json issue5.json "$(jq -n --argjson a "$(comment 2030-11-05T11:45:00Z 'Only the off-by-one is left: use <= there.')" \
-  --argjson b "$(comment 2030-11-05T12:10:00Z 'Also keep the test green.')" '{comments: [$a, $b]}')"
+  --argjson b "$(comment 2030-11-05T12:10:00Z $'needs work\nAlso keep the test green.')" '{comments: [$a, $b]}')"
 : > "$FAKE/worker.log"; dispatch --once
 f="$CANCCU_HOME/reviews/50/$HB.findings.md"
 ok "a second needs-work in the round: one more fix round again" eq "$(st 5 stage) $(st 5 reviewed_sha)" "fixing $HB"
@@ -158,7 +158,7 @@ state 5 phase=needs-you ny_stage=merge pr=50 stage=fixcheck review_mode=fixcheck
 dispatch --once
 ok "needs-work after a stopped merge: the worker resumes as before" grep -q 'web 5 Rules for this run: .* The user rejected PR #50 (needs-work)' "$FAKE/worker.log"
 ok "… a new cycle: the next review is a full one" eq "$(st 5 stage)|$(st 5 reviewed_sha)|$(st 5 open_sha)" "||"
-ok "… awaiting-accept removed" has gh.log "issue edit 5 -R example-org/web --remove-label awaiting-accept"
+ok "… the old awaiting-accept label is not written" hasnt gh.log "--remove-label awaiting-accept"
 
 # an accept refused for broader reasons still gets a new full review
 fxenv nw-accept $'1. fixed\n\nReview verdict: pass '"$HB"

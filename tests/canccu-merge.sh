@@ -258,15 +258,15 @@ json pr50.json "$(jq -n --arg b "$PLAN_BODY" '{state: "MERGED", body: $b, closin
 echo sid > "$WORKERS_DIR/web-5.id"
 dispatch --once
 ok "the plan PR merged, the issue still open → no needs-you" hasnt gh.log "needs-you"
-ok "… back to the queue: ready and plan-ok, in-progress and awaiting-accept off" \
-  has gh.log "issue edit 5 -R example-org/web --add-label ready --add-label plan-ok --remove-label in-progress --remove-label awaiting-accept"
+ok "… back to the queue: ready, the approval kept; no label of the old ones" \
+  eq "$(grep -c '^issue edit 5 -R example-org/web --add-label ready$' "$FAKE/gh.log") $(test -e "$CANCCU_HOME/planok/5" && echo kept)" "1 kept"
 ok "… no longer managed, its session gone" eq "$(test -e "$CANCCU_HOME/state/5" && echo managed)$(test -e "$WORKERS_DIR/web-5.id" && echo sid)" ""
-ok "… logged" grep -q '#5 PR #50: the plan merged; back to the queue with plan-ok' "$CANCCU_HOME/dispatch.log"
+ok "… logged" grep -q '#5 PR #50: the plan merged; back to the queue, the plan approved' "$CANCCU_HOME/dispatch.log"
 ok "… its head branch deleted on GitHub (the build reuses the name)" has gh.log "api -X DELETE repos/example-org/web/git/refs/heads/5-thing"
-{ issue 5 ready,plan-ok; } | issues
+{ issue 5 ready; } | issues
 : > "$FAKE/routes"; dispatch --once
 ok "next pass: it starts again, told to execute the merged plan" grep -q '^--quiet --name #5 web 5 You are working on .*The plan docs/plans/issue-5.md is approved and merged' "$FAKE/worker.log"
-ok "… plan_ok set, the plan-ok label taken with the start" eq "$(st 5 plan_ok) $(grep -c 'issue edit 5 .*--remove-label plan-ok' "$FAKE/gh.log")" "1 1"
+ok "… plan_ok set, the kept approval used with the start" eq "$(st 5 plan_ok) $(test -e "$CANCCU_HOME/planok/5" || echo used)" "1 used"
 
 merging_off plan-merged-off "$(jq -n --arg b "$PLAN_BODY" '{state: "MERGED", body: $b, closingIssuesReferences: []}')"
 pr 50 5 $HA green "" false "$PLAN_BODY" | jq '.closingIssuesReferences = []' | jq -s . > "$FAKE/prs.json"
@@ -302,8 +302,8 @@ NY5='^issue comment 5 .*PR #50 merged but did not close this issue. The dispatch
 gone_env merged-left 5 "$NOCLOSE"
 { issue 5 in-progress; } | issues
 dispatch --once
-ok "a merged PR that closes nothing → needs-you on the issue, in-progress off" \
-  has gh.log "issue edit 5 -R example-org/web --add-label needs-you --remove-label in-progress"
+ok "a merged PR that closes nothing → needs-you on the issue" \
+  has gh.log "issue edit 5 -R example-org/web --add-label needs-you"
 ok "… with the comment, once" eq "$(grep -c "$NY5" "$FAKE/gh.log")" 1
 ok "… released: no state, no session id, its worktree removed" \
   eq "$(test -e "$CANCCU_HOME/state/5" && echo state)$(test -e "$WORKERS_DIR/web-5.id" && echo sid) $(grep -c "worktree remove --force $WORKERS_DIR/worktrees/web/issue-5$" "$FAKE/git.log")" " 1"
@@ -318,8 +318,8 @@ PART5='{"state": "MERGED", "title": "Add a thing", "body": "Part 1 of #5\r\nRefs
 gone_env merged-part 5 "$PART5"
 { issue 5 in-progress,awaiting-accept,fast; } | issues
 dispatch --once
-ok "a merged part (#318) → \`ready\` again, in-progress and awaiting-accept off" \
-  has gh.log "issue edit 5 -R example-org/web --add-label ready --remove-label in-progress --remove-label awaiting-accept"
+ok "a merged part (#318) → \`ready\` again, no old label written" \
+  has gh.log "issue edit 5 -R example-org/web --add-label ready"
 ok "… no needs-you" eq "$(grep -c needs-you "$FAKE/gh.log")" 0
 ok "… released, and its merged branch deleted on GitHub" \
   eq "$(test -e "$CANCCU_HOME/state/5" && echo state)$(test -e "$WORKERS_DIR/web-5.id" && echo sid) $(grep -c '^api -X DELETE repos/example-org/web/git/refs/heads/5-thing' "$FAKE/gh.log")" " 1"
@@ -374,7 +374,7 @@ ok "… the close lines, then the merged line" eq "$(grep -oE '#pkg-1-a (PR #50 
   '#pkg-1-a PR #50 merged; closed #5 (GitHub left it open)|#pkg-1-a PR #50 merged; closed #6 (GitHub left it open)|#pkg-1-a merged (PR #50, auto)|'
 ok "… released, both advanced, counted as merged" \
   eq "$(test -e "$CANCCU_HOME/state/pkg-1-a" && echo state) $(grep -c 'issues/[56]/dependencies/blocking' "$FAKE/gh.log")" " 2"
-ok "… in-progress taken off the closed members" eq "$(grep -c '^issue edit [56] .*--remove-label in-progress' "$FAKE/gh.log")" 2
+ok "… the old in-progress is left on the closed members" eq "$(grep -c 'remove-label in-progress' "$FAKE/gh.log")" 0
 
 gone_env merged-close-early pkg-1-a "$CLOSES56" pkg=a "members=5 6" branch=pkg-1-a "gone_at=$((NOW - 60))"
 { issue 5 in-progress; issue 6 in-progress; } | issues
@@ -739,7 +739,7 @@ ok "the merge by script cannot run → needs-you saying why" has gh.log "PR #50 
 dirtyenv dirty-current accept DIRTY; echo 0 > "$FAKE/behind"
 dispatch --once
 ok "DIRTY but main is in already (GitHub's state is stale) → logged only" grep -qF '#5 PR #50: conflicts with main; the merge by script did not run (main is in already)' "$CANCCU_HOME/dispatch.log"
-ok "… no needs-you, no push" eq "$(grep -c needs-you "$FAKE/gh.log") $(grep -c push "$FAKE/git.log")" "0 0"
+ok "… no needs-you on the issue, no push" eq "$(grep -c '^issue edit .*needs-you' "$FAKE/gh.log") $(grep -c push "$FAKE/git.log")" "0 0"
 
 # #149: in phase ci too, a conflicting PR gets main merged in by script, not a no-checks needs-you
 dirtyenv dirty-ci ci DIRTY

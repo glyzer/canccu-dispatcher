@@ -67,7 +67,7 @@ PR) never parks the unit. An open issue the PR's `Closes` lines name is closed b
 later: the dispatcher waits for that (`gone_at`). One GitHub left open after `MERGE_CLOSE_MIN`
 the dispatcher closes itself, with a comment; a close that fails is tried again on the next pass,
 at most until `MERGE_WAIT_MIN`. An open issue the PR does not name, or a named one it could not
-close by then, gets `needs-you` (unless the PR is a part of it, below) (and loses `in-progress` and `awaiting-accept`) with a comment, and
+close by then, gets `needs-you` (unless the PR is a part of it, below) with a comment, and
 the unit is released as after any merge: `merged.log`, its worktree, branch and session id gone,
 the closed issues advanced, a package counted as merged in its step. Each such issue gets one feed
 ask of kind `needs-you`. The issue stays out of the
@@ -75,8 +75,7 @@ queue while it has `needs-you`. Done: close it. Work left: remove `needs-you` an
 a new worker starts from main.
 
 **A part of an issue.** A merged PR whose body has a line `Part <n> of #<issue>` and a
-`Refs #<issue>` is a finished part, not a stop: the issue stays open, loses `in-progress`,
-`awaiting-accept` and `needs-you`, and gets `ready` (its other labels and milestone stay, so the
+`Refs #<issue>` is a finished part, not a stop: the issue stays open, loses `needs-you`, and gets `ready` (its other labels and milestone stay, so the
 same lane). The unit is released as above, the PR's branch is deleted on GitHub, the feed gets a
 `part-merged` line, and a new worker starts the next part from main. The last part says
 `Closes #<issue>` and ends it. A part PR, which closes nothing, still waits for your accept.
@@ -99,14 +98,14 @@ applies:
    branch;
 3. a PR that is not ours ([`commands.md`](commands.md));
 4. 3000 or more changed files (the files API lists no more);
-5. a plan-tier PR (`docs/plans/issue-<n>.md` in the diff, or `Tier: plan`) before `plan-ok`;
-   after `plan-ok`, a PR that does not close exactly the unit's issues (the build must close them);
+5. a plan-tier PR (`docs/plans/issue-<n>.md` in the diff, or `Tier: plan`) before `accepted`;
+   after `accepted`, a PR that does not close exactly the unit's issues (the build must close them);
 6. a path the rules' `GATED_PATHS` match, or agent configuration at any depth: `.claude/`,
    `.mcp.json`, `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`; and the root's `REVIEW.md` (the only
    one the reviewer reads, [`reviews.md`](reviews.md)). A rename counts by its old path too.
    Then a path the rules' `USER_VISIBLE_PATHS` match, less the `TEST_PATHS` ones (`users see it:
    <path>`, [`rules.md`](rules.md#user-visible-paths));
-7. an issue (any issue of a package) labelled `manual-accept`;
+7. an issue (any issue of a package) with an `Accept: po` line in its body;
 8. a package's risk class is `high`: from the plan, the PR's `Risk:` line or the reviewer,
    whichever is highest; for the health pass, a diff that touches `HIGH_RISK_PATHS`
    ([`packages.md`](packages.md));
@@ -178,7 +177,7 @@ A comment by `USER_LOGIN` posted while a run of the unit was alive (from the run
 end: the state's `started` for the live run, the spend log's end and `secs` for finished ones) is
 never your answer: the run holds the same login. It is logged once (`a comment by <login> at
 <time> was posted while a run was alive; not taken as the product owner's answer`) and left out
-of every answer, needs-work and plan-ok the dispatcher hands a worker. Once per such comment, the lead
+of every answer, needs-work and a plan's OK the dispatcher hands a worker. Once per such comment, the lead
 issue gets a comment asking you to post it again once the run ends, and the feed an ask of kind
 `live-comment`, settled by a later comment that is taken.
 

@@ -93,13 +93,12 @@ for ph in check accept merging; do
   ok "health ($ph): its PR closed → no needs-you on the epic" not grep -qE '^issue (edit 90 .*--add-label needs-you|comment 90 .*Needs you)' "$FAKE/gh.log"
   ok "… the health pass ends and the checkpoint follows" eq "$(stepv health) $(stepv phase)" "closed checkpoint"
   dispatch --once
-  ok "… finished: the epic's awaiting-accept goes" has gh.log "issue edit 90 -R example-org/web --remove-label awaiting-accept"
+  ok "… finished: the old awaiting-accept is never written" hasnt gh.log "label awaiting-accept"
   ok "… the unit is gone" test ! -e "$CANCCU_HOME/state/pkg-12-health"
 done
 hpenv health-merged accept MERGED awaiting-accept
 dispatch --once
-ok "health: a high-risk health PR accepted and merged → the epic's awaiting-accept goes" \
-  eq "$(stepv health) $(grep -c '^issue edit 90 -R example-org/web --remove-label awaiting-accept' "$FAKE/gh.log")" "merged 1"
+ok "health: a high-risk health PR accepted and merged → the health pass is merged" eq "$(stepv health)" merged
 hpenv health-ny-merged needs-you MERGED needs-you
 dispatch --once
 ok "health: its needs-you on the epic goes when its PR merges by hand" has gh.log "issue edit 90 -R example-org/web --remove-label needs-you"
@@ -231,9 +230,9 @@ ok "snapshot: a stopped step → needs_you needs-you naming the stop" \
   eq "$(jq -r '[.needs_you[] | select(.step == 12) | "\(.kind) | \(.reason)"] | join(" ; ")' "$S")" \
   "needs-you | step 3 Events stopped: its epic #90 is closed while the step runs"
 
-# canccu-ship refuses an issue the dispatcher does not manage (and that is not in progress)
+# canccu-ship refuses an issue the dispatcher does not manage (and that is neither ready nor in progress)
 env_new ship-unmanaged
-{ issue 7 ready; } | issues
+{ issue 7 ""; } | issues
 pr 70 7 $HA | prs
 PATH="$fb:$PATH" CANCCU_WORKER="$fb/worker" "$root/bin/canccu-ship" 7 > "$E/out" 2>&1
 ok "canccu-ship: a PR closing an issue nobody manages is not ours" \

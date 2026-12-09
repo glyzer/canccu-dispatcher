@@ -91,9 +91,9 @@ class and the file path, the lines overlapping; no matching of the text).
 - **The history.** Each verdict acted on adds its blocking findings left to
   `reviews/<pr>/history` as `open` ([`state.md`](state.md)). A fix-check (it checks the earlier
   findings, and its `Blocking:` lists only what is still open) marks every `open` line it does
-  not raise again `fixed`. Your accept, or your `needs-work` that starts a new cycle (not the
+  not raise again `fixed`. Your accept, or your `needs work` that starts a new cycle (not the
   one more fix round of a fix-check's open items), marks every `open` line `answered`; a
-  `needs-work` with a `full review` line leaves them `open`, for the new full review to check.
+  `needs work` with a `full review` line leaves them `open`, for the new full review to check.
 - **The prompts.** Every full review and fix-check prompt carries the history with its outcomes,
   as data, and the rule: a finding with the same class and file on overlapping lines as a
   `fixed` or `answered` one is not raised again. After a pass, the full review's prompt adds the

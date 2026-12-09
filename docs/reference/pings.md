@@ -18,9 +18,9 @@ pings nothing and is logged once.
 
 | State | When | The form's first line (on issue n), after `For the product owner:` |
 |---|---|---|
-| `checkpoint` | An open checkpoint its step waits on, unless `USER_LOGIN` labelled it `checkpoint-ok` after the summary | this checkpoint waits for your `checkpoint-ok`: read the summary (<link>), then label this issue `checkpoint-ok`, or close it. |
+| `checkpoint` | An open checkpoint its step waits on, unless `USER_LOGIN` labelled it `accepted` after the summary | this checkpoint waits for your `accepted`: read the summary (<link>), then label this issue `accepted`, or close it. |
 | `needs-you` | An open issue labelled `needs-you`, or a managed unit in phase `needs-you` whose label did not land | this issue needs you (`needs-you`): the latest comments say why. |
-| `plan` | … whose unit waits on a plan-tier plan, unless it is labelled `plan-ok` already | the plan here waits for your OK: label this issue `plan-ok`, or comment. |
+| `plan` | … whose unit waits on a plan-tier plan, unless it is labelled `accepted` already | the plan here waits for your OK: label this issue `accepted`, or comment. |
 | `question` | … whose worker's question the answerer escalated | the worker's question here needs the product owner: answer it in a comment. |
 | `pr-needs-you` | Our open PR labelled `needs-you` (another PR: none) | PR #<pr> needs you (`needs-you`): its latest comments say why. |
 | `accept` | A unit in phase `accept` with its PR open and not labelled `accepted` yet | PR #<pr> waits for your accept: label it `accepted`, or `canccu-ship <n>` (in a repo without auto-merge, only the label). |
@@ -38,7 +38,7 @@ pings nothing and is logged once.
   post), and a close that could not be made (the pass stopped on a failed post) is retried.
 - **When.** Each pass, right after reading GitHub and before acting: a state set during a pass is
   pinged on the next one, at most `INTERVAL` seconds later. A state you already answered by label
-  (`plan-ok`, `checkpoint-ok`, `accepted`) is not pinged.
+  (`accepted`, `accepted`, `accepted`) is not pinged.
 - **Always on the issue** (a package's lead issue), never on a PR: the `review-gate` check reads
   the bot's comments there.
 - **Checked content only.** The form's facts come from the dispatcher's shell code; the three
@@ -73,7 +73,7 @@ No answer: this waits.
 - **Why you**: an accept's reason (`maintainer accept: …`, the `manual: ` prefix dropped); for a
   checkpoint, `a checkpoint is always the product owner's`; for a plan with `LEADER=on`, `a plan
   is always the product owner's`; for the other kinds the rule that made the item yours (`no
-  leader runs for this project (LEADER=off)`, an escalated question, a `manual-accept` label).
+  leader runs for this project (LEADER=off)`, an escalated question, an `Accept: po` line).
 - **Change**: the three `- ` lines of the `Change:` section of the PR's newest review file
   ([`reviews.md`](reviews.md)), each cut at 160 characters and stripped of links, `@` mentions,
   backticks, `*`, `_`, `#`, `<` and `>`. No such section, or not exactly three lines: `  - (the

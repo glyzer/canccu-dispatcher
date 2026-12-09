@@ -27,7 +27,7 @@ extra_round() {
   [ -n "$c" ] && cm=$'\n\n'"The user's needs-work comments (also to be fixed): $c"
   # rebuilt from the saved items each time, so a second needs-work in the round never appends
   save_findings "$n" "$pr" "$(findings_file "$pr" "$osha")" "$items$cm"
-  edit_issue "$n" --remove-label needs-work
+  needs_work_done "$n"
   st_set "$n" stage=fixing reviewed_sha="$osha"
   log "#$n PR #$pr: needs-work on the fix-check's open items; one more fix round, then a fix-check of ${osha:0:7}..head"
 }
@@ -53,15 +53,30 @@ owed_round() {
   resume "$n" "The independent reviewer asked for changes on PR #$pr and the user commented on them: this is the review's fix round. Fix every blocking finding below and address the user's comments, rerun the checks, push once and stop: the dispatcher watches CI. Leave the review's non-blocking findings alone: they went to a follow-up issue. A narrow fix-check of your fix diff against the findings and the comments follows, then the merge or the product owner. The blocking findings: $(findings_inline "$items" "$ff") The user's comments: ${c:-none found; read the latest comments on the PR and the issue}" fix || return 0
   [ -n "$c" ] && cm=$'\n\n'"The user's comments on the review (also to be fixed): $c"
   save_findings "$n" "$pr" "$ff" "$items$cm"
-  [ "$4" = needs-work ] && edit_issue "$n" --remove-label needs-work
+  [ "$4" = needs-work ] && needs_work_done "$n"
   st_set "$n" fix_owed= fix_cont=1 stage=fixing
   log "#$n PR #$pr: the user's $4 on the review's changes; the worker fixes the findings of ${rsha:0:7}, then a fix-check"
+}
+
+# resume_waiting <K>: a worker stopped blocked: it goes on once every blocker its issues name is
+# closed; with none named only the user can tell, so their comment resumes it (needs-you). The old
+# `blocked` label still holds.
+resume_waiting() {
+  local n=$1 m c links=0
+  unit_blocked "$n" && return 0
+  for m in $(members_of "$n"); do c=$(links_closed "$m") || return 0; links=$((links + c)); done
+  if (( links == 0 )); then
+    needs_you "$n" "the worker stopped blocked and its issue names no blocker (\`Blocked by: #n\`): comment to resume it. $(st_get "$n" reason)"
+    return 0
+  fi
+  blocked_unmark "$(lead_of "$n")"
+  room "$n" && resume "$n" "The issue's blockers are closed: check them again, then do the work." blocked
 }
 
 resume_step() {
   local n=$1 phase pr c since refused=""
   run_alive "$n" && return 0
-  phase=$(st_get "$n" phase); pr=$(st_get "$n" pr); needs_work_from_pr "$n" "$pr" || return 0
+  phase=$(st_get "$n" phase); pr=$(st_get "$n" pr); 
   if has_label "$n" plan-ok; then
     room "$n" || return 0
     # the lead's answers to the plan's questions ("split; build package 1 only") shape what gets
@@ -69,7 +84,9 @@ resume_step() {
     since=$(st_get "$n" ny_at); c=$(user_comments "$n" "$pr" "${since:-$(st_get "$n" started)}") ||
       { log "#$n: gh error reading the comments for plan-ok; retrying next pass"; return 0; }
     resume "$n" "The user approved the plan. Execute it.$(worker_skills) Build it in this PR: replace each \`Plan for #<n>\` line with \`Closes #<n>\` and set the real \`Tier:\` line.${c:+ The user answered the questions of the plan: $c}" plan || return 0
-    edit_issue "$n" --remove-label plan-ok   # only once the worker runs: a failed start keeps the signal
+    # only once the worker runs: a failed start keeps the signal
+    has_label "$n" accepted && edit_issue "$n" --remove-label accepted
+    label_mem "$(lead_of "$n")" del plan-ok
     st_set "$n" plan_ok=1; new_cycle "$n"
   elif has_label "$n" needs-work; then
     room "$n" || return 0
@@ -88,8 +105,7 @@ resume_step() {
     LEAD_MODEL=$(model_line "$c") resume "$n" "The user rejected PR #$pr (needs-work). Address their comments, rerun the checks, push once and stop: the dispatcher watches CI. Their comments: ${c:-none found; read the latest comments on the PR and the issue}" needs-work || return 0
     # a full review asked for re-reviews the open items: nobody fixed or answered them yet
     full_review_asked "$c" || history_answer "$pr"
-    edit_issue "$n" --remove-label needs-work
-    has_label "$n" awaiting-accept && edit_issue "$n" --remove-label awaiting-accept
+    needs_work_done "$n"
     new_cycle "$n"
     # kept until the full review's verdict is acted on: it holds for the next head, even the same
     # one, and through a review run that ends with no verdict (check_pr)
@@ -108,7 +124,7 @@ resume_step() {
   elif [ "$phase" = retry ]; then
     room "$n" && resume "$n" "$(crash_task "$n")" crash
   elif [ "$phase" = waiting ]; then
-    unit_blocked "$n" || { blocked_unmark "$(lead_of "$n")"; room "$n" && resume "$n" "The issue is no longer labelled \`blocked\`: check its blockers again, then do the work." blocked; }
+    resume_waiting "$n"
   fi
   return 0
 }

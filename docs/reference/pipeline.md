@@ -7,7 +7,7 @@ Part of the reference; the index is [`README.md`](README.md). The merge decision
 **Worker implements → independent reviewer reviews the PR → the PR merges when the review
 passes and CI is green.** A review that asks for changes gets one fix by the worker and one narrow
 fix-check of that fix, then the merge or you: never a second full review, never a loop. Your
-`needs-work` on the fix-check's open items gives one more fix round and fix-check, not a new full
+`needs work` on the fix-check's open items gives one more fix round and fix-check, not a new full
 review.
 
 ## One pass
@@ -27,9 +27,9 @@ Every `INTERVAL` seconds, under the project's lock:
 2. **Reap.** For each managed issue whose run has finished:
    - A worker that finished with no PR (the PR list read again to be sure) and a status line
      starting `blocked` or `not started` → phase `waiting`, quietly: no `needs-you`, no answerer
-     (even if it asked too). Its issue (a package's lead) gets `blocked`, marked as the
-     dispatcher's own; the run resumes once the label goes. If the label cannot be set, the run is
-     reaped again next pass.
+     (even if it asked too). The wait is state only, no label. It resumes once every blocker its
+     issues name (`Blocked by: #n` lines, blocked-by links) is closed; when they name none, the
+     unit gets `needs-you` and your comment resumes it.
    - Permission denials in a run's exit report are information, not a status: a finished run
      that lists denials is checked against its PR. When the PR's head is the worktree's HEAD and
      nothing is uncommitted, it is treated as finished, like any other (next item); otherwise
@@ -67,15 +67,14 @@ Every `INTERVAL` seconds, under the project's lock:
        finding, a false `Revert:` a `[correctness]` one).
    - A reviewer that finished: its review file, if valid for the reviewed head, is posted as
      `REVIEWER_LOGIN`; then the verdict on the current head decides:
-     - `pass` → classify: **auto** arms the merge (phase `merging`); **manual** labels
-       `awaiting-accept`, comments a short summary with the reason, phase `accept`;
+     - `pass` → classify: **auto** arms the merge (phase `merging`); **manual** comments a short summary with the reason, phase `accept`;
      - `changes` from the full review → the worker resumes once with the review (stage
        `fixing`; none left of `REVIEW_FIX_ATTEMPTS`: [`review-depth.md`](review-depth.md#one-full-review-per-pr-cycle)). When it is done and CI is green, the fix-check runs on the fix diff. A worker
        that pushed nothing → `needs-you`; if no fix was needed (a finding was wrong),
        `canccu-review <pr>` reviews the unchanged head again: its pass merges, its `changes`
        returns to `needs-you`. Otherwise a comment from you resumes the worker;
      - `changes` from the fix-check → `needs-you` with the open items (saved, with that head as
-       `open_sha`; a `pass` clears it before the merge or accept step). Your `needs-work` there
+       `open_sha`; a `pass` clears it before the merge or accept step). Your `needs work` there
        is one more fix round (step 4) and a fix-check of `git diff <open_sha>..<head>` against
        those items and your comments, not a full review;
      - a push after the fix-check voids it: a new fix-check of the whole fix diff runs;
@@ -94,41 +93,36 @@ Every `INTERVAL` seconds, under the project's lock:
      its retries → `needs-you` with the reason.
    - A usage limit in any run's output → phase `limited` and a global back-off until the reset
      the message names ([`usage.md`](usage.md)). No `needs-you`, no comment.
-   - **Unblock.** Each open issue with the dispatcher's own `blocked` (a `waiting` run's) whose
-     blocked-by links (the dependencies API and `Blocked by #x` lines in the body; for a package,
-     every member's) are all closed → the label goes (`ready` for an issue nobody manages). A
-     `blocked` set by anyone else is never removed, whatever its links say: whoever set it lifts
-     it (logged once when its links are all closed). The dispatcher's mark goes with its label,
-     however the label went.
+   - **Unblock.** Only for the `blocked` label an earlier release set itself: once its blocked-by
+     links are all closed it no longer holds the issue (`ready` for an issue nobody manages). A
+     `blocked` set by anyone else holds until they remove it.
 3. **Start.** The fast lane first, then each current step's bookkeeping, planner or health pass,
    then its packages ([`packages.md`](packages.md)). Starts stay under `CAP` and `TOTAL_CAP`,
    counting the runs plus the managed issues about to take a slot (a review about to start, a
-   usage-limit resume, an answerer, a `plan-ok` or `needs-work` resume), less the slots owed to
+   usage-limit resume, an answerer, a `accepted` or `needs work` resume), less the slots owed to
    projects waiting with fewer runs ([`projects.md`](projects.md#fair-share-of-total_cap)). An
    issue whose CI is still pending holds no slot, nor does a run that cannot start: its step at
-   `STEP_BUDGET` (a review or fix-check of an open PR still holds one), a `plan-ok` or
-   `needs-work` resume of an issue with an open blocker (or blockers `gh` could not read; a PR
-   in check keeps its slot), or a review while reviews are refused. The first runnable issue is open, `ready`, not `epic`,
-   `blocked`, `in-progress`, `needs-you` or `awaiting-accept`, not managed yet, with every blocked-by issue
+   `STEP_BUDGET` (a review or fix-check of an open PR still holds one), a `accepted` or
+   `needs work` resume of an issue with an open blocker (or blockers `gh` could not read; a PR
+   in check keeps its slot), or a review while reviews are refused. The first runnable issue is open, `ready`, not an epic or checkpoint,
+   not `needs-you`, not managed yet, with every blocked-by issue
    closed, and not of the one-at-a-time kind ([`rules.md`](rules.md)) while another is open.
    Order: the leading number of the milestone's title (`1 Skeleton`, `2 Contracts`, …; a title
    without a number after the numbered ones; no milestone last), then the position in an epic's
-   `Order: #a → #b` line, then the issue number. It is labelled `in-progress`, assigned to
+   `Order: #a → #b` line, then the issue number. It loses `ready`, is assigned to
    `USER_LOGIN`, and its worker starts in window `#<n>`.
-4. **Resume.** `plan-ok` → "The user approved the plan. Execute it." + the worker method (or
+4. **Resume.** `accepted` on an issue that waits for a plan's OK → "The user approved the plan. Execute it." + the worker method (or
    `WORKER_SKILLS`) + "Build it in this PR: replace each `Plan for #<n>` line with `Closes #<n>`…", followed by
    your comments on the issue and PR since the `needs-you` (your answers to the plan's questions;
-   a `gh` error reading them keeps `plan-ok` for next pass). `needs-work` → your comments since the newest of the accept request, the
-   arming of the merge and the verdict. A `needs-work` on a `needs-you` the fix-check's open
+   a `gh` error reading them waits for the next pass). `needs work` → your comments since the newest of the accept request, the
+   arming of the merge and the verdict. A `needs work` on a `needs-you` the fix-check's open
    items left (`open_sha` set, still in the fix round, not parked at `merge`) is one more fix
    round with a fix-check after it, unless a line of your comment is just `full review`; every
-   other `needs-work` (a refused accept, a stopped merge) starts a new cycle: the next review is
-   a full one. A `gh` error reading the comments decides nothing: `needs-work` stays for the
-   next pass. `needs-work` may be put on the unit's PR too: the pass moves it to the lead
-   issue first (logged) and handles it as above in the same pass; a `gh` error on the move leaves it on the PR till next pass. A `needs-you` whose issue or PR got a new comment
+   other `needs work` (a refused accept, a stopped merge) starts a new cycle: the next review is
+   a full one. A `gh` error reading the comments decides nothing: the next pass reads them again.
+   The `needs work` line may be in a comment on the unit's issue or on its PR. A `needs-you` whose issue or PR got a new comment
    from `USER_LOGIN` → that comment (after CI or a review on `FIX_MODEL`, [`config-runs.md`](config-runs.md)). `limited` after the back-off, and `continue`, → a fresh session from the handoff ([`usage.md`](usage.md)). `waiting` whose
-   `blocked` is gone → "check its blockers again, then do the work". An issue labelled `blocked`
-   is never started or resumed, and gets no answerer. A run that finished with no PR is not
+   blockers are closed → "check them again, then do the work". A run that finished with no PR is not
    `--resume`d: a fresh session gets the whole task (with `plan_ok`, the order to execute the
    merged plan), the question it stopped with if the message answers one, and the message. Every
    other follow-up is fresh too unless `RESUME_ON` names its kind: it gets the safety block, the
@@ -147,12 +141,11 @@ Every `INTERVAL` seconds, under the project's lock:
    A merged plan-only PR (`Plan for #n` or `Tier: plan`, closing none of the issues) sends the
    unit back to the queue: no longer managed, its worktree, branch (locally and on GitHub) and
    session gone, its issues
-   `ready` and `plan-ok`, without `in-progress`, `needs-you` and `awaiting-accept`. The next start
-   sets `plan_ok`, drops `plan-ok` and tells the worker to execute the merged plan. A PR merged
-   after `plan-ok` is the build, never a plan sent back.
+   `ready` again, without `needs-you`, the plan's OK kept in `planok/<n>`. The next start
+   sets `plan_ok` and tells the worker to execute the merged plan. A PR merged
+   after the plan's OK is the build, never a plan sent back.
 6. **After the merge.** For each managed issue whose PR merged: a line in `merged.log`; its
-   worktrees, local branch, session id and question file go; `in-progress`, `awaiting-accept`
-   and `needs-you` come off; the main clone is fast-forwarded. An epic whose sub-issues are all
+   worktrees, local branch, session id and question file go; `needs-you` comes off; the main clone is fast-forwarded. An epic whose sub-issues are all
    closed is closed (a step's epic only once its step is done). An issue closed without a merged
    PR logs "closed without a merged PR; its worktree is kept": only its question file goes.
 7. **Digest.** On the first pass at or after `DIGEST_HOUR_UTC` each day: `digest/<date>.md` and,
@@ -169,4 +162,4 @@ Every `INTERVAL` seconds, under the project's lock:
 `starting` (engine starting; a failed start restores the old phase) → `work` (worker running) → `check` (awaiting PR and CI) → `review` (reviewer or
 fix-check running) → `merging` (merge armed) or `accept` (awaiting your accept). A question:
 `question` (awaiting a slot) → `answer` → `work` or `needs-you`. Waiting: `needs-you`,
-`limited` (usage limit), `continue` (continuing), `retry` (a crashed run waits for a slot), `waiting` (blocked until `blocked` goes) and `stopped` (`canccu-stop`).
+`limited` (usage limit), `continue` (continuing), `retry` (a crashed run waits for a slot), `waiting` (blocked until its blockers close) and `stopped` (`canccu-stop`).

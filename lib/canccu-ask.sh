@@ -16,8 +16,8 @@ ask_what() {
     checkpoint)
       [ "$3" = - ] || [ -z "$3" ] || url=$(step_get "$3" checkpoint_url)
       if [ -n "$url" ]; then url="($url)"; else url=above; fi
-      echo "this checkpoint waits for your \`checkpoint-ok\`: read the summary $url, then label this issue \`checkpoint-ok\`, or close it." ;;
-    plan) echo "the plan here waits for your OK: label this issue \`plan-ok\`, or comment." ;;
+      echo "this checkpoint waits for your \`accepted\`: read the summary $url, then label this issue \`accepted\`, or close it." ;;
+    plan) echo "the plan here waits for your OK: label this issue \`accepted\`, or comment." ;;
     question) echo "the worker's question here needs the product owner: answer it in a comment." ;;
     accept) echo "PR #$3 waits for your accept: $(accept_ways "$1")." ;;
     pr-needs-you) echo "PR #$3 needs you (\`needs-you\`): its latest comments say why." ;;

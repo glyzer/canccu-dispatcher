@@ -192,7 +192,7 @@ Any other footer change.
 Risk: low — one component and its test
 ```
 
-Label it `ready`. Within a minute the dispatcher labels it `in-progress` and starts a worker in a
+Label it `ready`. Within a minute the dispatcher takes `ready` off and starts a worker in a
 window `#<n>`. Then, with nothing more from you:
 
 1. the worker opens a PR on `<n>-<slug>` and stops once its PR is open; the dispatcher watches CI;
@@ -230,12 +230,12 @@ shape), and labels it `ready` once you agree. From there the issue runs as in se
 leader follows the feed of waiting items:
 
 - **It clears** what the owner rule gives it: a failed run, red CI, a fix-check's open items, by
-  a comment or `needs-work`; with `LEADER_ACCEPTS=technical`, the accept of a technical PR whose
+  a comment or `needs work`; with `LEADER_ACCEPTS=technical`, the accept of a technical PR whose
   review passed and CI is green (`canccu-ship <n>`).
 - **It passes to you**, in the ask form, and the dispatcher pings you: every checkpoint, a
   question the answerer escalated, a PR that users see or that touches a gated path or agent
   configuration, a PR of high risk without `LEADER_ACCEPTS_HIGH_RISK=1`, and any item it leaves
-  unacknowledged for 60 minutes. A `manual-accept` label or a review's `Maintainer accept:` line
+  unacknowledged for 60 minutes. An `Accept: po` line or a review's `Maintainer accept:` line
   always makes the accept yours.
 
 The first issue is done when its PR merged: by itself, by the leader's `canccu-ship`, or by your

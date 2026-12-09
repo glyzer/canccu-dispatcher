@@ -50,7 +50,7 @@ merged_left() {
       if mut_out gh issue close "$m" -R "$REPO" --reason completed --comment "Closed by canccu-dispatch: PR #$pr merged and names this issue as closing, but GitHub left it open."$'\n\n'"$CANCCU_MARK"; then
         closed+=("$m")
         log "#$k PR #$pr merged; closed #$m (GitHub left it open)"
-        unlabel_args "$m" in-progress awaiting-accept needs-you
+        unlabel_args "$m" needs-you
         (( ${#r[@]} )) && mut gh issue edit "$m" -R "$REPO" "${r[@]}"
       # a refusal (a locked issue, no rights) stays one: only a transient error is waited out
       elif ! mut_transient || (( $(now) - at > MERGE_WAIT_MIN * 60 )); then left+=("$m")
@@ -63,14 +63,13 @@ merged_left() {
     drop_branch "$k" "$(jqr '.headRefName // ""' <<<"$j")"
   fi
   for m in "${parts[@]}"; do
-    unlabel_args "$m" in-progress awaiting-accept needs-you
+    unlabel_args "$m" needs-you
     mut gh issue edit "$m" -R "$REPO" --add-label ready "${r[@]}"
     feed - info part-merged "$m" "$pr" "https://github.com/$REPO/issues/$m" "#$m: part PR #$pr merged; queued again" >/dev/null
     log "#$k PR #$pr: a part merged; #$m back to the queue"
   done
   for m in "${left[@]}"; do
-    unlabel_args "$m" in-progress awaiting-accept
-    mut gh issue edit "$m" -R "$REPO" --add-label needs-you "${r[@]}"
+    mut gh issue edit "$m" -R "$REPO" --add-label needs-you
     mut gh issue comment "$m" -R "$REPO" --body "**Needs you** (canccu-dispatch): PR #$pr merged but did not close this issue. The dispatcher no longer manages it. If the work is done, close the issue. If work is left, remove \`needs-you\` and add \`ready\`: a new worker starts from main."$'\n\n'"$CANCCU_MARK"
   done
   step_unit_finished "$k" MERGED "$pr" "$(jqr '.body // ""' <<<"$j")"
@@ -117,7 +116,6 @@ contract_back() {
   st_set "$k" phase=check check_at="$(now)" pr="$main" contract_merged="$pr" \
     merge_mode= merge_at= merge_sha= how= accept_sha= accept_at=
   new_cycle "$k"
-  has_label "$k" awaiting-accept && edit_issue "$k" --remove-label awaiting-accept
   log "#$k PR #$pr: the contract PR merged; the package goes on in PR #${main:-?}"
 }
 
@@ -136,18 +134,19 @@ plan_pr_merged() {
 
 # plan_back <K> <pr> <head branch>: the unit's plan-only PR merged. The unit goes back to the
 # queue as the lead did by hand: no longer managed, its worktree, branch and session gone (a fresh
-# start), its issues `ready` and `plan-ok` (the start sets plan_ok and executes the plan) and no
-# longer in-progress, needs-you or awaiting-accept. The head branch goes too (drop_branch).
+# start), its issues `ready`, their approval kept (planok_mark: the start sets plan_ok and
+# executes the plan) and no longer needs-you. The head branch goes too (drop_branch).
 plan_back() {
   local k=$1 pr=$2 m r
   unit_cleanup "$k" "$pr"
   drop_branch "$k" "${3:-}"
   for m in $(members_of "$k"); do
-    unlabel_args "$m" in-progress needs-you awaiting-accept
-    mut gh issue edit "$m" -R "$REPO" --add-label ready --add-label plan-ok "${r[@]}"
+    unlabel_args "$m" needs-you
+    mut gh issue edit "$m" -R "$REPO" --add-label ready "${r[@]}"
+    planok_mark "$m"
   done
   st_rm "$k"
-  log "#$k PR #$pr: the plan merged; back to the queue with plan-ok"
+  log "#$k PR #$pr: the plan merged; back to the queue, the plan approved"
 }
 
 # requeue <n> <pr> <why>: a push after classification: drop `accepted` and auto-merge, review again
@@ -155,7 +154,6 @@ plan_back() {
 requeue() {
   local n=$1 pr=$2
   drop_accepted "$n" "$pr"
-  has_label "$n" awaiting-accept && edit_issue "$n" --remove-label awaiting-accept
   st_set "$n" phase=check check_at="$(now)" merge_mode= merge_tries= accept_sha=
   case $(st_get "$n" stage) in
     fixing|fixcheck) log "#$n PR #$pr: $3; \`accepted\` dropped, the fix-check is void: fix-check again" ;;

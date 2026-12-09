@@ -28,7 +28,7 @@ Take issue n.
 4. Create the branch `<n>-<slug>` (the slug: up to four words of the title) from `origin/main`.
    - fix and feature: continue with `execute`.
    - plan: write `docs/plans/issue-<n>.md`, open a draft PR with a `Tier: plan` line, and stop.
-     The product owner labels the issue `plan-ok`; the session is resumed and continues
+     The product owner labels the issue `accepted`; the session is resumed and continues
      with `execute`.
 
 If you cannot go on without an answer, write the question on its own line starting

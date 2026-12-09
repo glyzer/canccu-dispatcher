@@ -8,7 +8,7 @@ the reviewer itself, the fix-check and the verdict line are in [`reviews.md`](re
 
 A head that passed a review (a full review, a fix-check, or a post-pass check) is never reviewed
 again: the same head finds the same things and costs a whole review. When a unit comes back to
-check on a head that passed (after a merge-queue removal and its `needs-you`, a `needs-work`
+check on a head that passed (after a merge-queue removal and its `needs-you`, a `needs work`
 the worker pushed nothing for, or a fix-check's pass seen again), the dispatcher logs
 `#<n> PR #<pr>: head <sha7> passed review already; no new review (verdict reused)` and acts on
 the pass as if it had just been posted: it classifies the PR again, then merges it (auto) or
@@ -20,7 +20,7 @@ for that PR and head (a new cycle clears `pass_sha`; the log keeps every verdict
 Explicit asks still review:
 
 - `canccu-review <pr>` reviews the head it is given, passed or not;
-- a line `full review` in your `needs-work` comment (as in [`reviews.md`](reviews.md#fix-check))
+- a line `full review` in your `needs work` comment (as in [`reviews.md`](reviews.md#fix-check))
   asks for one full review of the next head, even when the worker pushed nothing. It is kept as
   the unit's `review_asked` until that review's verdict is acted on, so a run that ends with no
   verdict (the usage limit) is started again rather than the earlier pass reused.
@@ -92,12 +92,12 @@ a gated or risky path counts by its old path too.
 Two fix budgets per PR, so red CI never uses up the review's fix round: `FIX_ATTEMPTS` counts the
 automatic red-CI fix runs (`fixes`), `REVIEW_FIX_ATTEMPTS` (default 1) the automatic review fix
 runs (`rfixes`: a full review's `changes`, and the extra round of `FIX_EXTRA_IF_FEWER`). A
-round you asked for (a comment, `needs-work`) counts in neither. `canccu-status` lists each
+round you asked for (a comment, `needs work`) counts in neither. `canccu-status` lists each
 open PR's `fixes: ci 2/2 · review 0/1`.
 
 A full review's `changes` with no review fix run left (and no extra round) is a `needs-you` that
 keeps the round open: the blocking findings are saved as `reviews/<pr>/<head>.findings.md`,
-stage `fixing` on the reviewed head, `fix_owed=1`. Your comment, or `needs-work`, resumes the
+stage `fixing` on the reviewed head, `fix_owed=1`. Your comment, or `needs work`, resumes the
 worker as that fix run (a fix kind: `FIX_MODEL`, `FIX_EFFORT`) with the findings and your
 comment's items, which join the findings file; its push gets a fix-check of `<reviewed
 head>..<new head>` against both, not a second full review. A full review runs only on a line

@@ -12,6 +12,7 @@
 #   canccu-dispatcher watch [--project <name>] [--settle <sec>] [--match <regex>] [--file <path>]...   the next event the leader acts on; exit 3: a stale heartbeat
 #   canccu-dispatcher stall [--project <name>]        one line per stuck PR, CI run or silent log, each once per 3 hours
 #   canccu-dispatcher plan [--project <name>] <milestone>   a step waiting for a plan (needs-you) plans again
+#   canccu-dispatcher migrate-labels [--dry-run] [--project <name>]   once: the dropped labels on open items rewritten
 #   canccu-dispatcher rollback [--prefix DIR]         current back to the previous release
 #   canccu-dispatcher uninstall [--prefix DIR] [--purge-state --yes] [--force]
 # --prefix defaults to the prefix of the release this runs from (~/.local from a checkout).
@@ -69,7 +70,7 @@ opts() {
   done
 }
 case $cmd in
-  --help|help) sed -n '3,16s/^# \{0,1\}//p' "$self" ;;
+  --help|help) sed -n '3,17s/^# \{0,1\}//p' "$self" ;;
   --version|version)
     c=$(canccu_commit "$here")
     echo "canccu-dispatcher $(canccu_version "$here")${c:+ (commit $c)}" ;;
@@ -141,7 +142,7 @@ case $cmd in
   watch|stall|plan)
     # the whole engine lib is read for these: they need the project's config, gh login and state
     lt_project="" lt_settle=180 lt_files=() lt_m=""
-    lt_match='awaiting accept|needs-you:|checkpoint #[0-9]+ waits for checkpoint-ok|is done: |usage at stopping|waits \(no PR\)|stopped, needs-you|Z pace: '
+    lt_match='awaiting accept|needs-you:|checkpoint #[0-9]+ waits for (accepted|checkpoint-ok)|is done: |usage at stopping|waits \(no PR\)|stopped, needs-you|Z pace: '
     while [ $# -gt 0 ]; do
       if [ "$cmd" = plan ] && [[ $1 =~ ^[0-9]+$ ]] && [ -z "$lt_m" ]; then lt_m=$1; shift; continue; fi
       [ $# -ge 2 ] && [ -n "$2" ] || usage
@@ -164,6 +165,25 @@ case $cmd in
       plan) lead_plan "$lt_m" ;;
       *) lead_watch "$lt_settle" "$lt_match" "${lt_files[@]}" ;;
     esac ;;
+  migrate-labels)
+    ml_project="" ml_dry=0
+    while [ $# -gt 0 ]; do
+      case $1 in
+        --project) [ $# -ge 2 ] && [ -n "$2" ] || usage; ml_project=$2; shift ;;
+        --dry-run) ml_dry=1 ;;
+        *) usage ;;
+      esac
+      shift
+    done
+    [ -z "$ml_project" ] || export CANCCU_PROJECT=$ml_project
+    set --
+    # shellcheck source=../lib/canccu-common.sh
+    . "$here/lib/canccu-common.sh"
+    # a pass reads the labels this rewrites: never both at once
+    mkdir -p "$CANCCU_HOME" && exec 8>"$CANCCU_HOME/.dispatch.lock" && flock -n 8 ||
+      _cmd_die "the dispatcher of $CANCCU_PROJECT is running: stop its loop first, then migrate"
+    fetch || _cmd_die "gh error reading $REPO"
+    migrate_labels "$ml_dry" ;;
   rollback) opts "$@"; canccu_rollback "$prefix" ;;
   uninstall) opts "$@"; canccu_uninstall "$prefix" "$purge" "$yes" "$force" ;;
   "") usage ;;

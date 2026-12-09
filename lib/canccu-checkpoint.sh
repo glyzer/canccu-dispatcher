@@ -34,7 +34,7 @@ checkpoint_summary() {
   printf '**Roadmap notes**\n%s\n\n**Follow-ups**\n%s\n\n' \
     "$(awk -F '\t' '$2 == "roadmap" { printf "- %s (PR #%s)\n", $4, $3 }' "$CANCCU_HOME/steps/$m.notes" 2>/dev/null | grep . || echo none)" \
     "$(awk -F '\t' '$2 == "follow-up" { printf "- %s (PR #%s)\n", $4, $3 }' "$CANCCU_HOME/steps/$m.notes" 2>/dev/null | grep . || echo none)"
-  echo "Label this issue \`checkpoint-ok\` or close it to start the next step."
+  echo "Label this issue \`accepted\` or close it to start the next step."
 }
 # health_labels_clear <K>: the health pass is finished. Its labels live on the step's issue
 # (lead_of): awaiting-accept is only ever its own; its needs-you goes unless the step has a cause
@@ -42,7 +42,6 @@ checkpoint_summary() {
 health_labels_clear() {
   local k=$1 m i; m=$(st_get "$k" step) i=$(lead_of "$k")
   [ -n "$i" ] || return 0
-  has_label "$i" awaiting-accept && edit_issue "$k" --remove-label awaiting-accept
   [ "$(st_get "$k" phase)" = needs-you ] || return 0
   [ "$(step_get "$m" phase)" = checkpoint ] && [ "$i" = "$(step_get "$m" checkpoint)" ] && return 0
   step_ny_clear "$m"
@@ -73,6 +72,7 @@ waiting_checkpoints() {
 checkpoint_tick() {
   local m=$1 c st ph u; c=$(cur "$m" '.checkpoint.issue // empty'); st=$(cur "$m" '.checkpoint.state // empty')
   ph=$(step_get "$m" phase)
+  local l
   if [ "$ph" = health ]; then
     health_pr_closed "$m"
     case $(step_get "$m" health) in merged|skipped|closed) ;; *) return 0 ;; esac
@@ -81,15 +81,16 @@ checkpoint_tick() {
     # the summary's link: the monitor's needs-you item and this line end with it
     comment_issue_url "$c" "$(checkpoint_summary "$m")"; u=$COMMENT_URL
     step_set "$m" phase=checkpoint checkpoint_at="$(now)" checkpoint_url="$u"
-    log "step $(step_title "$m"): checkpoint #$c waits for checkpoint-ok$(its_url "${u:-$(issue_url "$c")}")"
-    feed_open "checkpoint-$m" po ask checkpoint - - "${u:-$(issue_url "$c")}" "step $(step_title "$m"): checkpoint #$c waits for checkpoint-ok"; return 0
+    log "step $(step_title "$m"): checkpoint #$c waits for accepted$(its_url "${u:-$(issue_url "$c")}")"
+    feed_open "checkpoint-$m" po ask checkpoint - - "${u:-$(issue_url "$c")}" "step $(step_title "$m"): checkpoint #$c waits for accepted"; return 0
   fi
   [ "$ph" = checkpoint ] || return 0
   [ -n "$c" ] || { step_done "$m" "its checkpoint is gone, so the pause ends"; return 0; }
   if [ "$st" != closed ]; then
-    jqr --argjson c "$c" '.[] | select(.number == $c) | .labels[].name' <<<"$CHECKPOINTS" | grep -qx checkpoint-ok || return 0
-    label_by_user "$c" checkpoint-ok "$(step_get "$m" checkpoint_at)" ||
-      { warn_once "cpok-$c" "step $(step_title "$m"): checkpoint-ok on #$c was not added by $USER_LOGIN after the summary; ignored"; return 0; }
+    l=$(jqr --argjson c "$c" '.[] | select(.number == $c) | .labels[].name' <<<"$CHECKPOINTS")
+    checkpoint_labelled "$l" || return 0
+    checkpoint_ok "$c" "$(step_get "$m" checkpoint_at)" "$l" ||
+      { warn_once "cpok-$c" "step $(step_title "$m"): accepted on #$c was not added by $USER_LOGIN after the summary; ignored"; return 0; }
     # the step is done only once the close went through: else the next pass tries again
     mut gh issue close "$c" -R "$REPO" --comment "Checkpoint OK: step $(step_title "$m") is done. $CANCCU_MARK" ||
       { log "step $(step_title "$m"): closing checkpoint #$c failed; retrying next pass"; return 0; }

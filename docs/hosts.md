@@ -15,17 +15,17 @@ To move a project to another host:
 
 1. On the old host, pause it with `canccu-pause --finish` (a plain pause would hold the work in
    flight too) and let every managed issue finish, or stop the ones that must wait
-   (the [upgrade sequence](upgrading.md#the-sequence) up to "wait"). Leave no issue `in-progress`
+   (the [upgrade sequence](upgrading.md#the-sequence) up to "wait"). Leave no started issue
    without a PR.
 2. Stop its dispatcher for good, and end its tmux session. Keep or remove
    `~/.canccu/projects/<name>/`, but never start that dispatcher again.
 3. On the new host, `canccu-init` the project and set up its narrow token and clone
-   ([`reference/projects.md`](reference/projects.md)). An open PR of ours for an `in-progress`
-   issue is adopted on its first pass.
+   ([`reference/projects.md`](reference/projects.md)). An open PR of ours is adopted when its
+   issue is labelled `ready`, on its first pass.
 
 ## The dispatcher claim
 
-Each repo has one issue titled "Dispatcher claim", labelled `dispatcher-claim` and pinned; the
+Each repo has one issue titled "Dispatcher claim", by `USER_LOGIN` and pinned; the
 first dispatcher to find none creates it. Its body names the host whose dispatcher runs the repo:
 
 ```
@@ -96,7 +96,7 @@ HOST_PROFILE=max
 TOTAL_CAP=2                          # the profile's; lower it when another host shares the account
 CLONE_ROOT=$HOME/code
 EXTRA_PATH=$HOME/.local/bin:$HOME/.bun/bin
-WORKER_SKILLS='Use the superpowers skills test-driven-development, systematic-debugging and verification-before-completion. On the plan tier use writing-plans for the plan, and executing-plans after plan-ok. Do NOT use brainstorming, using-git-worktrees, finishing-a-development-branch, requesting-code-review, subagent-driven-development, dispatching-parallel-agents or writing-skills.'
+WORKER_SKILLS='Use the superpowers skills test-driven-development, systematic-debugging and verification-before-completion. On the plan tier use writing-plans for the plan, and executing-plans after the plan's OK. Do NOT use brainstorming, using-git-worktrees, finishing-a-development-branch, requesting-code-review, subagent-driven-development, dispatching-parallel-agents or writing-skills.'
 ```
 
 ### A Pro host

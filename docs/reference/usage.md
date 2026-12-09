@@ -43,7 +43,7 @@ old)`; a stale reading shows `usage unknown (last reading 7 h old)`.
 
 When a run ends in an error or a crash and its output says the account hit its limit ("usage
 limit reached", "You've hit your limit", "5-hour limit · resets 11:30pm (UTC)", "weekly
-limit", …): the issue keeps `in-progress`, its phase becomes `limited`, and `~/.canccu/backoff`
+limit", …): the issue stays managed, its phase becomes `limited`, and `~/.canccu/backoff`
 stops every project until the reset time the message names plus 120 s, or for 30 minutes when it
 names none. The reset is read as an epoch after a `|` ("Claude AI usage limit reached|<epoch>"),
 else as a time of day with an optional zone ("resets 3pm (Europe/Helsinki)", "resets at 15:30").
@@ -130,7 +130,7 @@ still ahead starts it again.
 
 While ahead: `notify` limits nothing; `cap` holds the runs over all projects to `PACE_CAP` (1), as
 the slow cap does; `pause` starts no new issue or package, as the weekly drain does; the resumes of
-stopped runs (step 4: a `needs-work`, an answer, a retry) and the fix runs of work already
+stopped runs (step 4: a `needs work`, an answer, a retry) and the fix runs of work already
 started (a review's `changes`, red CI, a conflict merge) go on, so started work finishes. Pacing never writes `CAP` or `TOTAL_CAP`: it ends by itself once
 the week catches up.
 

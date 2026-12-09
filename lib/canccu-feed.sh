@@ -95,6 +95,7 @@ feed_tick() {
   local open=" "
   # no jq start on a pass whose PRs carry no needs-you at all: the common case, and jq 1.6 is slow
   [[ ${PRS:-} == *needs-you* ]] && for pr in $(jqr '.[] | select(any(.labels[]?; .name == "needs-you")) | .number' <<<"$PRS"); do
+    ! accept_ny_pr "$pr" || continue
     n=$(ping_pr_issue "$pr"); [ -n "$n" ] || continue
     open+="pr-$pr "; k=$(unit_of_issue "$n")
     feed_open "pr-$pr" "$(need_owner "$k" pr-needs-you)" ask pr-needs-you "$k" "$pr" "$(pr_url "$pr")" "PR #$pr needs-you"

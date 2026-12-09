@@ -51,6 +51,7 @@ ping_states() {
   done
   ns=$(jqr '.[] | select(any(.labels[]?; .name == "needs-you")) | .number' <<<"$PRS") || return 1
   for pr in $ns; do
+    ! accept_ny_pr "$pr" || continue
     n=$(ping_pr_issue "$pr"); [ -n "$n" ] && [ "$(need_owner "$(unit_of_issue "$n")" pr-needs-you)" = po ] &&
       echo "$n pr-needs-you $pr"
   done
@@ -83,10 +84,10 @@ ping_cp_waits() {
   local src=$ISSUES st
   (( ${STEPS_OK:-0} )) && src=$CHECKPOINTS
   st=$(jqr --argjson n "$1" '[.[] | select(.number == $n)] | first // empty
-    | "\(.state // "OPEN") \([.labels[]?.name] | index("checkpoint-ok") != null)"' <<<"$src") || return 2
+    | "\(.state // "OPEN") \([.labels[]?.name] | any(. == "checkpoint-ok" or . == "accepted"))"' <<<"$src") || return 2
   case $st in
     "OPEN false") return 0 ;;
-    "OPEN true") label_by_user "$1" checkpoint-ok "$(step_get "$2" checkpoint_at)" && return 1; return 0 ;;
+    "OPEN true") checkpoint_ok "$1" "$(step_get "$2" checkpoint_at)" $'accepted\ncheckpoint-ok' && return 1; return 0 ;;
     *) return 1 ;;
   esac
 }

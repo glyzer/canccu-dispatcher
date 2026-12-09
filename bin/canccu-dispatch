@@ -111,6 +111,7 @@ pass() {
   if fetch_steps; then (( CANCCU_DRY )) || rm -f "$CANCCU_HOME/.warned-steps"
   else warn_once steps "gh error reading the milestones: no step acts this pass (the fast lane and the runs go on)"; fi
   adopt
+  signals_tick
   # pings first: the labels just read and the state the last pass left are of the same moment
   ping_tick
   # an issue whose blockers all closed (by any means) is ready before anything starts or plans
@@ -171,6 +172,7 @@ pass() {
   done
   # 6. after merge
   for n in "${closed[@]}"; do finish_unit "$n"; done
+  accept_ny_tick
   feed_tick "${open[@]}"
   notify_tick
   # 7. digest

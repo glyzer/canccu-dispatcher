@@ -6,7 +6,7 @@ packages is in [`packages.md`](packages.md).
 
 ## The current step
 
-A step is a milestone; its work issues are the ones that are neither `epic` nor `checkpoint`.
+A step is a milestone; its work issues are the ones that are neither an epic (`Type: epic`) nor a checkpoint (`Type: checkpoint`).
 The **current step** is the first *pending* milestone in milestone order (the leading number of
 its title): it has open work issues, or an open checkpoint, or its step is planning, running,
 in its deep review, waiting for or in its health pass, at its checkpoint, or needs the leader.
@@ -95,11 +95,11 @@ Once the step's work issues (the polish issue too) are closed again, the checkpo
 
 ## Checkpoint
 
-After the deep review, the step's checkpoint issue (labelled `checkpoint`) gets `needs-you` and
+After the deep review, the step's checkpoint issue (a `Type: checkpoint` line) gets `needs-you` and
 one summary comment: the packages with their risk classes and PRs, the cleanup issue, the spend
 against `STEP_BUDGET`, with `STEP_DEEP_REVIEW=1` the deep review
 (`**Deep review:** PR #<pr>, <b> blocking (polish #<i> | none)`), the roadmap notes and follow-ups. The step stays current, so no package of
-the next step starts, until you label the checkpoint `checkpoint-ok` (the newest such label
+the next step starts, until you label the checkpoint `accepted` (the newest such label
 event must be by `USER_LOGIN`, after the summary) or close it; the dispatcher then closes it and
 the step is done. The fast lane runs on during the pause. A step without an open checkpoint
 skips the pause. The step's epic closes once the step is done and its sub-issues are closed.
@@ -135,7 +135,7 @@ work open. Logged: `step <title>: cadence round <r> starts (every <D> days)`. A 
    end keeps `pkg-<m>-deep` and `step-<n>-deep-review.md`);
 2. the round's summary on the step's open checkpoint, with `needs-you` and a `checkpoint` line in
    the feed;
-3. `checkpoint-ok` by `USER_LOGIN` after the summary ends it: the label and `needs-you` go, the
+3. `accepted` by `USER_LOGIN` after the summary ends it: the label and `needs-you` go, the
    checkpoint stays open, the comment `Cadence round <r> OK.`, the tag `<STEP_TAG name>-r<r>`
    when `STEP_TAG` is set, `cadence_at` now; logged `step <title>: cadence round <r> OK`. Closing
    the checkpoint ends the round too, and no further round starts until one is open. A

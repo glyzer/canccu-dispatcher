@@ -24,22 +24,6 @@ issue_url() { local l; l=$(lead_of "$1"); [ -n "$l" ] && echo "https://github.co
 pr_url() { echo "https://github.com/$REPO/pull/$1"; }
 its_url() { [ -n "${1:-}" ] && printf ' · %s' "$1"; return 0; }
 edit_issue() { local n; n=$(lead_of "$1"); shift; [ -n "$n" ] || return 0; mut gh issue edit "$n" -R "$REPO" "$@"; }
-# needs_work_from_pr <K> <pr>: a `needs-work` the user put on the unit's PR moves to its lead
-# issue, so every later check (run reservation, comments since, removal) reads one label. This
-# pass's ISSUES and PRS follow, so resume_step handles it now. 1 on a gh error (the PR keeps it).
-needs_work_from_pr() {
-  local n=$1 pr=$2 l
-  [ -n "$pr" ] && pr_has_label "$pr" needs-work || return 0
-  # no lead issue (a health unit whose step issue is gone): nowhere to move it
-  l=$(lead_of "$n"); [ -n "$l" ] || return 0
-  # added before removed: an error between the two leaves the label on both, never on neither
-  if ! { mut gh issue edit "$l" -R "$REPO" --add-label needs-work && mut gh pr edit "$pr" -R "$REPO" --remove-label needs-work; }; then
-    log "#$n PR #$pr: gh error moving \`needs-work\`; retrying next pass"; return 1
-  fi
-  ISSUES=$(jq -c --argjson n "$l" 'map(if .number == $n then .labels += [{name: "needs-work"}] else . end)' <<<"$ISSUES")
-  PRS=$(jq -c --argjson p "$pr" 'map(if .number == $p then .labels |= map(select(.name != "needs-work")) else . end)' <<<"$PRS")
-  log "#$n PR #$pr: \`needs-work\` was on the PR; moved to issue #$l"
-}
 # edit_members <K> <gh issue edit args...>: the same on every issue of the unit
 edit_members() { local k=$1 m; shift; for m in $(members_of "$k"); do mut gh issue edit "$m" -R "$REPO" "$@"; done; }
 
@@ -164,18 +148,19 @@ unit_prompt() {
 
 # start_issue <n> [extra]: claim and start a new worker; extra is appended to its prompt
 start_issue() {
-  local n=$1 title prompt c=0 p="" pl=() br
+  local n=$1 title prompt c=0 p="" br
   title=$(title_of "$n")
   [ -n "$title" ] || title=$(safe_title "$(ghj issue view "$n" -R "$REPO" --json title | jqr .title)")
-  # plan-ok on an issue nobody manages: its plan PR merged (plan_back); the build executes it
-  has_label "$n" plan-ok && { p=1 pl=(--remove-label plan-ok); }
+  # an approved plan on an issue nobody manages: its plan PR merged (plan_back); the build executes it
+  { planok_held "$n" || has_label "$n" plan-ok; } && p=1
   # kept in the state: is_contract_pr knows the issue's contract PR by it
   br=$(issue_branch "$n" "$title")
   prompt=$(issue_prompt "$n" "$title" "${p:-0}" "$br")
   [ -n "${2:-}" ] && prompt+=" The user adds: $2"
   is_exclusive "$n" && c=1
   run_worker "$n" "$prompt" "$BUDGET_WORK" || return   # SLOT_REFUSED: no shared slot, the issue waits
-  edit_issue "$n" --add-label in-progress --remove-label ready --add-assignee "$USER_LOGIN" "${pl[@]}"
+  edit_issue "$n" --remove-label ready --add-assignee "$USER_LOGIN"
+  planok_clear "$n"; forgot_clear "$n"
   st_set "$n" exclusive=$c plan_ok=$p branch="$br" used= cont=; new_cycle "$n"
   log "#$n started: $title"
 }
@@ -187,7 +172,7 @@ plan_merged_text() { echo "The plan $1 is approved and merged on $BASE_BRANCH: e
 # channels that count are offered; canccu-ship arms auto-merge: not in a repo without it.
 accept_lines() {
   local how; how=$(accept_ways "$(lead_of "$1")" "add the label \`accepted\` to this PR")
-  printf '%s\n' "Accept: $how." "Reject: comment here and label issue #$(lead_of "$1") \`needs-work\`."
+  printf '%s\n' "Accept: $how." "Reject: comment here with a line that is just \`needs work\`."
 }
 
 # to_accept <n> <pr> <reason> <head>: wait for the user's accept of this head, asked in the form at
@@ -198,7 +183,6 @@ to_accept() {
   drop_accepted "$n" "$pr"
   # armed by someone else (a worker acting as the user): a manual PR never merges on its own
   [ "$(pr_get "$pr" '.autoMergeRequest != null')" = true ] && mut gh pr merge "$pr" -R "$REPO" --disable-auto
-  edit_issue "$n" --add-label awaiting-accept
   st_set "$n" phase=accept accept_sha="$head" accept_at="$(now)" reason="$(oneline 200 "$reason")" accept_reason="$(oneline 200 "$reason")"
   # who saw this PR: the wave's list (visible_record) leaves out what the product owner accepted
   st_set "$n" accept_owner="$(owner_of "$n" accept)"
@@ -245,7 +229,7 @@ fixcheck_short() {
   [ -n "$miss" ] && r="names no outcome for $(findings_word "$miss") of the review of ${rsha:0:7}"
   [ -n "$open" ] && r+="${r:+, and }says $(findings_word "$open") of the review of ${rsha:0:7} $( [[ $open == *' '* ]] && echo are || echo is) not fixed or broken"
   save_findings "$n" "$pr" "$(open_file "$pr" "$head")" "$4"
-  needs_you "$n" "the fix-check of PR #$pr passed but $r: that is no pass. Check those findings on the PR. \`needs-work\` gives one more fix round and a fix-check of the review's findings; with \`needs-work\`, a line \`full review\` in your comment asks for a new full review instead" "$4"
+  needs_you "$n" "the fix-check of PR #$pr passed but $r: that is no pass. Check those findings on the PR. A comment with a line \`needs work\` gives one more fix round and a fix-check of the review's findings; with it, a line \`full review\` in your comment asks for a new full review instead" "$4"
   st_set "$n" verdict_at="$5" open_sha="$head"
   log "#$n PR #$pr: the fix-check of ${head:0:7} $r; needs-you"
 }
@@ -309,7 +293,7 @@ act_verdict() {
           fi
           st_set "$n" review_risk="$(risk_max "$(review_risk_of "$j")" "$(st_get "$n" review_risk)")"
           (( rc == 0 )) && { st_set "$n" verdict_at="$at"; return 0; }
-          needs_you "$n" "the $what of PR #$pr still finds open items after the fix (one review, one fix, one fix-check: no further loop). \`needs-work\` gives one more fix round and a fix-check of these items; with \`needs-work\`, a line \`full review\` in your comment asks for a new full review instead" "$body"
+          needs_you "$n" "the $what of PR #$pr still finds open items after the fix (one review, one fix, one fix-check: no further loop). A comment with a line \`needs work\` gives one more fix round and a fix-check of these items; with it, a line \`full review\` in your comment asks for a new full review instead" "$body"
           st_set "$n" verdict_at="$at" open_sha="$head" ;;
         *)
           if ! rfix_left "$n" "$pr"; then
@@ -343,7 +327,7 @@ act_verdict() {
 }
 
 # ensure_labels: the labels the dispatcher uses, created in REPO where missing
-CANCCU_LABELS="ready blocked in-progress epic needs-you plan-ok awaiting-accept needs-work accepted manual-accept checkpoint checkpoint-ok fast security follow-up dispatcher-claim"
+CANCCU_LABELS="ready needs-you accepted security"
 ensure_labels() {
   local have l
   have=$(ghj label list -R "$REPO" -L 300 --json name | jqr '.[].name') || return 0

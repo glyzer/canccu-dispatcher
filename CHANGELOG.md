@@ -6,6 +6,12 @@ Every release of canccu-dispatcher, newest first. The version is in `VERSION`;
 
 ## Unreleased
 
+- **Four labels** (#435): `ready`, `needs-you`, `accepted`, `security`. `in-progress`,
+  `awaiting-accept`, `follow-up` and `dispatcher-claim` are state; `plan-ok` and `checkpoint-ok`
+  are `accepted`; `manual-accept` is an `Accept: po` body line; `epic` and `checkpoint` are `Type:`
+  lines; `blocked` is a `Blocked by: #n` line; `needs-work` is a `needs work` comment; the fast
+  lane is no milestone. Old labels are read for one release and never written. Upgrade every host,
+  then run `canccu-dispatcher migrate-labels` ([`docs/upgrading.md`](docs/upgrading.md#the-old-labels)).
 - An idle project says so (#430): a `queue-empty` feed line when nothing runs, is ready or waits on
   anyone for `IDLE_ALARM_MIN`, a `queue low` line when a step's wave has nothing ready behind it, an
   `idle` line for a unit nobody is asked about, and `idle since` in `canccu-status`.

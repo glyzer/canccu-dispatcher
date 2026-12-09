@@ -19,7 +19,7 @@ matching line decides:
      wave's `wave-accept` instead, unless an issue of it is labelled `security`;
    - the PR touches a gated path or agent config (`hosts/` alone: only with `VISIBLE_ACCEPT=pr`);
    - the review has a `Maintainer accept:` line (breaking contract, destructive migration);
-   - an issue of the unit is labelled `manual-accept`;
+   - an issue of the unit has an `Accept: po` line in its body;
    - the risk is high and `LEADER_ACCEPTS_HIGH_RISK=0`;
    - `LEADER_ACCEPTS=none`.
 5. A plan-tier plan (its `plan` item) or the accept of its plan PR (reason `plan tier`) → `po`.

@@ -187,7 +187,7 @@ ok "planner: a valid plan → wave 1 running" eq "$(sed -n 's/^phase=//p;s/^wave
 ok "… one comment on the epic with both markers" grep -q '^issue comment 90 .*canccu-plan.*canccu-dispatch' "$FAKE/gh.log"
 ok "… the package with no dependency starts" grep -qF -- "--name pkg#auth-flow --key pkg-12-auth-flow --dir $WORKERS_DIR/worktrees/web/pkg-12-auth-flow --keep-session web pkg-12-auth-flow " "$FAKE/worker.log"
 ok "… its dependant waits" not grep -q -- '--name #104' "$FAKE/worker.log"
-ok "… every member in progress, ready removed" eq "$(grep -cE '^issue edit (101|103) -R example-org/web --add-label in-progress --remove-label ready' "$FAKE/gh.log")" 2
+ok "… every member taken: ready removed" eq "$(grep -cE '^issue edit (101|103) -R example-org/web --remove-label ready' "$FAKE/gh.log")" 2
 ok "… the package state" eq "$(cat "$CANCCU_HOME/state/pkg-12-auth-flow" | grep -E '^(members|branch|risk)=' | sort | tr '\n' ' ')" "branch=pkg-12-auth-flow members=101 103 risk=high "
 ok "… the budget scaled by 2 issues" grep -qE 'pkg-12-auth-flow .* turns=500 cost=160 min=300$' "$FAKE/worker.log"
 ok "… the package prompt: no subagents (#88), Closes lines, Package and Risk" \

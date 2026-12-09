@@ -77,5 +77,10 @@ mkdir -p "$T/cr/projects/p"; printf 'REPO=o/r\nCLONE=%s\n' "$T/cr" > "$T/cr/proj
 ok "common.sh alone brings run_mark, resume_budget, work_left and continue_budget" \
   eq "$(CANCCU_ROOT="$T/cr" CANCCU_PROJECT=p bash -c '. "$1/lib/canccu-common.sh"; declare -F run_mark resume_budget work_left continue_budget | wc -l' _ "$root" 2>/dev/null)" 4
 
+# ---------------------------------------------------------------- no old label is written
+ok "no write of an old label outside the migration" not grep -rnE \
+  '(--add-label|--remove-label|--label)[ =]+"?(in-progress|awaiting-accept|follow-up|dispatcher-claim|plan-ok|checkpoint-ok|manual-accept|needs-work|checkpoint|epic|blocked|fast)\b' \
+  "$root/lib" "$root/bin" "$root/libexec" "$root/templates" --include='*' --exclude=canccu-migrate.sh
+
 echo "canccu-repo tests: $npass passed, $nfail failed"
 (( nfail == 0 ))

@@ -168,7 +168,7 @@ ok "auto-merge on: no line" eq "$(check)" ""
 
 rc_env repocheck-labels; echo '[{"name": "ready"}, {"name": "blocked"}]' > "$FAKE/labels.json"
 ok "labels: the absent ones are missing, word for word" eq "$(lines missing)" \
-  "labels missing: in-progress, epic, needs-you, plan-ok, awaiting-accept, needs-work, accepted, manual-accept, checkpoint, checkpoint-ok, fast, security, follow-up, dispatcher-claim (canccu-dispatch creates them on its next pass)"
+  "labels missing: needs-you, accepted, security (canccu-dispatch creates them on its next pass)"
 ok "… read with label list -R <repo> -L 300 --json name" grep -qx 'label list -R example-org/web -L 300 --json name' "$FAKE/gh.log"
 : > "$FAKE/gh.log"; initcheck
 ok "--check: never creates a label" eq "$(writes)" ""

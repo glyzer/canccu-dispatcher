@@ -43,13 +43,13 @@ flowchart LR
 - **Fix-check**: a narrow check of the fix diff against those findings, never a second full
   review ([`reference/reviews.md`](reference/reviews.md#fix-check)).
 - **Risk class and the manual rules**: high risk, a gated path, agent configuration, a path
-  users see (`USER_VISIBLE_PATHS`), a `manual-accept` label or `AUTO_MERGE_UNTIL` make a PR wait
+  users see (`USER_VISIBLE_PATHS`), an `Accept: po` line or `AUTO_MERGE_UNTIL` make a PR wait
   for an accept
   ([`reference/packages.md`](reference/packages.md#risk-classes),
   [`reference/merging.md`](reference/merging.md#merge-policy)).
 - **Merge**: auto-merge pinned to the reviewed head, then the issue is closed out and its
   worktree removed ([`reference/merging.md`](reference/merging.md#merge-policy)).
-- **The accept**: the PR is labelled `awaiting-accept` and waits for `accepted` or
+- **The accept**: the PR waits (yours with `needs-you`) for `accepted` or
   `canccu-ship <n>` from its owner ([`reference/merging.md`](reference/merging.md#the-accept-channels)).
 
 ## When it needs someone
@@ -81,7 +81,7 @@ flowchart LR
 - **Its owner**: the product owner, or the leader for the items the owner rule gives it
   ([`reference/leader.md`](reference/leader.md#the-owner-of-a-waiting-item)); yours ping your
   phone ([`reference/pings.md`](reference/pings.md#pings)).
-- **The answer**: a comment, `plan-ok`, `needs-work`, `accepted` or `canccu-ship <n>`, as the
+- **The answer**: a comment, `accepted`, `needs work`, `accepted` or `canccu-ship <n>`, as the
   item's line says ([`reference/leader.md`](reference/leader.md#what-waits-for-you)).
 - **The run resumes**: the next pass hands the answer to the worker (a fresh session from its
   handoff, unless `RESUME_ON` names the kind), or arms the merge
@@ -97,9 +97,9 @@ flowchart LR
   deep -- blocking findings --> polish["Polish issue"]
   polish --> planner
   deep -- nothing blocking --> cp["Checkpoint"]
-  cp --> ok["checkpoint-ok"]
+  cp --> ok["accepted"]
   ok --> next["Next step"]
-  waves -. every CADENCE_DAYS .-> round["Cadence round:<br/>deep review, polish,<br/>checkpoint-ok"]
+  waves -. every CADENCE_DAYS .-> round["Cadence round:<br/>deep review, polish,<br/>accepted"]
   round -.-> waves
 ```
 
@@ -115,8 +115,8 @@ flowchart LR
   other ([`reference/steps.md`](reference/steps.md#deep-review-and-polish)).
 - **Health checklist**: the deep review walks it too and files what it finds as a cleanup issue
   ([`reference/steps.md`](reference/steps.md#health-checklist)).
-- **Checkpoint** and **`checkpoint-ok`**: the step pauses on a summary until the product owner
-  labels the checkpoint `checkpoint-ok` or closes it ([`reference/steps.md`](reference/steps.md#checkpoint)).
+- **Checkpoint** and **`accepted`**: the step pauses on a summary until the product owner
+  labels the checkpoint `accepted` or closes it ([`reference/steps.md`](reference/steps.md#checkpoint)).
 - **Next step**: the step is done (tagged with `STEP_TAG`), and the next milestone's packages
   start ([`reference/steps.md`](reference/steps.md#the-current-step)).
 - **Cadence round**: a milestone with `Cadence: on` gets a deep review, its polish and a
@@ -179,6 +179,6 @@ waiting item"); `po` is you, the product owner. `LEADER_ACCEPTS_HIGH_RISK=1` cou
 | `on`, `LEADER_ACCEPTS=technical` | leader | po | po | po |
 | `on`, `technical`, `LEADER_ACCEPTS_HIGH_RISK=1` | leader | leader | po | po |
 
-A review's `Maintainer accept:` line and a `manual-accept` label make an accept yours in every
+A review's `Maintainer accept:` line and an `Accept: po` line make an accept yours in every
 row. An item of the leader's that the leader does not acknowledge within 60 minutes of its feed
 line passes to the product owner, with a `handover` line, and pings you like any of yours.
