@@ -34,6 +34,7 @@ ok "every job names its own permissions" eq "${noperm# }" ""
 ok "no workflow reads a secret but the review set's API key" eq "$(grep -l 'secrets\.' $workflows)" "$W/review-set.yml"
 ok "the review set reads that one secret, ANTHROPIC_API_KEY, and writes nothing" eq "$(grep -ho 'secrets\.[A-Z_]*' $W/review-set.yml | sort -u | tr '\n' ' ') $(grep -c ': write' $W/review-set.yml)" "secrets.ANTHROPIC_API_KEY  0"
 ok "the review set runs on main's push of the prompt files and by hand, no pull request" eq "$(grep -cE '^  (push|workflow_dispatch):|pull_request' $W/review-set.yml)" 2
+ok "the review set starts from the committed baseline: every defect case found" eq "$(grep -c 'expected-baseline.*review-set-baseline' $W/review-set.yml) $(for c in tests/review-set/defect-*; do grep -c "${c##*/}" tests/review-set/expected-baseline; done | tr -d '\n')" "1 111111"
 
 # ---------------------------------------------------------------- CI
 

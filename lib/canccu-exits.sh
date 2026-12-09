@@ -50,9 +50,6 @@ crash_task() {
   echo "Your earlier run ended without finishing ($(st_get "$1" retry_status)). Continue the task from where the branch and this handoff leave it.${t:-}"
 }
 
-# wait_blocked <K> <what it waits on>: a worker stopped blocked or not started, with no PR: a quiet
-# wait (phase waiting), never needs-you or the answerer, even when it also asked a question. The
-# lead issue gets `blocked`, marked as the dispatcher's (unblock_tick lifts it once its blocked-by
 # wait_blocked <K> <reason>: a worker stopped blocked: the unit waits in its state (resume_waiting)
 wait_blocked() {
   st_set "$1" phase=waiting reason="$(oneline 200 "$2")"

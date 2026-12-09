@@ -154,7 +154,7 @@ plan_back() {
 requeue() {
   local n=$1 pr=$2
   drop_accepted "$n" "$pr"
-  st_set "$n" phase=check check_at="$(now)" merge_mode= merge_tries= accept_sha=
+  st_set "$n" phase=check check_at="$(now)" merge_mode= merge_tries= accept_sha= accept_owner=
   case $(st_get "$n" stage) in
     fixing|fixcheck) log "#$n PR #$pr: $3; \`accepted\` dropped, the fix-check is void: fix-check again" ;;
     *) log "#$n PR #$pr: $3; \`accepted\` dropped, review again" ;;

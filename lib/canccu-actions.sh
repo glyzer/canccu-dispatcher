@@ -192,7 +192,7 @@ to_accept() {
 }
 
 # new_cycle <n>: a new start, an adoption, plan-ok or needs-work: the next review is a full one
-new_cycle() { st_set "$1" accept_sha= carry_sha= carry_by= carried= carried_by= stage= reviewed_sha= review_maccept= review_risk= open_sha= full_sha= pass_sha= passed_rev= extra_fix= fix_owed= fix_cont=; }
+new_cycle() { st_set "$1" accept_sha= accept_owner= carry_sha= carry_by= carried= carried_by= stage= reviewed_sha= review_maccept= review_risk= open_sha= full_sha= pass_sha= passed_rev= extra_fix= fix_owed= fix_cont=; }
 
 # after_pass <n> <pr> <head> <how>: that head passed (a review, a fix-check, or a merge of main only
 # after a pass): classify, then merge it, carry an accept held for it over (carry_accept), or wait

@@ -29,6 +29,13 @@ fetch_steps() {
   lookahead_extend
 }
 
+# step_ids: the number of every step with a state file, in order (steps/ also holds .notes, .visible…)
+step_ids() {
+  local f
+  for f in "$CANCCU_HOME"/steps/*; do [[ ${f##*/} =~ ^[0-9]+$ ]] && [ -f "$f" ] && echo "${f##*/}"; done | sort -n
+  return 0
+}
+
 # step_phases: {"<m>": {"phase": …, "health": …}} of every step with a state file
 step_phases() {
   local f m

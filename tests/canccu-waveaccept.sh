@@ -129,5 +129,15 @@ state pkg-12-b pkg=b step=12 wave=2 members=102 visible=web/b.html accept_owner=
 lib step_unit_finished pkg-12-b MERGED 73 'Testing: t' 'Add b'
 ok "… not one the product owner accepted itself" eq "$(grep -c . "$CANCCU_HOME/steps/12.visible")" 1
 
+# a product-owner accept belongs to the head it was given for: a requeue or a new cycle forgets it
+state pkg-12-c pkg=c step=12 wave=2 members=103 visible=web/c.html accept_owner=po phase=accept accept_sha=aaa
+lib eval ". $root/lib/canccu-merge.sh; drop_accepted() { :; }; requeue pkg-12-c 74 'new push'"
+ok "requeue forgets the product owner's accept" eq "$(st pkg-12-c accept_owner)" ""
+state pkg-12-d pkg=d step=12 wave=2 members=104 visible=web/d.html accept_owner=po
+lib new_cycle pkg-12-d
+ok "new_cycle forgets it too" eq "$(st pkg-12-d accept_owner)" ""
+lib step_unit_finished pkg-12-c MERGED 74 'Testing: t' 'Add c'
+ok "po accept, requeue, auto merge: the PR is on the list" eq "$(grep -c "${TAB}74${TAB}" "$CANCCU_HOME/steps/12.visible")" 1
+
 echo "canccu-waveaccept tests: $npass passed, $nfail failed"
 (( nfail == 0 ))
