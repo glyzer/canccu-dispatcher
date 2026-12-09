@@ -6,7 +6,9 @@
 # with USER_LOGIN (gh's login; none: refused) and BASE_BRANCH (the repo's default branch), creates
 # the dispatcher's labels in the repo, and prints what is left to do by hand. The clone defaults to
 # $CLONE_ROOT/<repo> (~/code/<repo>); give another absolute path when that one is taken. Refuses
-# when the project exists, or when another project already runs the repo or uses the clone. Never
+# when the project exists, or when another project already runs the repo or uses the clone. On a
+# public repo it also makes the Actions event policy the review gate needs (GitHub blocks
+# pull_request_target there without it), or prints the command when its token may not. Never
 # changes rulesets, secrets, variables or collaborators, never creates or reads a token, and starts
 # nothing. docs/canccu-dispatch.md, "Adding a project" and "A narrow token per project".
 # canccu-init --leader <name> — give an existing project a leader: its kit (CLAUDE.md and
@@ -25,6 +27,8 @@ here=$(dirname "$self")/..
 die() { echo "canccu-init: $*" >&2; exit 1; }
 # shellcheck source=../lib/canccu-projects.sh
 . "$here/lib/canccu-projects.sh"
+# shellcheck source=../lib/canccu-gatepolicy.sh
+. "$here/lib/canccu-gatepolicy.sh"
 
 usage() { sed -n '3,20s/^# \{0,1\}//p' "$self" >&2; exit 2; }
 [ "${1:-}" = --help ] && { sed -n '3,20s/^# \{0,1\}//p' "$self"; exit 0; }
@@ -148,7 +152,10 @@ trepo=$(sed -n 's/^REPO=//p' "$tpl/config" | tail -1)
 # never runs, and a worktree started from the wrong branch merges into it
 login=$(timeout 30 gh api user -q '.login // empty' 2>/dev/null)
 [[ $login =~ ^[A-Za-z0-9-]+$ ]] || die "gh has no login to write as USER_LOGIN (gh auth status); nothing changed"
-base=$(timeout 30 gh repo view "$repo" --json defaultBranchRef -q .defaultBranchRef.name 2>/dev/null) bnote=""
+rv=$(timeout 30 gh repo view "$repo" --json defaultBranchRef,isPrivate -q '.defaultBranchRef.name, .isPrivate' 2>/dev/null)
+base=${rv%%$'\n'*} bnote="" public=0
+# only a literal false is public: no answer must not make a policy on a private repo
+[ "${rv#*$'\n'}" = false ] && public=1
 [[ $base =~ ^[A-Za-z0-9._/-]+$ ]] || { base=main bnote=" (gh could not read the default branch of $repo: check BASE_BRANCH)"; }
 
 # another host's dispatcher claim on the repo: said before anything is written, never refused
@@ -205,6 +212,16 @@ if have=$(ghj label list -R "$REPO" -L 300 --json name | jqr '.[].name'); then
   [ -z "$failed" ] || echo "labels: could not create$failed (canccu-dispatch tries again on its first run)"
 else
   echo "labels: gh could not list the labels of $REPO; canccu-dispatch creates them on its first run"
+fi
+
+# the event policy: only a public repo needs it. A failure is no error: the project's narrow token
+# has no administration right on purpose, so the command is printed for an admin to run
+if (( public )); then
+  if gp_apply "$REPO"; then echo "event policy $GP_NAME: $GP_RES"; log "event policy $GP_NAME $GP_RES (canccu-init)"
+  else
+    echo "event policy $GP_NAME: not made ($(oneline 80 "$GP_ERR")): GitHub blocks pull_request_target in a public repo without it, so review-gate never reports. As an admin of $REPO run:"
+    echo "  $(gp_command "$REPO")"
+  fi
 fi
 
 def=$(canccu_default_profile) d=$RC_DOCS

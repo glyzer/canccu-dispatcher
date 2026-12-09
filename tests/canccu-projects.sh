@@ -216,14 +216,14 @@ pinit() {
   : > "$FAKE/empty.txt"; [ -z "${4:-}" ] || route "$4" FAIL; route 'api -X *' empty.txt
   out=$(PATH="$fb:$PATH" "$root/bin/canccu-init" web example-org/web 2>&1); rc=$?
 }
-pinit init-pol-new false ''
+pinit init-pol-new false '{"policies": []}'
 ok "canccu-init: a public repo without the policy gets it made (POST)" eq "$rc $(grep -cx 'api -X POST repos/example-org/web/actions/policies --input -' "$FAKE/gh.log")" "0 1"
 ok "… and says so" grep -qxF 'event policy review-gate events: created' <<<"$out"
-pinit init-pol-have false '7'
+pinit init-pol-have false '{"policies": [{"id": 7, "name": "review-gate events"}]}'
 ok "canccu-init: an existing policy is set again (PUT), not made twice" eq "$(grep -cx 'api -X PUT repos/example-org/web/actions/policies/7 --input -' "$FAKE/gh.log") $(grep -c 'X POST' "$FAKE/gh.log")" "1 0"
-pinit init-pol-private true ''
+pinit init-pol-private true '{"policies": []}'
 ok "canccu-init: a private repo gets no policy, and none is asked" eq "$(grep -c 'actions/policies' "$FAKE/gh.log")" 0
-pinit init-pol-denied false '' 'api -X POST repos/example-org/web/actions/policies*'
+pinit init-pol-denied false '{"policies": []}' 'api -X POST repos/example-org/web/actions/policies*'
 ok "canccu-init: a policy it cannot make is no failure: it prints the exact command" eq "$rc $(grep -cF "$(lib gp_command example-org/web)" <<<"$out")" "0 1"
 ok "… and the checklist asks for it by hand" grep -q 'event policy review-gate events: not made' <<<"$out"
 

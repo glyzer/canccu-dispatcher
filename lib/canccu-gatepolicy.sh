@@ -18,25 +18,20 @@ gp_body() {
 # gp_command <owner/repo>: the call that makes the policy, for a person with admin on the repo
 gp_command() { printf "gh api -X POST repos/%s/actions/policies --input - <<<'%s'" "$1" "$(gp_body)"; }
 
-# gp_list <owner/repo>: the id of the policy of that name (nothing: there is none); fails when
-# the list cannot be read, its error left in GP_ERR
-gp_list() {
-  local out
-  out=$(timeout 30 gh api "repos/$1/actions/policies" --jq ".policies[] | select(.name == \"$GP_NAME\") | .id" 2>&1) ||
-    { GP_ERR=$out; return 1; }
-  printf '%s\n' "$out" | head -1
-}
-
 # gp_apply <owner/repo>: lists first, then updates the policy of that name or creates it, so a
-# second run makes no second policy; prints created or updated. Fails with GP_ERR set.
+# second run makes no second policy. Leaves created or updated in GP_RES; on failure returns 1
+# with GP_ERR set. Never called in $(…), which would lose both.
 gp_apply() {
   local id
-  id=$(gp_list "$1") || return 1
+  GP_RES="" GP_ERR=""
+  id=$(timeout 30 gh api "repos/$1/actions/policies" --jq ".policies[] | select(.name == \"$GP_NAME\") | .id" 2>&1) ||
+    { GP_ERR=$id; return 1; }
+  id=${id%%$'\n'*}
   if [ -n "$id" ]; then
-    GP_ERR=$(gp_body | timeout 30 gh api -X PUT "repos/$1/actions/policies/$id" --input - 2>&1 >/dev/null) || return 1
-    echo updated
+    GP_ERR=$(timeout 30 gh api -X PUT "repos/$1/actions/policies/$id" --input - <<<"$(gp_body)" 2>&1 >/dev/null) || return 1
+    GP_RES=updated
   else
-    GP_ERR=$(gp_body | timeout 30 gh api -X POST "repos/$1/actions/policies" --input - 2>&1 >/dev/null) || return 1
-    echo created
+    GP_ERR=$(timeout 30 gh api -X POST "repos/$1/actions/policies" --input - <<<"$(gp_body)" 2>&1 >/dev/null) || return 1
+    GP_RES=created
   fi
 }
