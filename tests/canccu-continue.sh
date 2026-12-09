@@ -93,6 +93,9 @@ last 5 'stopped: turn budget 250' 'Left: docs.'
 dispatch --once
 ok "a PR exists: the extra line is not given" eq "$(runs) $(grep -cF 'open the PR' <<<"$(wlast)")" "1 0"
 
+state 5 pkg=a members=5 risk=normal 'risk_reason=plain code'
+ok "a package's prompt: a draft PR after the first pushed task" grep -qF 'open a draft PR right after your first pushed task' <<<"$(lib package_prompt 5)"
+
 cenv cont-cap run_head="$HA" cont=3
 last 5 'stopped: turn budget 250' 'Left: docs.'
 dispatch --once
