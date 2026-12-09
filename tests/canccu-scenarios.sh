@@ -153,7 +153,7 @@ I_CLOSED='[{"number": 5, "state": "CLOSED", "labels": [], "comments": []}]'
 I_NEEDS='[{"number": 5, "state": "OPEN", "labels": [{"name": "needs-you"}], "comments": [{"body": "the worker'"'"'s run was denied commands: Bash git push -u origin 5-scenario"}]}]'
 pr_() {   # pr_ <number> <state> <branch> <body> [mergedAt] [commit headline]
   jq -cn --argjson n "$1" --arg s "$2" --arg b "$3" --arg d "$4" --arg m "${5:-}" --arg c "${6:-scenario}" \
-    '{number: $n, state: $s, headRefName: $b, body: $d, isDraft: false, mergedAt: (if $m == "" then null else $m end), commits: [{messageHeadline: $c}]}'
+    '{number: $n, state: $s, headRefName: $b, body: $d, isDraft: false, labels: [], mergedAt: (if $m == "" then null else $m end), commits: [{messageHeadline: $c}]}'
 }
 MERGED="[$(pr_ 50 MERGED 5-scenario 'Closes #5' 2030-11-05T12:00:00Z)]"
 OPEN="[$(pr_ 50 OPEN 5-scenario 'Closes #5')]"
@@ -206,7 +206,7 @@ run_env conflict; world_is "$I_CLOSED" "[$(pr_ 50 MERGED 5-scenario 'Closes #5' 
 srun --repo example-org/web conflict-waiting
 ok "conflict-waiting: its end state passes" eq "$rc $(cat "$E/out")" "0 conflict-waiting: pass"
 run_env conflict-tick
-world_is '[{"number": 5, "state": "OPEN", "labels": [{"name": "awaiting-accept"}], "comments": []}]' "[$(pr_ 50 OPEN 5-scenario-long-name 'Closes #5')]"
+world_is '[{"number": 5, "state": "OPEN", "labels": [], "comments": []}]' "[$(pr_ 50 OPEN 5-scenario-long-name 'Closes #5' | jq -c '.labels = [{name: "needs-you"}]')]"
 printf '%s\n' "[$(pr_ 50 MERGED 5-scenario-long-name 'Closes #5' 2030-11-05T12:00:00Z 'Merge main')]" > "$FAKE/prs-next.json"
 tmo=3 srun --repo example-org/web conflict-waiting
 ok "conflict-waiting: main's commit touches the file of the PR's own branch" \
@@ -267,7 +267,7 @@ ok "… scenario-base moved to a commit on the old one with the snippets, the re
    [ "$(git -C "$E/sandbox.git" ls-tree -r --name-only scenario-base | sort | tr "\n" " ")" = ".github/scripts/review-gate .github/workflows/ci.yml .github/workflows/review-gate.yml AGENTS.md CLAUDE.md " ] &&
    [ "$(git -C "$E/sandbox.git" show scenario-base:AGENTS.md)" = "$(cat "$root/templates/repo/AGENTS.snippet.md")" ]'
 ok "… the missing labels created, scenario among them; one there is left" eval \
-  'grep -qx "label create scenario -R example-org/web" "$FAKE/gh.log" && grep -qx "label create dispatcher-claim -R example-org/web" "$FAKE/gh.log" && ! grep -q "^label create ready " "$FAKE/gh.log"'
+  'grep -qx "label create scenario -R example-org/web" "$FAKE/gh.log" && grep -qx "label create security -R example-org/web" "$FAKE/gh.log" && ! grep -q "^label create dispatcher-claim " "$FAKE/gh.log" && ! grep -q "^label create ready " "$FAKE/gh.log"'
 ok "… auto-merge allowed, REVIEWER_LOGIN set, the ruleset created" eval \
   'grep -qx "api -X PATCH repos/example-org/web -F allow_auto_merge=true" "$FAKE/gh.log" && grep -q "^variable set REVIEWER_LOGIN -R example-org/web --body " "$FAKE/gh.log" && grep -qx "api -X POST repos/example-org/web/rulesets --input -" "$FAKE/gh.log"'
 base1=$(git -C "$E/sandbox.git" rev-parse scenario-base)

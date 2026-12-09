@@ -70,8 +70,8 @@ owed owed-needs-work
 { issue 5 in-progress,needs-you,needs-work; } | issues
 json issue5.json "$(comment 2030-11-05T12:10:00Z 'Use the shared helper.' | jq -s '{labels: [{name: "in-progress"}, {name: "needs-you"}, {name: "needs-work"}], comments: .}')"
 : > "$FAKE/worker.log"; CANCCU_NOW=$((NOW + 1200)) dispatch --once
-ok "needs-work on the owed round → the same fix run, needs-work removed" \
-  eq "$(grep -c "review's fix round.*Use the shared helper" "$FAKE/worker.log") $(grep -c 'issue edit 5 -R example-org/web --remove-label needs-work' "$FAKE/gh.log") $(st 5 stage)" "1 1 fixing"
+ok "needs-work on the owed round → the same fix run, the old label counted once, not written" \
+  eq "$(grep -c "review's fix round.*Use the shared helper" "$FAKE/worker.log") $(grep -c -- '--remove-label needs-work' "$FAKE/gh.log") $(st 5 nw_used) $(st 5 stage)" "1 0 1 fixing"
 
 owed owed-hand
 # the lead runs canccu-review by hand on HA instead of commenting: its pass is acted on

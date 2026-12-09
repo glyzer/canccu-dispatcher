@@ -77,7 +77,7 @@ world() {
   is=$(gh issue list -R "$REPO" -s all -l scenario -L 100 --json number,state,labels,comments) || return 1
   # 40 PRs at most: each one's commits and their authors count against GitHub's limit of 500,000
   # GraphQL nodes (100 x 100 x 100 at -L 100); a scenario's own PRs are the newest
-  ps=$(gh pr list -R "$REPO" -s all -L 40 --json number,state,mergedAt,headRefName,isDraft,body,commits) || return 1
+  ps=$(gh pr list -R "$REPO" -s all -L 40 --json number,state,mergedAt,headRefName,isDraft,body,labels,commits) || return 1
   jq -n --argjson is "$is" --argjson ps "$ps" --argjson mine "$(jq -s . "$SCENARIO_DIR/issues")" '
     ($is | map(select(.number as $n | $mine | index($n)))) as $own
     | {issues: $own, mine: $mine,

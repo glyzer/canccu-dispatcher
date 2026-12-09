@@ -10,7 +10,7 @@ sc_setup() {
 }
 sc_tick() {
   local b
-  q "issue($N) | labelled(\"awaiting-accept\")" || return 0
+  q '[.prs[] | select(.state == "OPEN") | [.labels[].name] | index("needs-you") != null] | any' || return 0
   # the fake worker's file is scenario/<its branch>.txt
   b=$(jq -r '.prs[] | select(.state == "OPEN") | .headRefName' "$SCENARIO_DIR/world.json" | head -1)
   [ -n "$b" ] && once main-moved push_main "scenario/$b.txt" "main's side"
