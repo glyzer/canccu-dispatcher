@@ -62,7 +62,10 @@ reset() {
     must git -C "$CLONE" fetch -q --prune origin || return 1
   local b
   for b in $(git -C "$CLONE" for-each-ref --format='%(refname:lstrip=3)' refs/remotes/origin); do
-    case $b in main|HEAD) ;; *) must git -C "$CLONE" push -q origin --delete "$b" || return 1 ;; esac
+    case $b in main|HEAD) continue ;; esac
+    # a branch `gh pr close --delete-branch` just deleted may still be listed (the fetch's view lags): gone is done
+    git -C "$CLONE" ls-remote --exit-code --heads origin "refs/heads/$b" >/dev/null 2>&1 || continue
+    must git -C "$CLONE" push -q origin --delete "$b" || return 1
   done
 }
 

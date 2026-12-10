@@ -179,6 +179,14 @@ ok "single: the reset closes the claims of earlier scenarios (each one is a host
 ok "single: the reset lists claims by their title too (since #435 the claim has no label)" \
   grep -q '^issue list -R example-org/web -s open --search "Dispatcher claim" in:title' "$FAKE/gh.log"
 ok "single: the preflight makes the label scenario (the sandbox may lack it)" grep -qx 'label create scenario -R example-org/web --force' "$FAKE/gh.log"
+run_env single-stale; world_is "$I_CLOSED" "$MERGED"; mkdir -p "$E/stalebin"
+{ echo '#!/usr/bin/env bash'; echo "# a fetch --prune whose view lags: it lists a branch the remote no longer has"
+  echo "$(command -v git) \"\$@\"; rc=\$?"
+  echo "case \" \$* \" in *\" fetch -q --prune \"*) $(command -v git) -C \"\$2\" update-ref refs/remotes/origin/ghost refs/remotes/origin/main ;; esac"
+  echo 'exit $rc'; } > "$E/stalebin/git"
+chmod +x "$E/stalebin/git"
+PATH="$E/stalebin:$PATH" srun --repo example-org/web single
+ok "single: the reset skips a listed branch the remote no longer has" eq "$rc $(cat "$E/out")" "0 single: pass"
 run_env single-keep; world_is "$I_CLOSED" "$MERGED"; srun --repo example-org/web --keep single
 kept=$(sed -n 's/^kept //p' "$E/out")
 ok "single: the temp project uses the suite's own gh login" grep -qx 'ALLOW_DEFAULT_GH_LOGIN=1' "$kept/single/root/projects/sandbox/config"
