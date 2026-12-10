@@ -157,6 +157,33 @@ ok "tests/run --short --affected → exit 2" eq "$(tr_ --short --affected >/dev/
 ok "… the slowest files are not in the short set" not grep -qE '^tests/canccu-(steps2|dispatch|review|merge|deep|followup|steps)\.sh$' <<<"$short"
 F=$T/shortroot; mkdir -p "$F/tests/lib"; cp "$root/tests/run" "$F/tests/"; : > "$F/tests/lib/harness.sh"
 ok "tests/run --short: a name of the set that does not exist → exit 2" eq "$(cd "$F" && tests/run --short --list >/dev/null 2>&1; echo $?)" 2
+# --affected's bound and --pr (#459): CI on a pull request runs the short set plus the PR's affected
+# tests, never the whole suite. A repo of stubs: main, then a branch that changes 15 test files
+# not in the short set and a lib file that maps to ten more
+A=$T/affroot; mkdir -p "$A/tests/lib" "$A/lib"; cp "$root/tests/run" "$A/tests/"; : > "$A/tests/lib/harness.sh"
+for n in $(sed -n '/^short=(/,/^)/p' "$root/tests/run" | sed '1d;$d'); do : > "$A/tests/canccu-$n.sh"; done
+: > "$A/tests/leak.sh"; : > "$A/tests/leak-check.sh"; : > "$A/lib/canccu-common.sh"
+ag() { git -C "$A" -c user.name=octo -c user.email=octo@example.com -c commit.gpgsign=false "$@" >/dev/null 2>&1; }
+git init -q -b main "$A"; ag add .; ag commit -m base; ag checkout -b pr
+for i in $(seq -w 1 15); do : > "$A/tests/canccu-zz$i.sh"; done; echo x > "$A/lib/canccu-common.sh"; ag add .; ag commit -m pr
+ar() { (cd "$A" && CANCCU_BASE=main tests/run --list "$@" 2>"$T/aff.err" | grep -v '^lint:'); }
+ok "tests/run --affected: no bound by default, every changed and mapped test file" eq "$(ar --affected | wc -l)" "$(( 15 + 10 + 1 ))"
+ok "… the lib file's tests listed once its changed test files" eq "$(ar --affected | sed -n 16p)" tests/canccu-dispatch.sh
+CANCCU_AFFECTED_MAX=4 ar --affected > "$T/aff.out"
+ok "tests/run --affected with CANCCU_AFFECTED_MAX=4: the first four, the changed test files first" \
+  eq "$(tr '\n' ' ' < "$T/aff.out")" "tests/canccu-zz01.sh tests/canccu-zz02.sh tests/canccu-zz03.sh tests/canccu-zz04.sh "
+ok "… and it says how many it left out, on stderr" grep -qE '^tests/run: 22 affected test file\(s\) left out, over CANCCU_AFFECTED_MAX=4: tests/canccu-zz05.sh' "$T/aff.err"
+ok "tests/run --affected: a bound that is no number → exit 2" eq "$(cd "$A" && CANCCU_AFFECTED_MAX=x CANCCU_BASE=main tests/run --list --affected >/dev/null 2>&1; echo $?)" 2
+ar --pr > "$T/pr.out"
+ok "tests/run --pr: the short set and 12 affected test files, not the whole suite" \
+  eq "$(grep -vcE 'zz|dispatch|share|followups|review-effort|projects|cost\.sh|hosts|doctor|docs|compat|config|install' "$T/pr.out") $(grep -c 'zz' "$T/pr.out")" "$(grep -vcE 'zz|dispatch|share|followups|review-effort|projects|cost\.sh|hosts|doctor|docs|compat|config|install' <<<"$(ar --short)") 12"
+ok "… every part of the short set is in it" eq "$(comm -23 <(ar --short | sort) <(sort "$T/pr.out") | wc -l)" 0
+ok "… and lints every shell file, as --short does" eq "$(cd "$A" && CANCCU_BASE=main tests/run --list --pr 2>/dev/null | grep -c '^lint:')" 1
+ok "tests/run --pr: its bound is CANCCU_AFFECTED_MAX" eq "$(CANCCU_AFFECTED_MAX=3 ar --pr | grep -c zz)" 3
+ok "tests/run --pr: a PR that changes only a doc adds nothing to the short set" eq "$(ar --short | sort | tr '\n' ' ')" "$(cd "$A" && git checkout -q -b docs main && echo d > d.md && git add d.md && git -c user.name=o -c user.email=o@example.com commit -qm d && CANCCU_BASE=main tests/run --list --pr 2>/dev/null | grep -v '^lint:' | sort | tr '\n' ' ')"
+ok "tests/run --pr with an argument → exit 2" eq "$(tr_ --pr tests/canccu-usage.sh >/dev/null; echo $?)" 2
+ok "tests/run --pr --affected → exit 2" eq "$(tr_ --pr --affected >/dev/null; echo $?)" 2
+
 # a run: one summary line per file, the failing checks only, the full log in a file
 F=$T/runroot; mkdir -p "$F/tests/lib"; cp "$root/tests/run" "$F/tests/"
 # like the harness's eq: the expected/got lines first, then the FAIL line (#147)

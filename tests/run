@@ -7,7 +7,13 @@
 #   tests/run <arg>...            only these parts. An arg is a test file (tests/x.sh), "monitor",
 #                                 "lint", a source file (lint it when it is shell, and run the
 #                                 test files that cover it), or a pattern: tests/*<pattern>*.sh
-#   tests/run --affected          the files changed against origin/main, as source files
+#   tests/run --affected          the files changed against origin/main (CANCCU_BASE), as source
+#                                 files; CANCCU_AFFECTED_MAX=<n> keeps at most n test files, the
+#                                 changed test files first, and says how many it left out
+#   tests/run --pr                what CI runs on a pull request: --short, plus the --affected set
+#                                 of the PR bounded to CANCCU_AFFECTED_MAX test files (default 12)
+#                                 that --short does not run: never the whole suite. Takes no
+#                                 other argument
 #   tests/run --short             lint every shell file and run the fixed set in `short` below: what
 #                                 CI (oldstable) runs on every push; the whole suite runs there at
 #                                 night and before a release. Any other argument, or --affected: exit 2
@@ -115,12 +121,16 @@ all_shell() {
 
 limit=${CANCCU_TEST_TIMEOUT:-8m}
 [[ $limit =~ ^[0-9]+[smh]?$ ]] || { echo "tests/run: CANCCU_TEST_TIMEOUT=$limit is no duration (like 8m)" >&2; exit 2; }
-list=0 affected=0 short_=0 args=()
+list=0 affected=0 short_=0 pr=0 args=()
 for a; do
-  case $a in --list) list=1 ;; --affected) affected=1 ;; --short) short_=1 ;; -*) echo "tests/run: unknown flag $a" >&2; exit 2 ;; *) args+=("$a") ;; esac
+  case $a in --list) list=1 ;; --affected) affected=1 ;; --short) short_=1 ;; --pr) pr=1 ;; -*) echo "tests/run: unknown flag $a" >&2; exit 2 ;; *) args+=("$a") ;; esac
 done
 
-(( short_ && (affected || ${#args[@]}) )) && { echo "tests/run: --short takes no other argument" >&2; exit 2; }
+(( short_ && (affected || pr || ${#args[@]}) )) && { echo "tests/run: --short takes no other argument" >&2; exit 2; }
+(( pr && (affected || ${#args[@]}) )) && { echo "tests/run: --pr takes no other argument" >&2; exit 2; }
+max=${CANCCU_AFFECTED_MAX:-}
+(( pr )) && max=${max:-12}
+[[ -z $max || $max =~ ^[0-9]+$ ]] || { echo "tests/run: CANCCU_AFFECTED_MAX=$max is no number" >&2; exit 2; }
 
 declare -A seen=()
 lint=() parts=()
@@ -132,17 +142,26 @@ source_file() {   # source_file <path relative to root>
   for t in $(tests_for "$1"); do if [ "$t" = all ]; then addall; else add "$t"; fi; done
 }
 
-if (( short_ )); then
+if (( short_ || pr )); then
   mapfile -t lint < <(all_shell)
   for n in "${short[@]}"; do
     [ -f "tests/canccu-$n.sh" ] || { echo "tests/run: the short set names tests/canccu-$n.sh, which does not exist" >&2; exit 2; }
     add "tests/canccu-$n.sh"
   done
   add tests/leak.sh; add tests/leak-check.sh; add monitor
-elif (( affected )); then
-  base=$(git merge-base origin/main HEAD) || { echo "tests/run: no origin/main to compare with" >&2; exit 2; }
-  while IFS= read -r f; do source_file "$f"; done < <({ git diff --name-only --diff-filter=d "$base"; git ls-files --others --exclude-standard; } | sort -u)
-elif (( ${#args[@]} == 0 )); then
+fi
+if (( affected || pr )); then
+  base=$(git merge-base "${CANCCU_BASE:-origin/main}" HEAD) || { echo "tests/run: no ${CANCCU_BASE:-origin/main} to compare with" >&2; exit 2; }
+  # the changed test files first: a bound keeps what the PR itself touches before what maps to it
+  mapfile -t changed < <({ git diff --name-only --diff-filter=d "$base"; git ls-files --others --exclude-standard; } | sort -u | awk '/^tests\/[^\/]*\.sh$/ { print "0 " $0; next } { print "1 " $0 }' | sort -s -k1,1 | cut -d' ' -f2-)
+  before=${#parts[@]}
+  for f in "${changed[@]}"; do source_file "$f"; done
+  if [ -n "$max" ] && (( ${#parts[@]} - before > max )); then
+    left=$(( ${#parts[@]} - before - max ))
+    echo "tests/run: $left affected test file(s) left out, over CANCCU_AFFECTED_MAX=$max: ${parts[*]:before+max}" >&2
+    parts=("${parts[@]:0:before+max}")
+  fi
+elif (( ! short_ && ${#args[@]} == 0 )); then
   mapfile -t lint < <(all_shell); addall
 fi
 for a in "${args[@]}"; do

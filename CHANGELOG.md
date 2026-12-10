@@ -6,6 +6,12 @@ Every release of canccu-dispatcher, newest first. The version is in `VERSION`;
 
 ## Unreleased
 
+- CI split (#459): on a pull request, job `CI` runs `tests/run --pr` (lint, the leak check, the
+  monitor's self-test, the `--short` set and the test files the PR's diff affects, at most
+  `CANCCU_AFFECTED_MAX`, default 12, of them), not the whole suite, which took 16 to 17 of its 20
+  minutes. A push to main and the merge queue still run the whole suite; a red main run opens an
+  issue `Main: CI failed` (or comments on the open one) with a `Regression of: #<pr>` line, for a
+  person to decide on. Nightly and release keep the whole suite; the check names are unchanged.
 - A budget stop with pushed commits but no PR counts as progress (#442): the unit's branch moving
   on origin continues the run, told to open the PR (draft is fine) first; a package's prompt asks
   for a draft PR after its first pushed task. A branch that did not move is still `needs-you`.
