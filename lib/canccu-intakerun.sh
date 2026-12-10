@@ -50,7 +50,7 @@ reap_intake() {
     set_backoff "$(usage_reset "$(run_msg "intake-$m")")"; (( CANCCU_DRY )) || rm -f "$(intake_dir)/$m.wave"
     log "step $(step_title "$m"): intake hit the usage limit; it runs again after the back-off"; return 0
   fi
-  [ "$kind" = done ] || { step_needs_you "$m" "the intake run ended without a result (${status:-$kind})"; return 0; }
+  [ "$kind" = "done" ] || { step_needs_you "$m" "the intake run ended without a result (${status:-$kind})"; return 0; }
   res=$(run_msg "intake-$m" | jq -ce 'if type == "object" then . else error("not an object") end' 2>/dev/null) ||
     { step_needs_you "$m" "the intake result is not JSON (the run's final message must be the result alone)"; return 0; }
   err=$(intake_validate "$res" "$(intake_followups all | tr '\n' ' ')")
