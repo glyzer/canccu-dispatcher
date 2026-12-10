@@ -23,9 +23,11 @@ regression_line() {
 }
 
 # regression_pairs: JSON arrays of {number, body} on stdin → "<issue or PR>\t<the PR it names>"
-# per `Regression of:` line, as the brake counts them (escaped_refresh, regressions_cmd)
+# per `Regression of:` line, as the brake counts them (escaped_refresh, regressions_cmd). A
+# `Recurring finding:` issue counts for none: review raised it on each PR, it escaped nothing, and
+# the open ones filed before #451 still carry the line.
 regression_pairs() {
-  jq -r '.[] | .number as $n | (.body // "") | split("\n")[] | "\($n)\t\(.)"' 2>/dev/null |
+  jq -r '.[] | select((.title // "") | startswith("Recurring finding:") | not) | .number as $n | (.body // "") | split("\n")[] | "\($n)\t\(.)"' 2>/dev/null |
     awk -F '\t' '{ n = $1; t = tolower(substr($0, length($1) + 2)); gsub(/[*_`]/, "", t)
       if (t !~ /^[[:space:]>-]*regression of:/) next
       sub(/^[^:]*:/, "", t)

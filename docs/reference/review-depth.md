@@ -109,7 +109,7 @@ resolved conflict's neither.
 
 Q1 relaxed the reviews (demotions, no repeats, light reviews). The brake takes that back by
 itself when escaped defects rise. An escaped defect is an issue or PR, open or closed, with a
-`Regression of: #<pr>` line. Bug issues carry one, and the reviewer asks for one on a fix PR. The dispatcher adds it itself to the bugs it files when it knows the PR: the recurring-finding issue, the security follow-up and the polish issue of a deep review; the leader's own bugs carry it by its kit's rule. `canccu-dispatcher regressions` lists what the brake counts.
+`Regression of: #<pr>` line. Bug issues carry one, and the reviewer asks for one on a fix PR. The dispatcher adds it itself to the bugs it files when it knows the PR: the security follow-up and the polish issue of a deep review; the leader's own bugs carry it by its kit's rule. A `Recurring finding:` issue is no escaped defect (review raised it on each PR, it escaped nothing): the dispatcher writes no such line on it, and the brake ignores the line on one filed earlier. `canccu-dispatcher regressions` lists what the brake counts.
 
 - **The baseline.** It covers the last `BRAKE_WINDOW` PRs merged before the first `reviews.log`
   line: their escaped defects per merged PR, and their review rounds per merged PR (the
@@ -117,7 +117,7 @@ itself when escaped defects rise. An escaped defect is an issue or PR, open or c
   `verdict=none` or `void`: a lost or retried run posted nothing). It is written once, to `brake-baseline`.
   With fewer than 5 such PRs there is no baseline, the trigger is off, and `canccu-status` says so.
 - **The trigger.** With `REVIEW_BRAKE=auto`, each pass compares the escaped defects per merged PR
-  of the last `BRAKE_WINDOW` merged PRs with the baseline. Above it, the brake engages: the file
+  of the last `BRAKE_WINDOW` merged PRs with the baseline. Above it, the brake engages; from a baseline of 0.00/PR it takes 2 or more escaped defects in the window, not the first: the file
   `brake` (`<time> <trigger>`), one `ask` feed line for the product owner (kind `needs-you`), and
   the same text in `dispatch.log`: "Review brake on: <trigger>. Reviews block as before Q1 until
   you run canccu-dispatcher brake release". GitHub is searched at most once an hour; the result

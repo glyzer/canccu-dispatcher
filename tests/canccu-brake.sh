@@ -61,6 +61,28 @@ dispatch --once
 ok "REVIEW_BRAKE=off: a window above the baseline never engages" not test -e "$CANCCU_HOME/brake"
 ok "… and GitHub is not searched" not grep -q 'Regression of' "$FAKE/gh.log"
 
+env_new brake-zero-baseline-one
+echo "2030-10-15T00:00:00Z 0.00 1.00 10" > "$CANCCU_HOME/brake-baseline"
+merged 101 110
+regress '[{"number": 90, "body": "Regression of: #103"}]' '[]'
+dispatch --once
+ok "baseline 0.00 and 1 escaped defect in the window: the brake stays off (#451)" not test -e "$CANCCU_HOME/brake"
+
+env_new brake-zero-baseline-two
+echo "2030-10-15T00:00:00Z 0.00 1.00 10" > "$CANCCU_HOME/brake-baseline"
+merged 101 110
+regress '[{"number": 90, "body": "Regression of: #103"}, {"number": 93, "body": "Regression of: #104"}]' '[]'
+dispatch --once
+ok "baseline 0.00 and 2 escaped defects: it engages" test -e "$CANCCU_HOME/brake"
+
+env_new brake-recurring-title
+echo "2030-10-15T00:00:00Z 0.00 1.00 10" > "$CANCCU_HOME/brake-baseline"
+merged 101 110
+regress '[{"number": 90, "title": "Recurring finding: docs in a.md", "body": "Regression of: #103, #104, #105"}]' '[]'
+dispatch --once
+ok "a Recurring finding: issue with a Regression of: line adds 0 (open issues filed before #451)" not test -e "$CANCCU_HOME/brake"
+ok "… it is not in the regressions the brake keeps" eq "$(tail -n +2 "$CANCCU_HOME/regressions" | grep -c .)" 0
+
 env_new brake-window BRAKE_WINDOW=5
 echo "2030-10-15T00:00:00Z 0.10 1.00 10" > "$CANCCU_HOME/brake-baseline"
 merged 101 110
