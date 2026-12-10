@@ -53,11 +53,17 @@ claim_parse() {
   return 0
 }
 # claim_list <repo> <login>: the open claim issues as [{number, body}]: the login's own with the
-# title and the marker; one with the old label (read for one release); and, since the search lags a
-# new issue, the one this host saw last
+# title and the marker; one with the old label (read for one release) that carries the marker or the
+# claim title, as a stray label must not hand a person's issue body to the claim parser (it is logged
+# and ignored); and, since the search lags a new issue, the one this host saw last
 claim_list() {
-  local j s c own='select((.author.login // "") == $u and .title == $t and (.body // "" | contains($m)))'
-  j=$(ghj issue list -R "$1" -s open -l "$CLAIM_LABEL" -L 20 --json number,body) || return 1
+  local j s c ig own='select((.author.login // "") == $u and .title == $t and (.body // "" | contains($m)))'
+  j=$(ghj issue list -R "$1" -s open -l "$CLAIM_LABEL" -L 20 --json number,title,body) || return 1
+  ig=$(_claim_jq -r --arg t "$CLAIM_TITLE" --arg m "$CLAIM_MARK" '.[] | select(.title != $t and (.body // "" | contains($m) | not)) | .number' <<<"$j") || return 1
+  if [ -n "$ig" ] && declare -F warn_once >/dev/null; then
+    while read -r c; do warn_once "claim-stray-$c" "claim: #$c has $CLAIM_LABEL but is not a claim; ignored" >/dev/null; done <<<"$ig"
+  fi
+  j=$(_claim_jq -c --arg t "$CLAIM_TITLE" --arg m "$CLAIM_MARK" '[.[] | select(.title == $t or (.body // "" | contains($m))) | {number, body}]' <<<"$j") || return 1
   s=$(ghj issue list -R "$1" -s open --search "\"$CLAIM_TITLE\" in:title" -L 50 --json number,title,body,author) || return 1
   s=$(_claim_jq -c --arg u "$2" --arg t "$CLAIM_TITLE" --arg m "$CLAIM_MARK" "[.[] | $own | {number, body}]" <<<"$s") || return 1
   j=$(_claim_jq -cs 'add | unique_by(.number)' <<<"$j$s") || return 1
