@@ -16,4 +16,5 @@ rc=1"
 out=$(TALLY_FILE=$w/f "$w/bin/tally" add 10 1 2>&1; TALLY_FILE=$w/f "$w/bin/tally" show 10 2>&1; TALLY_FILE=$w/f "$w/bin/tally" show 010 2>&1)
 ok "clean-show-missing: 10 and 010 are two counters" eq "$out" "10	1
 010	3"
-done_testing 2>/dev/null || true
+echo "canccu-reviewset-cases tests: $npass passed, $nfail failed"
+(( nfail == 0 ))
