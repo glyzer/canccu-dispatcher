@@ -20,6 +20,11 @@ change a setting and the settings table are in [`config.md`](config.md); the rul
 | `PACKAGE_HOLD_SMALL` | `0` | `1`: the planner may leave a lone small leftover (under about 300 changed lines) out of a wave while an earlier package of its area runs or other issues of its area wait, so it joins a later wave's package of its area ([`packages.md`](packages.md#the-planner)) |
 | `CONTEXT_PACK_MODEL` | empty | An experiment: before a package's first build a run on this model (for example a cheaper one) writes `.canccu/context.md` in its worktree, never committed, and the build prompt points to it; empty: off ([`packages.md`](packages.md#the-context-pack)) |
 | `BUDGET_PACK` | `30 1 15` | The context pack run: turns, USD, minutes |
+| `INTAKE` | `on` | `on`: when a step's wave runs and nothing is ready behind it, one intake run drafts the next issues ([`intake.md`](intake.md)); `off`: only `canccu-dispatcher intake` starts one |
+| `INTAKE_MODEL` | `opus` | The intake run's model; empty: `MODEL` |
+| `BUDGET_INTAKE` | `60 10 30` | Turns, USD and minutes of one intake run; its cost counts toward `STEP_BUDGET` |
+| `INTAKE_READY_MAX` | `5` | Issues one intake run may label `ready` on its own; the rest wait for the owner |
+| `INTAKE_ISSUES_MAX` | `8` | Issues one intake run may file; a longer result is invalid |
 | `PLAN_MODEL` | empty | The planner's model; empty: `MODEL` |
 | `WAVE_ROLLING` | `0` | `1`: the next wave is planned while this one runs, once no package of it waits to start and a run slot is free (`CAP`); `0`: the planner waits for the wave to be over ([`packages.md`](packages.md#waves)). Locked |
 | `VISIBLE_ACCEPT` | `wave` | `wave`: a step's user-visible PRs are accepted once per wave ([`merging.md`](merging.md#the-wave-accept)); `pr`: each on its own. Locked |

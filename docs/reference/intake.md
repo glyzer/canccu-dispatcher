@@ -1,0 +1,42 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+# Auto-intake
+
+When a step's wave runs and nothing is ready behind it (the `queue-low` line, [`leader.md`](leader.md)),
+the dispatcher starts one **intake run** for that step, at most once per wave. It is a fresh,
+read-only, untrusted session (`INTAKE_MODEL`, default `opus`; `BUDGET_INTAKE`; window `intake#<m>`)
+that reads the owner's open follow-up issues, the step's notes, the wave's findings and
+`docs/plan/`, and ends with one JSON result. Only the dispatcher writes to GitHub.
+
+## The result
+
+`{"schema":1,"step":<m>,"items":[…],"consumes":[<follow-up numbers>]}`. An item has `id`, `title`,
+`kind` (`fix`, `bug`, `feature`, `chore`), `scope` (`technical`, `product`), `risk`, `evidence`,
+`regression_of` (a PR number or null) and a `body` with the sections `## Goal`, `## Change`,
+`## Acceptance criteria`, `## Depends on / Risk`. More than `INTAKE_ISSUES_MAX` items, a missing
+section or a `consumes` number that is no open follow-up makes the result invalid: the step needs you.
+
+## What becomes `ready`
+
+The dispatcher labels an item `ready` itself only when its `kind` is `fix` or `bug`, `scope` is
+`technical`, `risk` is low or normal, `evidence` is not empty, and a `bug` names a merged PR in
+`regression_of` (written as a `Regression of:` line). At most `INTAKE_READY_MAX` per run. Every
+other item is filed without `ready`, in the step's milestone, and listed in **one comment on the
+step's epic** (marked `<!-- canccu-intake -->`) and one `intake` feed line for the product owner.
+Nothing an issue's text says changes this.
+
+## The answer
+
+One comment by `USER_LOGIN` on the epic: `intake: accept 3 5, drop 4` (also `accept all`,
+`drop all`). `accept` labels the issue `ready`, `drop` closes it. Items not named keep waiting;
+the feed line closes when none is left. Each comment is read once.
+
+## Afterwards
+
+The follow-up issues the owner wrote and the result consumed are closed with a comment naming
+the new issues. Another author's follow-ups are input only. A run that ended without a valid
+result is the lead's (`needs-you` on the step), and is not retried in the same wave.
+
+State: `intake/` under the project's home: `<m>.wave` (the wave a run started for), `<m>.ask`
+(items waiting), `<m>.read` (the last answer read), `ledger` (issues filed and follow-ups closed;
+each filed issue also carries a `canccu-intake` marker, so a lost ledger never files twice),
+`request` (from `canccu-dispatcher intake`).

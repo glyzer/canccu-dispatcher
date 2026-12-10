@@ -248,3 +248,5 @@ post_plan() {
 # the end of a planner's run and the step's needs-you
 # shellcheck source=canccu-planreap.sh
 . "$_canccu_lib/canccu-planreap.sh"
+# shellcheck source=canccu-intake.sh
+. "$_canccu_lib/canccu-intake.sh"
