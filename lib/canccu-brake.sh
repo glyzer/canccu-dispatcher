@@ -33,8 +33,8 @@ escaped_refresh() {
   at=$(sed -n '1s/^at //p' "$f" 2>/dev/null)
   [[ $at =~ ^[0-9]+$ ]] && (( $(now) - at < 3600 )) && return 0
   (( CANCCU_DRY )) && return 1
-  i=$(ghj issue list -R "$REPO" -s all -L 1000 --search '"Regression of" in:body' --json number,body) &&
-    p=$(ghj pr list -R "$REPO" -s all -L 1000 --search '"Regression of" in:body' --json number,body) || {
+  i=$(ghj issue list -R "$REPO" -s all -L 1000 --search '"Regression of" in:body' --json number,title,body) &&
+    p=$(ghj pr list -R "$REPO" -s all -L 1000 --search '"Regression of" in:body' --json number,title,body) || {
       log "gh error reading the regressions; the review brake uses the last list"; return 1; }
   # the pairs: one per #<pr> right after the label (lib/canccu-regress.sh)
   { echo "at $(now)"
@@ -46,6 +46,12 @@ escaped_refresh() {
 _escaped_of() {
   # shellcheck disable=SC2086  # the list on one line
   awk -F '\t' -v l=" $(echo $1) " 'NR > 1 && index(l, " " $2 " ") { c++ } END { print c + 0 }' "$(regressions_file)" 2>/dev/null || echo 0
+}
+# _escaped_items_of <prs>: distinct issues or PRs that name one of these PRs (one item naming
+# several PRs counts once)
+_escaped_items_of() {
+  # shellcheck disable=SC2086  # the list on one line
+  awk -F '\t' -v l=" $(echo $1) " 'NR > 1 && index(l, " " $2 " ") && !seen[$1]++ { c++ } END { print c + 0 }' "$(regressions_file)" 2>/dev/null || echo 0
 }
 # _spend_rounds <prs>: the review runs (full reviews and fix-checks: key review-<pr>) of these PRs
 # up to their merge, from the spend log: before Q1 there is no reviews.log to count them in. A run
@@ -82,13 +88,15 @@ brake_baseline() {
 # Nothing here ever releases it: only canccu-dispatcher brake release (rule 7 of the plan). After
 # a release it waits until a PR merged after it moves the window (brake-released: the newest then).
 brake_tick() {
-  local base prs n rate hold=$CANCCU_HOME/brake-released
+  local base prs n rate e hold=$CANCCU_HOME/brake-released
   [ "${REVIEW_BRAKE:-auto}" = auto ] && ! brake_on && (( ! CANCCU_DRY )) || return 0
   read -r _ base _ _ <<<"$(brake_baseline)"; [ -n "$base" ] || return 0
   prs=$(_merged_prs | tail -n "${BRAKE_WINDOW:-20}"); n=$(_count "$prs"); (( n )) || return 0
   if [ -e "$hold" ]; then [ "$(cat "$hold")" = "${prs##*$'\n'}" ] && return 0; rm -f "$hold"; fi
   escaped_refresh || [ -s "$(regressions_file)" ] || return 0
-  rate=$(_rate "$(_escaped_of "$prs")" "$n")
+  e=$(_escaped_of "$prs"); rate=$(_rate "$e" "$n")
+  # from a baseline of 0.00 the first escaped defect is noise: it takes two to engage (#451)
+  awk -v b="$base" 'BEGIN { exit !(b + 0 == 0) }' && (( $(_escaped_items_of "$prs") < 2 )) && return 0
   awk -v a="$rate" -v b="$base" 'BEGIN { exit !(a + 0 > b + 0) }' || return 0
   brake_engage "escaped defects $rate/PR over the last $n merged PRs, baseline $base/PR"
   return 0

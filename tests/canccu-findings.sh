@@ -240,7 +240,7 @@ ok "… once" eq "$(creates)" 1
 ok "… not ready" not grep -q 'issue create.*--label' "$FAKE/gh.log"
 ok "… its body lists the three PRs with their findings' lines" \
   grep -q 'issue create.*#51.*lib/a.sh:51 — the guard is off by one.*#52.*lib/a.sh:52.*#53.*lib/a.sh:53' "$FAKE/gh.log"
-ok "… the PRs that raised it, as the line the review brake counts (#432)" grep -qxF 'Regression of: #51, #52, #53' "$FAKE/created-900"
+ok "… no Regression of: line: a recurring finding is not an escaped defect (#451)" not grep -q 'Regression of' "$FAKE/created-900"
 ok "… the proposal to fix it at the source" grep -q 'issue create.*AGENTS.md.*REVIEW.md.*worker prompt.*lint.*test' "$FAKE/gh.log"
 ok "… the product owner decides with LEADER=off" grep -q 'issue create.*the product owner decides' "$FAKE/gh.log"
 ok "… recorded in recurring" eq "$(cat "$CANCCU_HOME/recurring")" $'correctness\tlib/a.sh\t900'

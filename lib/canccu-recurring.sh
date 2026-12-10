@@ -78,7 +78,7 @@ _issue_state() {
 # what is built of it). A gh error is logged and the key waits for the next PR that raises it: the
 # merge never waits for this.
 recur_check() {
-  local pr=$1 c f prs n s what who p body l
+  local pr=$1 c f prs n s what who p body
   while IFS=$'\t' read -r c f; do
     [ -n "$c" ] || continue
     prs=$(_recur_prs "$c" "$f")
@@ -95,9 +95,8 @@ recur_check() {
     who="the product owner decides (\`LEADER=off\`)"; [ "${LEADER:-off}" = on ] && who="the leader decides"
     body="Findings of class \`$c\` in \`$f\` were raised on $(grep -c . <<<"$prs") merged PRs within $(_recur_days) days (\`FINDINGS_RECUR\`, \`FINDINGS_RECUR_DAYS\`):"$'\n\n'
     for p in $prs; do body+="$(_recur_lines "$p" "$c" "$f")"$'\n'; done
-    # the PRs that raised it are known: the line the review brake counts
-    # shellcheck disable=SC2086  # the PR numbers, one word each
-    l=$(regression_prs $prs); [ -z "$l" ] || body+=$'\n'"$l"$'\n'
+    # no `Regression of:` line: review raised it on each of those PRs, so it did not escape review
+    # and is no defect; the review brake would count it as one (#451)
     body+=$'\n'"Proposal: fix it at the source, not once more in each PR: a rule in \`AGENTS.md\` or \`REVIEW.md\`, a line in the worker prompt, a lint or a test."$'\n\n'"Who decides: $who what is built of it. This issue is not \`ready\`."
     mut_out gh issue create -R "$REPO" --title "Recurring finding: $(safe_title "$c") in $f" --body "$(home_tilde "$body")"$'\n\n'"$CANCCU_MARK" ||
       { log "$what: creating the issue failed (gh)"; continue; }
