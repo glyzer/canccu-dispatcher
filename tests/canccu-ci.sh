@@ -26,7 +26,7 @@ for y in $workflows; do
   for j in $(jobs "$y"); do
     # in a variable: grep -q ends early and a pipe's SIGPIPE would fail the check under pipefail
     jb=$(job "$y" "$j")
-    grep -qE '^    timeout-minutes: [0-9]+$' <<<"$jb" || notimeout+=" $y:$j"
+    grep -qE "^    timeout-minutes: ([0-9]+|\\\$\{\{ github.event_name == 'pull_request' && 20 \|\| 45 \}\})$" <<<"$jb" || notimeout+=" $y:$j"
     grep -qE '^    permissions:' <<<"$jb" || noperm+=" $y:$j"
   done
 done
@@ -53,7 +53,9 @@ ok "CI (oldstable): in a debian:12 container" grep -qE '^      image: debian:12$
 for p in bash jq tmux python3 git shellcheck; do
   ok "CI (oldstable): the distribution's $p" grep -qE "apt-get install .*[ ]$p( |$)" <<<"$old"
 done
-ok "CI: the job CI ends within 20 minutes" grep -qE '^    timeout-minutes: ([1-9]|1[0-9]|20)$' <(job "$Y" ci)
+# #466: the whole suite takes 17 to 20+ minutes, past the PR's 20: only its lane gets 45
+ok "CI: the job CI ends within 20 minutes on a PR and 45 on main or the merge queue" \
+  grep -qxF "    timeout-minutes: \${{ github.event_name == 'pull_request' && 20 || 45 }}" <(job "$Y" ci)
 # jq 1.6 starts about 8 times slower than 1.7, and the dispatcher's tests call it thousands of
 # times: the same tests take more than twice as long there
 ok "CI (oldstable): each test file may take 20 minutes" grep -qE 'CANCCU_TEST_TIMEOUT=20m .*tests/run --short$' <<<"$old"
@@ -87,6 +89,10 @@ ok "CI: … and runs its install smoke test" grep -qF '.github/scripts/release-s
 rep=$(job "$Y" report)
 ok "CI report: only on a push to main, after a red CI or CI (oldstable), always() so a red needs does not skip it" \
   grep -qxF "    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && (needs.ci.result != 'success' || needs.oldstable.result != 'success')" <<<"$rep"
+ok "CI report: also runs for a cancelled or timed-out job, to log it" \
+  grep -qF "(needs.ci.result != 'success' || needs.oldstable.result != 'success')" <<<"$rep"
+ok "CI report: files the issue only for a failure, a cancel or timeout only logs a line" \
+  eq "$(grep -cF "if: needs.ci.result == 'failure' || needs.oldstable.result == 'failure'" <<<"$rep") $(grep -cF "if: needs.ci.result != 'failure' && needs.oldstable.result != 'failure'" <<<"$rep")" "1 1"
 ok "CI report: waits for both jobs, no checkout, writes issues only" \
   eq "$(grep -cx '    needs: \[ci, oldstable\]' <<<"$rep") $(grep -c checkout <<<"$rep") $(grep -c ': write' <<<"$rep") $(grep -c 'issues: write' <<<"$rep")" "1 0 1 1"
 cr=$T/cireport; mkdir -p "$cr/bin"
