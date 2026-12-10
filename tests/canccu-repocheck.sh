@@ -60,6 +60,8 @@ ok "… no write on the way" eq "$(writes)" ""
 
 # ---------------------------------------------------------------- the Actions event policy (#429)
 
+rc_env repocheck-policy-paged; : > "$FAKE/gh.log"; check >/dev/null
+ok "policy: the list is read with --paginate (a later page can hold the gate's policy)" grep -qF 'api repos/example-org/web/actions/policies --paginate' "$FAKE/gh.log"
 rc_env repocheck-policy; json policies.json '{"total_count": 1, "policies": [{"id": 3, "name": "other"}]}'
 ok "policy: a public repo without it is missing, with the exact command" eq "$(lines missing)" \
   "no Actions event policy \"review-gate events\" on the public repo example-org/web (GitHub blocks pull_request_target without it, so review-gate never reports): create it as an admin: $(lib gp_command example-org/web): $D/repo-contract.md"
