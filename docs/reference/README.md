@@ -22,6 +22,7 @@ The guides (getting started, install, upgrading, security, …) are in [`../READ
 | [`merging.md`](merging.md) | The merge policy (auto or manual), your accept, the guards |
 | [`conflicts.md`](conflicts.md) | A PR that conflicts with main: the merge by script, the merge run |
 | [`reviews.md`](reviews.md) | The reviewer, the fix-check, the verdict line, the answerer, the worker prompt |
+| [`intake.md`](intake.md) | Auto-intake: the run that drafts the next issues when a step's queue runs low, which of them become `ready`, the batched ask and its answer |
 | [`review-depth.md`](review-depth.md) | A head reviewed once, the light review and its high-risk upgrade, the count after a merge of main, the review brake |
 | [`findings.md`](findings.md) | The finding block: classes, Evidence:, Pre-existing:, the count line, what the dispatcher demotes, recurring findings |
 | [`packages.md`](packages.md) | Work packages per step: units, the planner and its plan, package runs, risk classes, waves |

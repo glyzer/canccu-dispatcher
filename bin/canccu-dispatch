@@ -160,7 +160,7 @@ pass() {
     fi
   fi
   if (( STEPS_OK )); then
-    for m in $(current_step_ids); do reap_planner "$m"; step_tick "$m" "$go"; done
+    for m in $(current_step_ids); do reap_planner "$m"; reap_intake "$m"; intake_answers "$m"; step_tick "$m" "$go"; intake_tick "$m" "$go"; done
     (( go )) && for m in $(current_step_ids); do start_packages "$m"; done
   fi
   # 4. resume: a resume is a new run, so the pause holds it too (#215); the disk and PACE=pause hold

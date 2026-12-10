@@ -74,6 +74,11 @@ PACKAGE_MIN_ISSUES	int:1:20	rules	open
 PACKAGE_HOLD_SMALL	enum:0|1	rules	open
 CONTEXT_PACK_MODEL	name	project	open
 BUDGET_PACK	budget	project	open
+INTAKE	enum:on|off	project	open
+INTAKE_MODEL	name	project	open
+BUDGET_INTAKE	budget	project	open
+INTAKE_READY_MAX	int:0:50	project	open
+INTAKE_ISSUES_MAX	int:1:50	project	open
 PLAN_MODEL	name	project	open
 WAVE_ROLLING	enum:0|1	project	locked
 LOOKAHEAD_WAVES	int:0:5	project	locked
