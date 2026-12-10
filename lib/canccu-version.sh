@@ -26,3 +26,4 @@ canccu_commit() {
   [ -n "$(git -C "$1" status --porcelain --untracked-files=no 2>/dev/null | head -n1)" ] && c+=", dirty"
   printf '%s\n' "$c"
 }
+# throwaway timing line (#459)
