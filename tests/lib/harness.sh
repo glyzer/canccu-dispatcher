@@ -163,6 +163,8 @@ while IFS=$'\t' read -r pat file; do
   [ -n "$file" ] || continue
   # shellcheck disable=SC2053
   [[ $a == $pat ]] || continue
+  # $FAKE/stderr-note: a call that works still writes a notice to stderr, as a real gh can
+  [ -e "$FAKE/stderr-note" ] && echo "A new release of gh is available" >&2
   [ "$file" = FAIL ] && { echo "fake gh: failing $a" >&2; exit 1; }
   [ "$file" = NOTFOUND ] && { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
   [ "$file" = RERUN_REFUSED ] && { x=${a#run rerun }; echo "run ${x%% *} cannot be rerun; This workflow is already running" >&2; exit 1; }
@@ -252,10 +254,12 @@ case " $a " in *" diff -U0 "*) exit 128 ;; esac
 # $FAKE/diffstat); $FAKE/merge-conflict: a merge
 # of main fails, and diff --diff-filter=U lists that file's lines as the conflicting paths;
 # $FAKE/remote-head: the sha ls-remote finds on the unit's branch on origin;
+# $FAKE/ls-remote-fail: that ls-remote fails;
 # $FAKE/tags: the tags (words) ls-remote --tags finds on origin; $FAKE/dirty: status --porcelain prints it; $FAKE/push-fail: a push is rejected
 case " $a " in
   *" ls-remote --tags "*) for t in $(cat "$FAKE/tags" 2>/dev/null); do case " $a " in *" refs/tags/$t "*) printf 'aaaa\trefs/tags/%s\n' "$t" ;; esac; done ;;
-  *" ls-remote origin refs/heads/"*) [ -e "$FAKE/remote-head" ] && printf '%s\trefs/heads/x\n' "$(cat "$FAKE/remote-head")" ;;
+  *" ls-remote origin refs/heads/"*) [ -e "$FAKE/ls-remote-fail" ] && { echo "fatal: unable to access origin" >&2; exit 128; }
+    [ -e "$FAKE/remote-head" ] && printf '%s\trefs/heads/x\n' "$(cat "$FAKE/remote-head")" ;;
   *" status --porcelain "*) [ -e "$FAKE/dirty" ] && cat "$FAKE/dirty" ;;
   *" push origin HEAD:"*) [ -e "$FAKE/push-fail" ] && { echo "remote: rejected by a pre-receive hook" >&2; exit 1; } ;;
   *" branch --show-current "*) [ -e "$FAKE/branch" ] && cat "$FAKE/branch" ;;

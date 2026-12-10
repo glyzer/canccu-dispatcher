@@ -258,7 +258,7 @@ echo '{"permissions": {"push": true, "admin": true}}' > "$FAKE/repo.json"; route
 echo '[{"name": "ready"}]' > "$FAKE/labels.json"; route 'label list*' labels.json
 echo '[]' > "$FAKE/rulesets.json"; route 'api repos/example-org/web/rulesets --jq*' rulesets.json
 route 'api -X*' empty.txt; route 'variable set*' empty.txt
-echo '{"policies": []}' > "$FAKE/policies.json"; route 'api repos/example-org/web/actions/policies --jq*' policies.json
+echo '{"policies": []}' > "$FAKE/policies.json"; route 'api repos/example-org/web/actions/policies*' policies.json
 sup() { PATH="$gb:$PATH" SCENARIO_CLONE_URL=$E/sandbox.git "$SETUP" "$@" > "$E/out" 2>&1; rc=$?; }
 base0=$(git -C "$E/sandbox.git" rev-parse scenario-base)
 sup --repo example-org/web

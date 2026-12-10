@@ -107,6 +107,36 @@ last 5 'stopped: time budget 300m' 'Left: the PR.'
 dispatch --once
 ok "no PR, not pushed at the start and pushed since: continues" eq "$(runs) $(st 5 cont)" "1 1"
 
+# an ls-remote that fails at the stop of a unit with no PR: the commits are unknown, not absent
+cenv cont-nopr-lsfail run_branch_head=bbb222
+echo '[]' > "$FAKE/prs.json"; touch "$FAKE/ls-remote-fail"
+last 5 'stopped: time budget 300m' 'Left: the PR.'
+dispatch --once
+ok "no PR and a failed ls-remote at the stop: needs-you, saying the pushed commits are unknown" \
+  grep -qF '#5 needs-you: the worker stopped: time budget 300m, with no PR and pushed commits unknown (ls-remote failed)' "$CANCCU_HOME/dispatch.log"
+ok "… not that there are no new ones" eq "$(grep -c 'no new pushed commits' "$CANCCU_HOME/dispatch.log")" 0
+ok "no PR, an empty run_branch_head and a remote head present: needs-you, the commits reported as not new" \
+  eq "$(grep -c 'with no PR and no new pushed commits' <<<"$(cenv cont-nopr-empty; echo '[]' > "$FAKE/prs.json"; echo bbb222 > "$FAKE/remote-head"; last 5 'stopped: time budget 300m' 'x'; dispatch --once; cat "$CANCCU_HOME/dispatch.log")")" 1
+
+# run_mark: a unit with a PR is judged by the PR, so its branch is not read; one without is
+cenv cont-mark
+: > "$FAKE/git.log"; echo bbb222 > "$FAKE/remote-head"
+lib eval 'fetch; run_mark 5'
+ok "run_mark: a unit with a PR: no ls-remote, no branch head kept" eq "$(grep -c 'ls-remote' "$FAKE/git.log") [$(st 5 run_branch_head)] $(st 5 run_head)" "0 [] $HB"
+echo '[]' > "$FAKE/prs.json"; : > "$FAKE/git.log"
+lib eval 'fetch; run_mark 5'
+ok "… a unit with no PR: its branch head is read and kept" eq "$(grep -c 'ls-remote' "$FAKE/git.log") $(st 5 run_branch_head)" "1 bbb222"
+
+# the continuation of a single issue says when the PR is ready; a package's task already does
+cenv cont-ready-line run_head="$HA"
+last 5 'stopped: turn budget 250' 'Left: docs.'
+dispatch --once
+ok "a single issue's continuation: mark the PR ready when done" eq "$(grep -cF 'Mark the PR ready when done.' <<<"$(wlast)")" 1
+cenv cont-ready-pkg run_head="$HA" pkg=a members=5
+last 5 'stopped: turn budget 250' 'Left: docs.'
+dispatch --once
+ok "… a package's: not added (its task says it)" eq "$(grep -cF 'Mark the PR ready when done.' <<<"$(wlast)")" 0
+
 cenv cont-pr-then run_head="$HA"
 echo aaa111 > "$FAKE/remote-head"
 last 5 'stopped: turn budget 250' 'Left: docs.'

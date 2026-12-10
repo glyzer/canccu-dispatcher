@@ -38,7 +38,7 @@ escaped_refresh() {
       log "gh error reading the regressions; the review brake uses the last list"; return 1; }
   # the pairs: one per #<pr> right after the label (lib/canccu-regress.sh)
   { echo "at $(now)"
-    regression_pairs <<<"$i"$'\n'"$p" |
+    { regression_pairs <<<"$i"; regression_pairs pr <<<"$p"; } |
       sort -u -k1,1n -k2,2n; } > "$f.tmp" && mv -f "$f.tmp" "$f" || { log "cannot write $f"; return 1; }
 }
 

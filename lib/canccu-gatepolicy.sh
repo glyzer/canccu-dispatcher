@@ -23,10 +23,14 @@ gp_command() { printf "gh api -X POST repos/%s/actions/policies --input - <<<'%s
 # with GP_ERR set. Never called in $(…), which would lose both.
 # shellcheck disable=SC2034  # GP_RES and GP_ERR are read by the callers
 gp_apply() {
-  local id
+  local id e
   GP_RES="" GP_ERR=""
-  id=$(timeout 30 gh api "repos/$1/actions/policies" --jq ".policies[] | select(.name == \"$GP_NAME\") | .id" 2>&1) ||
-    { GP_ERR=$id; return 1; }
+  # --paginate: the policy may sit past the first page, and a second one would be made. stderr stays
+  # out of the id (a gh notice there would become the id of the PUT); it is the error text on failure.
+  e=$(mktemp) || { GP_ERR="mktemp failed"; return 1; }
+  id=$(timeout 30 gh api "repos/$1/actions/policies" --paginate --jq ".policies[] | select(.name == \"$GP_NAME\") | .id" 2>"$e") ||
+    { GP_ERR=$(<"$e"); rm -f "$e"; return 1; }
+  rm -f "$e"
   id=${id%%$'\n'*}
   if [ -n "$id" ]; then
     GP_ERR=$(timeout 30 gh api -X PUT "repos/$1/actions/policies/$id" --input - <<<"$(gp_body)" 2>&1 >/dev/null) || return 1

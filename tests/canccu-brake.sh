@@ -90,6 +90,13 @@ dispatch --once
 ok "a Recurring finding: issue with a Regression of: line adds 0 (open issues filed before #451)" not test -e "$CANCCU_HOME/brake"
 ok "… it is not in the regressions the brake keeps" eq "$(tail -n +2 "$CANCCU_HOME/regressions" | grep -c .)" 0
 
+env_new brake-recurring-pr
+echo "2030-10-15T00:00:00Z 0.00 1.00 10" > "$CANCCU_HOME/brake-baseline"
+merged 101 110
+regress '[]' '[{"number": 92, "title": "Recurring finding: docs in a.md", "body": "Regression of: #107"}]'
+dispatch --once
+ok "a PR titled Recurring finding: with a Regression of: line counts" eq "$(tail -n +2 "$CANCCU_HOME/regressions")" "$(printf '92\t107')"
+
 env_new brake-window BRAKE_WINDOW=5
 echo "2030-10-15T00:00:00Z 0.10 1.00 10" > "$CANCCU_HOME/brake-baseline"
 merged 101 110
