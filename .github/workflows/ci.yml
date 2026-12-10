@@ -1,10 +1,13 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# CI: the local check of CLAUDE.md (tests/run), on every PR, every merge-queue entry and every
-# push to main. The job `CI` is the one a ruleset requires: the check on the newest runner, then
-# the release tarball's install smoke test. `CI (oldstable)` runs the short set (tests/run
-# --short) on Debian 12's own bash, jq 1.6, tmux, Python 3.11 and git, the oldest distribution the
-# tool supports; nightly.yml and release.yml run the whole suite there. No secrets; the token
-# only reads the repo.
+# CI: the local check of CLAUDE.md, on every PR, every merge-queue entry and every push to main.
+# The job `CI` is the one a ruleset requires: the check on the newest runner, then the release
+# tarball's install smoke test. On a PR the check is tests/run --pr (the short set plus the tests
+# the PR's diff affects, bounded: about 8 minutes); on a push to main or a merge-queue entry it is
+# the whole suite, as the suite took 16 to 17 of the 20 minutes on every PR push (#459).
+# `CI (oldstable)` runs the short set (tests/run --short) on Debian 12's own bash, jq 1.6, tmux,
+# Python 3.11 and git, the oldest distribution the tool supports; nightly.yml and release.yml run
+# the whole suite there. `CI report` files an issue when main goes red. The token only reads the
+# repo, except that job's: it writes issues.
 name: CI
 
 on:
@@ -26,7 +29,7 @@ jobs:
   ci:
     name: CI
     runs-on: ubuntu-latest
-    # the suite now takes about 12 minutes on ubuntu-latest
+    # the whole suite (a push to main) takes 16 to 17 minutes on ubuntu-latest; a PR's run, 8
     timeout-minutes: 20
     permissions:
       contents: read
@@ -78,9 +81,22 @@ jobs:
           printf '%s\n' "$PR_BODY" > "$RUNNER_TEMP/pr-body.md"
           .github/scripts/release check "v$(cat VERSION)" --body "$RUNNER_TEMP/pr-body.md"
 
-      # the local check: lint, every test file, the monitor's self-test and the leak check, in
-      # parallel; one line per part, the failing checks, and the full logs kept for the next step
-      - name: Local check
+      # the local check, in parallel; one line per part, the failing checks, and the full logs
+      # kept for the next step. A PR: lint, the leak check, the monitor's self-test, the short set
+      # and the tests its diff affects, at most CANCCU_AFFECTED_MAX of them (tests/run --pr).
+      # The diff needs the base's history, which the shallow checkout lacks.
+      - name: Local check (pull request)
+        if: github.event_name == 'pull_request'
+        env:
+          CANCCU_TEST_LOGS: ${{ runner.temp }}/test-logs
+          CANCCU_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git fetch -q --no-tags --unshallow origin
+          tests/run --pr
+
+      # main and the merge queue: lint, every test file, the monitor's self-test and the leak check
+      - name: Local check (whole suite)
+        if: github.event_name != 'pull_request'
         env:
           CANCCU_TEST_LOGS: ${{ runner.temp }}/test-logs
         run: tests/run
@@ -140,3 +156,39 @@ jobs:
         if: failure()
         run: |
           for f in /var/lib/ci/test-logs/*.log; do echo "::group::${f##*/}"; cat "$f"; echo "::endgroup::"; done
+
+  # a red main is a regression of the PR that merged: one issue for a person to decide on, like the
+  # nightly's, never labelled ready; a later red run comments on the open one. The values reach
+  # the script through env, never interpolated into it.
+  report:
+    name: CI report
+    needs: [ci, oldstable]
+    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && (needs.ci.result != 'success' || needs.oldstable.result != 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+      pull-requests: read
+    steps:
+      - name: Issue
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          RESULTS: CI ${{ needs.ci.result }}, CI (oldstable) ${{ needs.oldstable.result }}
+        run: |
+          title='Main: CI failed'
+          # a failed lookup must make the step red, not look like "no PR" or "no open issue"
+          prs=$(gh api "repos/$GH_REPO/commits/$SHA/pulls" --jq '.[].number')
+          pr=$(head -n1 <<<"$prs")
+          body="CI failed on main at $SHA ($RESULTS). Run: $RUN_URL"
+          [ -z "$pr" ] || body+=$'\n\n'"Regression of: #$pr"
+          issues=$(gh issue list --state open --search "\"$title\" in:title" --limit 100 --json number,title)
+          n=$(jq -r --arg t "$title" 'map(select(.title == $t))[0].number // empty' <<<"$issues")
+          if [ -n "$n" ]; then
+            gh issue comment "$n" --body "$body"
+          else
+            gh issue create --title "$title" --body "$body"
+          fi
