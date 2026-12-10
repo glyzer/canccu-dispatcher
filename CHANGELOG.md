@@ -328,3 +328,4 @@ The 0.2.0 release is in [`docs/changelog-0.2.md`](docs/changelog-0.2.md).
 ## 0.1
 
 The 0.1 releases (0.1.0 to 0.1.4) are in [`docs/changelog-0.1.md`](docs/changelog-0.1.md).
+
