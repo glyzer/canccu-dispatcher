@@ -152,7 +152,7 @@ trepo=$(sed -n 's/^REPO=//p' "$tpl/config" | tail -1)
 # never runs, and a worktree started from the wrong branch merges into it
 login=$(timeout 30 gh api user -q '.login // empty' 2>/dev/null)
 [[ $login =~ ^[A-Za-z0-9-]+$ ]] || die "gh has no login to write as USER_LOGIN (gh auth status); nothing changed"
-rv=$(timeout 30 gh repo view "$repo" --json defaultBranchRef,isPrivate -q '.defaultBranchRef.name, .isPrivate' 2>/dev/null)
+rv=$(timeout 30 gh repo view "$repo" --json defaultBranchRef,isPrivate -q '.defaultBranchRef.name, .isPrivate' 2>/dev/null) || visunknown=1
 base=${rv%%$'\n'*} bnote="" public=0
 # only a literal false is public: no answer must not make a policy on a private repo
 [ "${rv#*$'\n'}" = false ] && public=1
@@ -194,6 +194,8 @@ printf '%s\n' "$cfg" > "$dir/config" || die "cannot write ${dir/#$HOME/\~}/confi
 render rules > "$dir/rules" || die "cannot write ${dir/#$HOME/\~}/rules"
 echo "wrote ${dir/#$HOME/\~}/config and rules (from $tname)"
 echo "USER_LOGIN=$login, BASE_BRANCH=$base$bnote"
+# no answer is not "private": without it no event policy is made, which a public repo needs
+[ -z "${visunknown:-}" ] || echo "visibility unknown: run canccu-init --check"
 
 # the labels: listed once, each missing one created; the report says what gh did
 # shellcheck disable=SC2034  # read by the lib

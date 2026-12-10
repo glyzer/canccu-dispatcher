@@ -9,6 +9,7 @@
       "Bash(canccu-dispatcher wait *)",
       "Bash(canccu-dispatcher watch*)",
       "Bash(canccu-dispatcher stall*)",
+      "Bash(canccu-dispatcher regressions*)",
       "Bash(canccu-dispatcher config show*)",
       "Bash(canccu-dispatcher config set --project @NAME@ PACE=*)",
       "Bash(canccu-dispatcher config set --project @NAME@ PACE_MARGIN=*)",

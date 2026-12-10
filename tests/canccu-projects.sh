@@ -242,6 +242,8 @@ json me.json '{"login": "octo"}'; route 'api user*' me.json
 out=$(PATH="$fb:$PATH" "$root/bin/canccu-init" web example-org/web 2>&1); rc=$?
 ok "canccu-init: the default branch unread → BASE_BRANCH=main, and it says to check it (#14)" \
   eq "$rc $(grep -c '^BASE_BRANCH=main$' "$CANCCU_ROOT/projects/web/config") $(grep -c 'check BASE_BRANCH' <<<"$out")" "0 1 1"
+ok "… and the repo's visibility unread: says so, pointing at --check" eq "$(grep -cx 'visibility unknown: run canccu-init --check' <<<"$out")" 1
+ok "the leader's settings allow canccu-dispatcher regressions" jq -e '.permissions.allow | index("Bash(canccu-dispatcher regressions*)")' "$root/templates/leader/settings.json"
 penv init-cloneroot
 json me.json '{"login": "octo"}'; route 'api user*' me.json
 echo "CLONE_ROOT=$E/src" > "$CANCCU_ROOT/config"
