@@ -21,7 +21,7 @@ What goes to Telegram:
 - every `interrupt` line whose owner is the product owner (`po`), whatever its kind;
 - an `ask` line of the product owner, and an `info` line (a step done, a hold, the polish issue a
   deep review filed), when its kind is in `NOTIFY_KINDS`. The default is
-  `accept plan question needs-you checkpoint step-done`. `needs-you` covers a failed run
+  `accept plan question needs-you checkpoint step-done wave-accept queue-empty`. `needs-you` covers a failed run
   (`run-ended`) and a PR that needs you (`pr-needs-you`); `hold` covers `hold-usage` and
   `hold-pace`. `idle`, `hold`, `polish` and `handover` are off unless listed.
 
@@ -50,7 +50,7 @@ else waits in the queue (`notify/queue`) for these rules, checked on each pass:
 
 | Key | Default | What it does |
 |---|---|---|
-| `NOTIFY_KINDS` | `accept plan question needs-you checkpoint step-done` | The kinds of `ask` and `info` line sent ([above](#notifications)) |
+| `NOTIFY_KINDS` | `accept plan question needs-you checkpoint step-done wave-accept queue-empty` | The kinds of `ask` and `info` line sent ([above](#notifications)) |
 | `NOTIFY_BATCH_MIN` | `10` | Items that arrive within this many minutes of the first queued one go together. `0`: each at once |
 | `QUIET_HOURS` | empty | `<from>-<to>` in hours, for example `22-07`: nothing but an `interrupt` is sent in them; what waited goes out as one batch when they end |
 | `QUIET_TZ` | empty | The clock of `QUIET_HOURS` and `NOTIFY_DIGEST_HOUR`, for example `Europe/Rome`; empty: the host's |

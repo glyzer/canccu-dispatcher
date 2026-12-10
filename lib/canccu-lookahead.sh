@@ -8,10 +8,23 @@
 lookahead_on() { [[ ${LOOKAHEAD_WAVES:-1} =~ ^[0-9]+$ ]] && (( ${LOOKAHEAD_WAVES:-1} > 0 )); }
 waiting_phase() { case $1 in accept) return 0 ;; check|merging) lookahead_on ;; *) return 1 ;; esac; }
 
-# lookahead_held: the first unit waiting on the product owner for longer than its wave took, or 1
+# in_scope <m> <k>: unit k counts for step m's look-ahead gate. The main track shares one gate (a
+# step plans ahead of the one before it); a Parallel tracks step has its own, so the main
+# track's waiting waves never hold it back. No m: every unit.
+in_scope() {
+  local m=$1 k=$2 s
+  [ -n "$m" ] || return 0
+  s=$(st_get "$k" step); [ -n "$s" ] || return 1
+  [ "$s" = "$m" ] && return 0
+  [ "$(step_track "$m")" = main ] && [ "$(step_track "$s")" = main ]
+}
+
+# lookahead_held [<m>]: the first unit (of step m's scope) waiting on the product owner for longer
+# than its wave took, or 1
 lookahead_held() {
   local k m w s e at
   for k in $(managed); do
+    in_scope "${1:-}" "$k" || continue
     [ "$(st_get "$k" phase)" = accept ] && [ "$(need_owner "$k" accept)" = po ] || continue
     m=$(st_get "$k" step) w=$(st_get "$k" wave); [ -n "$m" ] && [ -n "$w" ] || continue
     s=$(step_get "$m" "w${w}_start") e=$(step_get "$m" "w${w}_end"); [ -n "$s" ] && [ -n "$e" ] || continue
@@ -27,15 +40,17 @@ lookahead_tick() {
   else feed_settle hold-lookahead "no wave waits too long"; fi
 }
 
-# lookahead_may_plan: another wave may be planned: not too many wait already, none for too long
+# lookahead_may_plan <m>: another wave of step m may be planned: not too many wait already, none
+# for too long, in m's scope
 lookahead_may_plan() {
   local k n
   lookahead_on || return 0
   n=$(for k in $(managed); do
+        in_scope "${1:-}" "$k" || continue
         [ -n "$(st_get "$k" step)" ] && [ -n "$(st_get "$k" wave)" ] && waiting_phase "$(st_get "$k" phase)" &&
           echo "$(st_get "$k" step) $(st_get "$k" wave)"
       done | sort -u | grep -c .)
-  (( n <= LOOKAHEAD_WAVES )) && ! lookahead_held >/dev/null
+  (( n <= LOOKAHEAD_WAVES )) && ! lookahead_held "$1" >/dev/null
 }
 
 # step_yields <m>: a later step may start past this current one: it has no open checkpoint, and
@@ -63,7 +78,7 @@ lookahead_extend() {
                                        | .[$i + 1:][] | select(.pending) | .milestone' <<<"$list"); do
     (( n < LOOKAHEAD_WAVES )) || break
     if [ -z "$(step_get "$m2" ahead)" ]; then
-      step_yields "$prev" && ! lookahead_held >/dev/null || break
+      step_yields "$prev" && ! lookahead_held "$prev" >/dev/null || break
       [ -n "$(jqr --arg t "$(step_title "$m2")" '.[] | select((.milestone.title // null) == $t)
               | select(any(.labels[]; .name == "ready")) | .number' <<<"$ISSUES")" ] || break
       LOOKAHEAD_FROM[$m2]=$prev

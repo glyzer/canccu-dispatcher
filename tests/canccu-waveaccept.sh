@@ -118,6 +118,7 @@ lib release_tag 12 step-3
 ok "a release tag waits for the wave accept" eq "$(grep -c 'tag ' "$FAKE/git.log" 2>/dev/null) $(sed -n 's/^tag_held=//p' "$CANCCU_HOME/steps/12" | cut -d: -f1)" "0 step-3"
 lib wave_accept_tick; ship --wave; lib wave_accept_tick
 ok "… and is made once accepted" eq "$(sed -n 's/^tag_held=//p' "$CANCCU_HOME/steps/12")" ""
+ok "… the tag is pushed (the fake git already knows the tag, so only the push shows)" eq "$(grep -c "push .*step-3" "$FAKE/git.log")" 1
 
 # ---------------------------------------------------------------- what goes on the list
 env_new record

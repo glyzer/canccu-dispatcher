@@ -72,7 +72,7 @@ STEP_JQ="$MILESTONE_KEY_JQ"'
 
 # current_steps_pure <milestones> <checkpoints> <open issues> <step phases> → the current steps:
 # the first pending main-track milestone, then Parallel tracks when it is pending. Earlier steps
-# are not pending, so their checkpoints are closed: a step waiting for its checkpoint-ok stays
+# are not pending, so their checkpoints are closed: a step waiting for its accept stays
 # current, which is the pause.
 current_steps_pure() {
   step_jq "$1" "$2" "$3" "$4" '

@@ -11,11 +11,11 @@
 # plan or question (an open issue labelled needs-you, or a managed unit in phase needs-you whose
 # label did not land; its ny_kind tells a plan to approve and an escalated question apart),
 # pr-needs-you (our open PR labelled needs-you), accept (a managed unit waits for the user's
-# accept of its open PR) and checkpoint (a step waits for checkpoint-ok on this open checkpoint,
+# accept of its open PR) and checkpoint (a step waits for `accepted` on this open checkpoint,
 # labelled needs-you or not; listed first, as the most specific state of its issue). A state the
-# user already answered by label (a plan labelled plan-ok, a checkpoint labelled checkpoint-ok by
+# user already answered by label (a plan labelled plan-ok, a checkpoint labelled `accepted` by
 # USER_LOGIN after the summary, a PR labelled accepted: this pass acts on it) is left out; a
-# checkpoint-ok checkpoint_tick ignores is no answer, so the checkpoint still pings. A ping always goes on the issue (the unit's lead), never on a PR: the review-gate
+# `accepted` label checkpoint_tick ignores is no answer, so the checkpoint still pings. A ping always goes on the issue (the unit's lead), never on a PR: the review-gate
 # check reads the bot's comments there. An issue listed twice keeps its first line that
 # PING_KINDS lets through (ping_tick). An item of owner leader is left out: the leader reads it from
 # the feed, and the mention goes to the product owner only (need_owner).

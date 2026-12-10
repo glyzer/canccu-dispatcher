@@ -38,7 +38,7 @@ checkpoint_summary() {
 }
 # health_labels_clear <K>: the health pass is finished. Its needs-you lives on the step's issue
 # (lead_of) and goes unless the step has a cause of its own (step_ny_clear) or it is the
-# checkpoint waiting for its accept.
+# checkpoint waiting for its accept (the `accepted` label).
 health_labels_clear() {
   local k=$1 m i; m=$(st_get "$k" step) i=$(lead_of "$k")
   [ -n "$i" ] || return 0
@@ -58,7 +58,7 @@ health_pr_closed() {
   log "#$k: PR #$pr was closed without merging; the health pass ends and the checkpoint follows"
   step_ny_clear "$m"
 }
-# waiting_checkpoints: "<issue> <m>" for each step m that waits for checkpoint-ok on its checkpoint
+# waiting_checkpoints: "<issue> <m>" for each step m that waits for `accepted` on its checkpoint
 waiting_checkpoints() {
   local m c
   for m in $(step_ids); do
@@ -68,7 +68,7 @@ waiting_checkpoints() {
   return 0
 }
 # checkpoint_tick <m>: after the health pass: needs-you and the summary on the checkpoint; then wait
-# for checkpoint-ok (the user's label) or its close
+# for `accepted` (the user's label) or its close
 checkpoint_tick() {
   local m=$1 c st ph u; c=$(cur "$m" '.checkpoint.issue // empty'); st=$(cur "$m" '.checkpoint.state // empty')
   ph=$(step_get "$m" phase)
@@ -194,7 +194,7 @@ step_open_work() {
     | select([.labels[].name] | (index("epic") or index("checkpoint") or index("follow-up")) | not) | "#\(.number)"] | join(", ")' <<<"$ISSUES"
 }
 # checkpoint_back <m>: the checkpoint's "not yet, polish these first" is new work in the step
-# (#243), which must not wait for the checkpoint-ok it is meant to earn: the step plans it like
+# (#243), which must not wait for the accept it is meant to earn: the step plans it like
 # any, and once it is closed the health pass and the checkpoint come again, with a fresh summary.
 # The deep review is not redone: the polish is what it asked for.
 checkpoint_back() {
@@ -259,7 +259,7 @@ step_tick() {
   (( go )) || return 0
   if health_due "$m"; then start_deep "$m"
   else
-    lookahead_may_plan || return 0
+    lookahead_may_plan "$m" || return 0
     start_planner "$m" || { [ "$ph" = planning ] && [ -z "$(planner_issues "$1" | head -1)" ] && step_set "$m" phase=idle; }; fi
   return 0
 }

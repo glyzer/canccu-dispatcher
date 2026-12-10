@@ -74,5 +74,17 @@ dispatch --once; dispatch --once
 ok "a wave waiting on the product owner longer than it took blocks further look-ahead" eq "$(plans 13)" 0
 ok "… one feed line says so" eq "$(grep -c 'no further look-ahead' "$CANCCU_HOME/events")" 1
 
+# another track: the main track's waiting waves and holds are not the Parallel tracks step's
+for v in cap slow; do
+  lenv "track-$v"
+  jq -s . > "$FAKE/ms.json" < <(ms 12 "3 Events" 1; ms 13 "4 Later"; ms 14 "Parallel tracks")
+  { issue 90 epic "" "3 Events"; issue 101 in-progress "" "3 Events"; issue 102 in-progress "" "3 Events"
+    issue 61 ready "" "Parallel tracks"; } | issues
+  if [ $v = cap ]; then waits 102 2; waits 101 1
+  else printf 'w1_start=%s\nw1_end=%s\n' "$((NOW - 3000))" "$((NOW - 2400))" >> "$CANCCU_HOME/steps/12"; waits 101 1 "$((NOW - 2400))"; fi
+  dispatch --once; dispatch --once
+  ok "main track: $v: the Parallel tracks step still plans its wave" eq "$(plans 14)" 1
+done
+
 echo "canccu-lookahead tests: $npass passed, $nfail failed"
 (( nfail == 0 ))
