@@ -6,7 +6,7 @@
 # state.format holds the format of state/ and steps/ (a missing file: 0, a release before it).
 # A release that adds or changes a state field raises STATE_FORMAT and adds state_migrate_<new>,
 # which prints what it did (docs/reference/state.md).
-STATE_FORMAT=5
+STATE_FORMAT=6
 state_migrate_1() { echo "no field changes (the format file is new)"; }
 # 2: owner (who a waiting unit is for), ev_id and idle_ev (its open feed lines; none before)
 state_migrate_2() {
@@ -58,6 +58,10 @@ pre5_tick() {
   step_set "$m" pre5= deep=skipped health=skipped phase=health
   log "step $(step_title "$m"): finished before the upgrade; no deep review or health pass owed"
 }
+# 6 (#442): the unit field run_branch_head ("none": the branch was not pushed at the run's start; a
+# sha; empty: unknown). Empty means the behaviour before it (no PR and no progress), so no file
+# changes: a unit in flight without it is handled as before.
+state_migrate_6() { echo "no field changes (run_branch_head starts empty)"; }
 # state_migrate: run by canccu-dispatch under its lock before the first pass. An older release
 # after a newer one would misread fields it does not know: it stops instead. Under --dry-run the
 # migrations run in memory (every write goes through _st_put or step_set, so into DRY_ST): the

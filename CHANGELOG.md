@@ -6,6 +6,9 @@ Every release of canccu-dispatcher, newest first. The version is in `VERSION`;
 
 ## Unreleased
 
+- A budget stop with pushed commits but no PR counts as progress (#442): the unit's branch moving
+  on origin continues the run, told to open the PR (draft is fine) first; a package's prompt asks
+  for a draft PR after its first pushed task. A branch that did not move is still `needs-you`.
 - A done step with new `ready` work reopens itself instead of stopping (#440): it plans the work,
   and its deep review covers only the new range. A step with its tag pushed still stops
   (`needs-you`: use a new milestone); not-ready work is no stop.

@@ -102,8 +102,9 @@ own runs ([`../hosts.md`](../hosts.md)).
 
 A worker that stops at its turn or time budget (`stopped: turn budget …`, `stopped: time budget
 …`) while it makes progress continues on its own (#127): a big build can need several runs, and
-a `needs-you` between each would wait for a person. Progress means its PR's head moved, or the PR
-left draft, since the run started (state `run_head`, `run_draft`, read when it starts). Then the
+a `needs-you` between each would wait for a person. Progress means its PR's head moved, the PR
+left draft, or the unit's branch on origin moved, since the run started (state `run_head`,
+`run_draft`, `run_branch_head`, read when it starts). Then the
 unit goes to phase `continue` and the next resume (step 4 of the pass, under `CAP`) starts a fresh
 session with the run's handoff: "this is continuation N of `CONTINUE_MAX`", the handoff, and "push
 at least every 30 turns". Its budget: a run's turns and minutes afresh (the budget it stopped at
@@ -111,10 +112,13 @@ is per run) and only the USD the unit's work budget has left. A paused dispatche
 `PACE=pause`) holds it. The log says `#<n> stopped at its turn budget with progress (PR #<p> at
 <sha>); continuation N of M`; the spend log marks the run with `cont=N`.
 
-Otherwise `needs-you`, saying which: no PR, no new pushed commits on the PR, the
+A continuation of a unit with no PR yet is told to open it (a draft is fine) before anything else;
+from then on progress is measured on the PR. A package's prompt asks for a draft PR right after
+its first pushed task, so a time-budget stop has a PR.
+
+Otherwise `needs-you`, saying which: no PR and a branch that did not move, no new pushed commits on the PR, the
 `CONTINUE_MAX` continuations used (`0`: never continue), the work budget's USD used, a cost-budget
-stop, or a deep review's run. Progress is measured through the PR only: a run that pushed commits
-but opened no PR yet goes to `needs-you`, and a checklist that advanced is not a signal. A run that finishes ends the chain (`cont` is cleared). The worker's
+stop, or a deep review's run. A checklist that advanced is not a signal. A run that finishes ends the chain (`cont` is cleared). The worker's
 rules ask it, on a long task, to push at least every 30 turns and to end with a short handoff when
 the budget nears.
 

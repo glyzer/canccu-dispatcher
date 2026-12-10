@@ -73,6 +73,49 @@ last 5 'stopped: turn budget 250' 'Left: everything.'
 dispatch --once
 ok "no PR at all: needs-you" eq "$(runs) $(st 5 phase)" "0 needs-you"
 
+# a branch pushed but no PR yet (#442): the branch moving on origin is progress too
+cenv cont-nopr-moved run_branch_head=aaa111
+echo '[]' > "$FAKE/prs.json"; echo bbb222 > "$FAKE/remote-head"
+last 5 'stopped: time budget 300m' 'Left: the PR.'
+dispatch --once
+ok "no PR, but its branch moved on origin: continues, not needs-you" eq "$(runs) $(st 5 cont) $(st 5 run_branch_head)" "1 1 bbb222"
+ok "… told to open the PR before anything else" grep -qF 'open the PR (draft is fine) before anything else' <<<"$(wlast)"
+
+cenv cont-nopr-still run_branch_head=bbb222
+echo '[]' > "$FAKE/prs.json"; echo bbb222 > "$FAKE/remote-head"
+last 5 'stopped: time budget 300m' 'Left: the PR.'
+dispatch --once
+ok "no PR and the branch did not move: needs-you" eq "$(runs) $(st 5 phase)" "0 needs-you"
+
+# an unknown start head is no progress (#442): a unit in flight across the upgrade (a PR, no
+# run_branch_head, its head unchanged), and a no-PR unit whose start lookup failed
+cenv cont-pr-nobh run_head="$HB"
+echo "$HB" > "$FAKE/remote-head"
+last 5 'stopped: turn budget 250' 'Left: docs.'
+dispatch --once
+ok "a PR with an unchanged head and no run_branch_head: needs-you, as before" eq "$(runs) $(st 5 phase)" "0 needs-you"
+
+cenv cont-nopr-unknown
+echo '[]' > "$FAKE/prs.json"; echo bbb222 > "$FAKE/remote-head"
+last 5 'stopped: time budget 300m' 'Left: the PR.'
+dispatch --once
+ok "no PR and an unknown start head: needs-you" eq "$(runs) $(st 5 phase)" "0 needs-you"
+
+cenv cont-nopr-unpushed run_branch_head=none
+echo '[]' > "$FAKE/prs.json"; echo bbb222 > "$FAKE/remote-head"
+last 5 'stopped: time budget 300m' 'Left: the PR.'
+dispatch --once
+ok "no PR, not pushed at the start and pushed since: continues" eq "$(runs) $(st 5 cont)" "1 1"
+
+cenv cont-pr-then run_head="$HA"
+echo aaa111 > "$FAKE/remote-head"
+last 5 'stopped: turn budget 250' 'Left: docs.'
+dispatch --once
+ok "a PR exists: the extra line is not given" eq "$(runs) $(grep -cF 'open the PR' <<<"$(wlast)")" "1 0"
+
+state 5 pkg=a members=5 risk=normal 'risk_reason=plain code'
+ok "a package's prompt: a draft PR after the first pushed task" grep -qF 'open a draft PR right after your first pushed task' <<<"$(lib package_prompt 5)"
+
 cenv cont-cap run_head="$HA" cont=3
 last 5 'stopped: turn budget 250' 'Left: docs.'
 dispatch --once

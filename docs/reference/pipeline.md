@@ -88,7 +88,7 @@ Every `INTERVAL` seconds, under the project's lock:
      finish session above.
    - A crashed, stalled or killed run (an `error` result excepted) gets `CRASH_RETRY` fresh runs
      with its handoff, never its own session: phase `retry`, started once a slot is free. Past that → `needs-you`. A unit in `starting` whose run is gone after 60 s counts as killed.
-   - A run stopped at its turn or time budget whose PR moved on → phase `continue`
+   - A run stopped at its turn or time budget whose PR or, with no PR yet, branch moved on → phase `continue`
      ([`usage.md`](usage.md#continuations)). A blocked, over-budget, stalled or crashed run past
      its retries → `needs-you` with the reason.
    - A usage limit in any run's output → phase `limited` and a global back-off until the reset
