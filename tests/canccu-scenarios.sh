@@ -176,6 +176,8 @@ ok "single: the reset deleted the stale branches (a package branch of an earlier
 ok "single: the issue it made is labelled scenario and ready" grep -qE '^issue create -R example-org/web --title scenario single: .* --label scenario --label ready' "$FAKE/gh.log"
 ok "single: the reset closes the claims of earlier scenarios (each one is a host of its own)" \
   grep -q '^issue list -R example-org/web -s open -l dispatcher-claim' "$FAKE/gh.log"
+ok "single: the reset lists claims by their title too (since #435 the claim has no label)" \
+  grep -q '^issue list -R example-org/web -s open --search "Dispatcher claim" in:title' "$FAKE/gh.log"
 ok "single: the preflight makes the label scenario (the sandbox may lack it)" grep -qx 'label create scenario -R example-org/web --force' "$FAKE/gh.log"
 run_env single-keep; world_is "$I_CLOSED" "$MERGED"; srun --repo example-org/web --keep single
 kept=$(sed -n 's/^kept //p' "$E/out")
