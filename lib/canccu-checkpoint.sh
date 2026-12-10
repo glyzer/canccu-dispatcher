@@ -259,7 +259,7 @@ step_tick() {
   (( go )) || return 0
   if health_due "$m"; then start_deep "$m"
   else
-    lookahead_may_plan || return 0
+    lookahead_may_plan "$m" || return 0
     start_planner "$m" || { [ "$ph" = planning ] && [ -z "$(planner_issues "$1" | head -1)" ] && step_set "$m" phase=idle; }; fi
   return 0
 }
