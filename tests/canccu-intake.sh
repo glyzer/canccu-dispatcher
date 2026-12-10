@@ -81,13 +81,32 @@ ok "… another author's follow-up is not closed" not grep -q '^issue close 202'
 ok "a second pass files nothing twice" eq "$(creates)" 0
 
 # ---------------------------------------------------------------- the answer
-json c90.json "$(jq -nc --argjson c "$(comment 2030-11-05T13:00:00Z 'intake: accept 3, drop 4')" '{comments: [$c]}')"
+json c90.json "$(jq -nc --argjson c "$(comment 2030-11-05T13:00:00Z 'intake: accept 1.3, drop 1.4')" '{comments: [$c]}')"
 dispatch --once
 ok "accept labels the issue ready" grep -qE '^issue edit 900 .*--add-label ready' "$FAKE/gh.log"
 ok "drop closes it" grep -qE '^issue close 900 ' "$FAKE/gh.log"
 ok "everything answered: the intake line is closed" eq "$(awk -F '\t' '$5 == "closed" && $9 ~ /^closes/' "$CANCCU_HOME/events" | grep -c .)" 1
 : > "$FAKE/gh.log"; dispatch --once
 ok "an answer is read once" not grep -q '^issue edit 900' "$FAKE/gh.log"
+
+# ---------------------------------------------------------------- a failed filing is retried
+ienv retry
+dispatch --once
+route 'api repos/example-org/web/pulls/*' empty.json
+ended "$GOOD"; : > "$FAKE/gh.log"; echo 'fail:issue create' >> "$FAKE/routes"
+dispatch --once
+ok "a failed create keeps the result" eq "$([ -s "$CANCCU_HOME/intake/12.result" ] && echo kept)" kept
+sed -i '/^fail:issue create$/d' "$FAKE/routes"
+: > "$FAKE/gh.log"; dispatch --once
+ok "… the next pass files all four, asks, and closes the follow-up" eq "$(creates) $(grep -c '^issue comment 90 .*canccu-intake' "$FAKE/gh.log") $(grep -c '^issue close 201 ' "$FAKE/gh.log")" "4 1 1"
+ok "… and the result is used up" not test -e "$CANCCU_HOME/intake/12.result"
+
+# ---------------------------------------------------------------- two runs before an answer
+ienv two
+mkdir -p "$CANCCU_HOME/intake"; printf '1.3\t900\n1.4\t901\n' > "$CANCCU_HOME/intake/12.ask"
+echo 2 > "$CANCCU_HOME/intake/12.wave"
+lib intake_file 12 "$(result "$(item 2 feature product normal '')")" >/dev/null
+ok "a later run appends to the ask, the earlier entries stay" eq "$(cut -f1 "$CANCCU_HOME/intake/12.ask" | tr '\n' ' ')" "1.3 1.4 2.2 "
 
 # ---------------------------------------------------------------- the pure rules
 json pr55.json '{"state":"MERGED"}'; route 'pr view 55 *' pr55.json

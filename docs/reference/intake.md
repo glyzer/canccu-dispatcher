@@ -26,7 +26,7 @@ Nothing an issue's text says changes this.
 
 ## The answer
 
-One comment by `USER_LOGIN` on the epic: `intake: accept 3 5, drop 4` (also `accept all`,
+One comment by `USER_LOGIN` on the epic: `intake: accept 1.3 1.5, drop 1.4` (also `accept all`,
 `drop all`). `accept` labels the issue `ready`, `drop` closes it. Items not named keep waiting;
 the feed line closes when none is left. Each comment is read once.
 
@@ -37,7 +37,7 @@ the new issues. Another author's follow-ups are input only. A run that ended wit
 result is the lead's (`needs-you` on the step), and is not retried in the same wave.
 
 State: `intake/` under the project's home: `<m>.wave` (the wave a run started for), `<m>.ask`
-(items waiting), `<m>.read` (the last answer read), `ledger` (issues filed and follow-ups closed;
+(items waiting, ids `<wave>.<item>`, kept across runs), `<m>.result` (a result not yet filed completely, filed again each pass), `<m>.read` (the last answer read), `ledger` (issues filed and follow-ups closed;
 each filed issue also carries a `canccu-intake` marker, so a lost ledger never files twice),
 `request` (from `canccu-dispatcher intake`).
 

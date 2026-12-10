@@ -62,6 +62,7 @@ intake_tick() {
   (( go )) || return 0
   [ -e "$(intake_dir)/request" ] && req=1
   step_get "$m" intake_started | grep -q . && return 0
+  [ -s "$(intake_dir)/$m.result" ] && return 0
   if (( req )); then [ "$(step_get "$m" phase)" = running ] || return 0
   else [ "${INTAKE:-on}" = on ] && intake_due "$m" || return 0; fi
   start_intake "$m" && (( ! CANCCU_DRY )) && rm -f "$(intake_dir)/request"

@@ -40,7 +40,8 @@ start_intake() {
 # the step), never retried in the same wave: one wave, one run.
 reap_intake() {
   local m=$1 s kind=none status="" res err
-  s=$(step_get "$m" intake_started); [ -n "$s" ] || return 0
+  s=$(step_get "$m" intake_started)
+  if [ -z "$s" ]; then intake_retry "$m"; return 0; fi
   run_alive "intake-$m" && return 0
   [ -e "$(run_lock "intake-$m")" ] && mut "$CANCCU_WORKER" --unlock "$REPO_NAME" "intake-$m" >/dev/null
   local last="$WORKERS_DIR/$REPO_NAME-intake-$m.last"
@@ -56,7 +57,16 @@ reap_intake() {
   err=$(intake_validate "$res" "$(intake_followups all | tr '\n' ' ')")
   [ "$(jqr .step <<<"$res")" = "$m" ] || err+="${err:+; }step must be $m"
   [ -z "$err" ] || { step_needs_you "$m" "the intake result is invalid: $(oneline 250 "$err")"; return 0; }
-  intake_file "$m" "$res"
+  (( CANCCU_DRY )) || { mkdir -p "$(intake_dir)"; printf '%s\n' "$res" > "$(intake_dir)/$m.result"; }
+  intake_file "$m" "$res" ||
+    step_needs_you "$m" "intake could not file all items (the run is filed again next pass)"
+}
+# intake_retry <m>: a result kept because filing it failed partway is filed again, until it
+# completes; the ledger and the markers make that safe
+intake_retry() {
+  local f; f="$(intake_dir)/$1.result"; [ -s "$f" ] || return 0
+  intake_file "$1" "$(cat "$f")" && rm -f "$f"
+  return 0
 }
 
 # intake_marker <m> <item>: in the body of an issue filed for the item; a lost ledger is rebuilt from it
@@ -86,21 +96,25 @@ intake_create() {
 # intake_file <m> <result json>: the issues, the ask for what is not ready, the follow-ups closed.
 # Ready needs intake_ready, a merged PR for a bug, and room under INTAKE_READY_MAX.
 intake_file() {
-  local m=$1 res=$2 it ready=0 n made="" ask="" lines="" c i t
+  local m=$1 res=$2 it ready=0 n made="" ask="" lines="" c i aid f
   # ready is a dispatcher-side word here: 1 when it may label, else empty for the --label test
   while IFS= read -r it; do
     local r=""
     if (( ready < ${INTAKE_READY_MAX:-5} )) && intake_ready "$it" &&
        { [ "$(jqr .kind <<<"$it")" != bug ] || intake_pr_merged "$(jqr .regression_of <<<"$it")"; }; then r=1 ready=$(( ready + 1 )); fi
-    n=$(intake_create "$m" "$it" "$r") || { step_needs_you "$m" "intake could not file item $(jqr .id <<<"$it") (the run is filed again next pass)"; return 0; }
+    n=$(intake_create "$m" "$it" "$r") || { log "step $(step_title "$m"): intake could not file item $(jqr .id <<<"$it")"; return 1; }
     made+="${made:+, }#$n"
     if [ -z "$r" ]; then
-      lines+="- **$(jqr .id <<<"$it")** #$n $(safe_title "$(jqr .title <<<"$it")") ($(jqr '.scope + ", " + .risk' <<<"$it"))"$'\n'
-      ask+="$(jqr .id <<<"$it")"$'\t'"$n"$'\n'
+      aid="$(intake_wave_get "$m").$(jqr .id <<<"$it")"
+      lines+="- **$aid** #$n $(safe_title "$(jqr .title <<<"$it")") ($(jqr '.scope + ", " + .risk' <<<"$it"))"$'\n'
+      ask+="$aid"$'\t'"$n"$'\n'
     fi
   done < <(jqr -c '.items[]' <<<"$res")
   if [ -n "$ask" ]; then
-    (( CANCCU_DRY )) || { mkdir -p "$(intake_dir)"; printf '%s' "$ask" > "$(intake_dir)/$m.ask"; iso "$(now)" > "$(intake_dir)/$m.read"; }
+    f="$(intake_dir)/$m.ask"
+    # asks of an earlier run still waiting stay: ids are <wave>.<item>, and the read mark keeps its time
+    (( CANCCU_DRY )) || { mkdir -p "$(intake_dir)"; [ -s "$f" ] || iso "$(now)" > "$(intake_dir)/$m.read"
+      grep -vxF -f <(printf '%s' "$ask") "$f" 2>/dev/null > "$f.new"; printf '%s' "$ask" >> "$f.new"; mv "$f.new" "$f"; }
     i=$(step_issue "$m")
     [ -z "$i" ] || comment_issue "$i" "<!-- canccu-intake -->"$'\n'"**Intake** for step $(step_title "$m"): these issues are filed but not ready; they wait for you:"$'\n\n'"$lines"$'\n'"Answer in one comment: \`intake: accept 3 5, drop 4\` (\`accept all\`, \`drop all\`). Accept labels the issue \`ready\`, drop closes it."
     feed_open "intake-$m" po ask intake - - "$(its_url_of "$i")" "intake: $(wc -l <<<"${ask%$'\n'}") issues for step $(step_title "$m") wait for accept or drop"
