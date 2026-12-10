@@ -398,3 +398,4 @@ for _canccu_f in claim upgrade repocheck gatepolicy regress; do . "$_canccu_lib/
 . "$_canccu_lib/canccu-planner.sh"
 # shellcheck source=canccu-packages.sh
 . "$_canccu_lib/canccu-packages.sh"
+
