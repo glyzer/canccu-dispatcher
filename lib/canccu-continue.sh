@@ -76,8 +76,8 @@ budget_stop() {
   [ -n "$p" ] || { [ -z "$sh" ] || [ -z "$bh" ] || [ "$bh" = none ] || [ "$bh" = "$sh" ] || moved=1; }
   if [ -z "$p" ]; then
     [ "$moved" = 1 ] || {
-      # an empty bh is a failed ls-remote: the pushed commits are unknown, not absent
-      [ -n "$bh" ] && what_pushed="no new pushed commits" || what_pushed="pushed commits unknown (ls-remote failed)"
+      # an empty bh with a branch name is a failed ls-remote: the pushed commits are unknown, not absent
+      if [ -z "$bh" ] && [ -n "$(unit_branch "$n")" ]; then what_pushed="pushed commits unknown (ls-remote failed)"; else what_pushed="no new pushed commits"; fi
       needs_you "$n" "the worker stopped: ${s#stopped: }, with no PR and $what_pushed" "$(run_msg "$n")"; return; }
   elif [ "$h" = "$(st_get "$n" run_head)" ] && ! { [ "$(st_get "$n" run_draft)" = true ] && [ "$d" = false ]; }; then
     needs_you "$n" "the worker stopped: ${s#stopped: }, with no new pushed commits on PR #$p" "$(run_msg "$n")"; return
