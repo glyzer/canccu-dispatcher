@@ -142,6 +142,13 @@ dispatch --take-over; rc=$?
 ok "take-over: prints whose the claim is" grep -qF "#99 is held by lab-2 ($HOST_OTHER), last written 2030-11-05T11:55:00Z" "$E/out"
 ok "… takes it, and exits 0" eq "$(body | grep '^host:') $rc" "host: $HOST_ME 0"
 ok "… nothing else runs (no pass)" not grep -q '^issue list -R example-org/web -s open -L 300' "$FAKE/gh.log"
+env_new claim-stray-label
+ready5; claim_json "$HOST_ME" "" "$(at -1)" 99
+jq --arg b $'host: f0e1d2c3b4a59687\nat: 2030-11-05T12:00:00Z' '. + [{number: 7, title: "Notes", body: $b}]' "$FAKE/claim.json" > "$FAKE/c2" && mv "$FAKE/c2" "$FAKE/claim.json"
+dispatch --once
+ok "claim: a lower issue with the label but no marker or claim title is ignored, and logged" \
+  eq "$(dlog 'claim: #7 has dispatcher-claim but is not a claim; ignored') $(grep -E '^(issue|state)=' "$CANCCU_HOME/claim" | tr '\n' ' ')" "1 issue=99 state=ours "
+
 env_new claim-takeover-ours
 dispatch --take-over
 ok "take-over: our own claim: said so, written again" eq "$(grep -c 'this host holds #99' "$E/out") $(edits)" "1 1"

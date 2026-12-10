@@ -43,6 +43,7 @@ ok "--days x: a usage error" eq "$rc" 2
 json regi.json '[]'; json regp.json '[]'
 
 rg
+ok "an empty list: exit 0, none said, the brake's state last" eq "$rc|$out" "0|no escaped defects in the last 14 days"$'\n'"brake: off"
 : > "$FAKE/routes"; route 'issue list -R example-org/web -s all *Regression of*' FAIL
 rg
 

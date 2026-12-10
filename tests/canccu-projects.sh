@@ -212,7 +212,8 @@ ok "canccu-init: a bad repo is refused" eq "$rc$(test -e "$CANCCU_ROOT/projects/
 pinit() {
   penv "$1"; json me.json '{"login": "octo"}'; route 'api user*' me.json
   json repoview.json "{\"defaultBranchRef\": {\"name\": \"main\"}, \"isPrivate\": $2}"; route 'repo view example-org/web *' repoview.json
-  json pol.json "$3"; route 'api repos/example-org/web/actions/policies --jq*' pol.json
+  json pol.json "$3"; route 'api repos/example-org/web/actions/policies*' pol.json
+  [ -z "${NOTE:-}" ] || touch "$FAKE/stderr-note"
   : > "$FAKE/empty.txt"; [ -z "${4:-}" ] || route "$4" FAIL; route 'api -X *' empty.txt
   out=$(PATH="$fb:$PATH" "$root/bin/canccu-init" web example-org/web 2>&1); rc=$?
 }
@@ -221,6 +222,9 @@ ok "canccu-init: a public repo without the policy gets it made (POST)" eq "$rc $
 ok "… and says so" grep -qxF 'event policy review-gate events: created' <<<"$out"
 pinit init-pol-have false '{"policies": [{"id": 7, "name": "review-gate events"}]}'
 ok "canccu-init: an existing policy is set again (PUT), not made twice" eq "$(grep -cx 'api -X PUT repos/example-org/web/actions/policies/7 --input -' "$FAKE/gh.log") $(grep -c 'X POST' "$FAKE/gh.log")" "1 0"
+NOTE=1 pinit init-pol-noise false '{"policies": [{"id": 7, "name": "review-gate events"}]}'
+ok "canccu-init: a gh notice on stderr stays out of the policy id" eq "$(grep -cx 'api -X PUT repos/example-org/web/actions/policies/7 --input -' "$FAKE/gh.log")" 1
+ok "… the list is read with --paginate" grep -q 'actions/policies --paginate' "$FAKE/gh.log"
 pinit init-pol-private true '{"policies": []}'
 ok "canccu-init: a private repo gets no policy, and none is asked" eq "$(grep -c 'actions/policies' "$FAKE/gh.log")" 0
 pinit init-pol-denied false '{"policies": []}' 'api -X POST repos/example-org/web/actions/policies*'
@@ -238,6 +242,8 @@ json me.json '{"login": "octo"}'; route 'api user*' me.json
 out=$(PATH="$fb:$PATH" "$root/bin/canccu-init" web example-org/web 2>&1); rc=$?
 ok "canccu-init: the default branch unread → BASE_BRANCH=main, and it says to check it (#14)" \
   eq "$rc $(grep -c '^BASE_BRANCH=main$' "$CANCCU_ROOT/projects/web/config") $(grep -c 'check BASE_BRANCH' <<<"$out")" "0 1 1"
+ok "… and the repo's visibility unread: says so, pointing at --check" eq "$(grep -cx 'visibility unknown: run canccu-init --check' <<<"$out")" 1
+ok "the leader's settings allow canccu-dispatcher regressions" jq -e '.permissions.allow | index("Bash(canccu-dispatcher regressions*)")' "$root/templates/leader/settings.json"
 penv init-cloneroot
 json me.json '{"login": "octo"}'; route 'api user*' me.json
 echo "CLONE_ROOT=$E/src" > "$CANCCU_ROOT/config"

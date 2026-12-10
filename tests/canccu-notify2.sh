@@ -47,7 +47,7 @@ upd() {
 # ---------------------------------------------------------------- the settings
 
 env_new notify2-settings
-for kv in "NOTIFY_KINDS='accept plan question needs-you checkpoint step-done'" NOTIFY_BATCH_MIN=10 "QUIET_HOURS=''" \
+for kv in "NOTIFY_KINDS='accept plan question needs-you checkpoint step-done wave-accept queue-empty'" NOTIFY_BATCH_MIN=10 "QUIET_HOURS=''" \
           "QUIET_TZ=''" NOTIFY_MAX_PER_DAY=12 "NOTIFY_DIGEST_HOUR=''" NOTIFY_REMIND_H=0; do
   k=${kv%%=*}
   ok "$k: its default, and an open project row in the settings table" \
@@ -75,6 +75,15 @@ ok "… and no hold message" not grep -qE 'nothing new starts' "$FAKE/tg.log"
 ok "… the accept, the question and the step done went" \
   eq "$(grep -c '^sendMessage .*PR #50 waits for your accept' "$FAKE/tg.log") $(grep -c '^sendMessage .*question here needs the product owner' "$FAKE/tg.log") $(grep -c '^sendMessage .*step 3 Events is done' "$FAKE/tg.log")" "1 1 1"
 ok "… and no digest: NOTIFY_DIGEST_HOUR is empty" not grep -q 'Daily digest' "$FAKE/tg.log"
+
+# the product owner's wave accept and low-queue asks are pushed by default, and can be listed
+env_new notify2-asks
+for k in wave-accept queue-empty; do
+  ok "the default NOTIFY_KINDS pushes a product owner's $k ask" lib notify_wanted po ask $k
+  ok "… a leader's $k ask stays in the feed" not lib notify_wanted leader ask $k
+  ok "… and canccu config accepts $k in NOTIFY_KINDS" \
+    bash -c '. "$1/lib/canccu-configcmd.sh"; cfg_check NOTIFY_KINDS "accept $2"' _ "$root" $k
+done
 
 tg notify2-idle-open NOTIFY_BATCH_MIN=0 "NOTIFY_KINDS='accept idle'"
 units 5; acc 5

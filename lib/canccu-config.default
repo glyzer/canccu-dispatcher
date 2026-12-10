@@ -177,7 +177,7 @@ TELEGRAM_USER_ID=''         # the product owner's Telegram user id: only their r
 TELEGRAM_TOKEN_FILE=$HOME/.config/canccu/telegram-token   # the bot token, mode 600, outside every repo
 # what reaches Telegram, and when (docs/reference/notify.md): the product owner gets what needs them,
 # batched, not at night; class interrupt always goes at once
-NOTIFY_KINDS='accept plan question needs-you checkpoint step-done'   # the kinds sent; also idle, hold, polish, handover
+NOTIFY_KINDS='accept plan question needs-you checkpoint step-done wave-accept queue-empty'   # the kinds sent; also idle, hold, polish, handover
 NOTIFY_BATCH_MIN=10         # items that come within this many minutes go as one message; 0: each at once
 QUIET_HOURS=''              # for example 22-07: nothing but class interrupt is sent then; empty: off
 QUIET_TZ=''                 # the time zone of QUIET_HOURS and NOTIFY_DIGEST_HOUR; empty: the host's

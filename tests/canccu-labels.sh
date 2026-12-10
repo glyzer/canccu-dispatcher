@@ -217,5 +217,19 @@ ok "migrate: a stranger's follow-up keeps its label" hasnt gh.log "issue edit 8 
 ok "migrate: a PR's needs-work is reported" grep -q '#50: .*needs work' <<<"$out"
 ok "migrate: no label definition is deleted" hasnt gh.log "label delete"
 
+# a list at its cap of 300 says that items past it were not checked
+env_new labels-migrate-cap
+libe() { ( PATH="$fb:$PATH"; CANCCU_WORKER="$fb/worker"; . "$root/lib/canccu-common.sh"; "$@" ) 2>&1; }
+jq -n '[range(1; 301) | {number: ., labels: []}]' > "$FAKE/cap.json"
+echo '[]' > "$FAKE/none.json"
+route 'issue list -R example-org/web -s open -L 300*' cap.json; route 'pr list -R example-org/web -s open -L 300*' none.json
+out=$(libe stray_rows)
+ok "migrate: an issue list at its cap says so" eq "$out" "migrate: issues list hit 300; items past it were not checked"
+: > "$FAKE/routes"; route 'issue list -R example-org/web -s open -L 300*' none.json; route 'pr list -R example-org/web -s open -L 300*' cap.json
+out=$(libe stray_rows)
+ok "… a PR list too" eq "$out" "migrate: PRs list hit 300; items past it were not checked"
+: > "$FAKE/routes"; route 'issue list -R example-org/web -s open -L 300*' none.json; route 'pr list -R example-org/web -s open -L 300*' none.json
+ok "… a short list: nothing said" eq "$(libe stray_rows)" ""
+
 echo "canccu-labels tests: $npass passed, $nfail failed"
 (( nfail == 0 ))

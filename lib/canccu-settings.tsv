@@ -143,7 +143,7 @@ NOTIFY	enum:github|telegram|both|off	project	locked
 TELEGRAM_CHAT_ID	text	project	locked
 TELEGRAM_USER_ID	text	project	locked
 TELEGRAM_TOKEN_FILE	text	fixed	locked
-NOTIFY_KINDS	words:accept|plan|question|needs-you|checkpoint|step-done|idle|hold|polish|handover	project	open
+NOTIFY_KINDS	words:accept|plan|question|needs-you|checkpoint|step-done|wave-accept|queue-empty|idle|hold|polish|handover	project	open
 NOTIFY_BATCH_MIN	int:0:1440	project	open
 QUIET_HOURS	text	project	open
 QUIET_TZ	text	project	open

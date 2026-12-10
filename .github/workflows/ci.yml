@@ -29,8 +29,9 @@ jobs:
   ci:
     name: CI
     runs-on: ubuntu-latest
-    # the whole suite (a push to main) takes 16 to 17 minutes on ubuntu-latest; a PR's run, 8
-    timeout-minutes: 20
+    # the whole suite (a push to main) takes 17 to 20+ minutes on ubuntu-latest, and the first run
+    # after #461 hit 20 (#466); a PR's run takes 8, and its limit stays 20
+    timeout-minutes: ${{ github.event_name == 'pull_request' && 20 || 45 }}
     permissions:
       contents: read
     steps:
@@ -170,7 +171,12 @@ jobs:
       issues: write
       pull-requests: read
     steps:
+      - name: Cancelled or timed out
+        if: needs.ci.result != 'failure' && needs.oldstable.result != 'failure'
+        run: 'echo "No issue filed: ${{ needs.ci.result }} / ${{ needs.oldstable.result }} is a cancel or a timeout, not a failure"'
+
       - name: Issue
+        if: needs.ci.result == 'failure' || needs.oldstable.result == 'failure'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}

@@ -11,6 +11,9 @@ stray_rows() {
   local i p
   i=$(ghj issue list -R "$REPO" -s open -L 300 --json number,labels) &&
     p=$(ghj pr list -R "$REPO" -s open -L 300 --json number,labels) || return 1
+  # a list at its cap may have more behind it: say so, on stderr (the rows are read from stdout)
+  [ "$(jq length <<<"$i")" -lt 300 ] || echo "migrate: issues list hit 300; items past it were not checked" >&2
+  [ "$(jq length <<<"$p")" -lt 300 ] || echo "migrate: PRs list hit 300; items past it were not checked" >&2
   jq -rn --argjson i "$i" --argjson p "$p" --argjson old "$OLD_LABELS" '(($i[] | ["issue", .]), ($p[] | ["pr", .]))
     | .[0] as $k | .[1] | .number as $n | .labels[]?.name | select(. as $l | $old | index($l)) | [$k, $n, .] | @tsv'
 }

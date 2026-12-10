@@ -14,11 +14,13 @@ branch_head() {
 }
 
 # run_mark <K>: at a run's start, what its progress is measured against: its PR's head and draft,
-# and its branch's head on origin (a run that pushed but opened no PR yet still made progress)
+# and, for a unit with no PR, its branch's head on origin (a run that pushed but opened no PR yet
+# still made progress). With a PR the branch is never read: budget_stop judges by the PR alone, so
+# the ls-remote would be spent for nothing.
 run_mark() {
-  local p h="" d=""; p=$(pr_for "$1")
-  [ -z "$p" ] || { h=$(pr_get "$p" .headRefOid); d=$(pr_get "$p" .isDraft); }
-  st_set "$1" run_head="$h" run_draft="$d" run_branch_head="$(branch_head "$1")"
+  local p h="" d="" b=""; p=$(pr_for "$1")
+  if [ -n "$p" ]; then h=$(pr_get "$p" .headRefOid); d=$(pr_get "$p" .isDraft); else b=$(branch_head "$1"); fi
+  st_set "$1" run_head="$h" run_draft="$d" run_branch_head="$b"
 }
 
 # used_add <K>: the reaped run's turns, USD and seconds (its exit report's header) added to the
@@ -59,7 +61,7 @@ continue_budget() {
 # continue, which resume_step starts like any resume. Otherwise needs-you, saying which: no
 # progress, CONTINUE_MAX used, the USD work budget used, or a cost-budget stop.
 budget_stop() {
-  local n=$1 s=$2 max=${CONTINUE_MAX:-3} c p h="" d="" what fu uu bh sh moved=0
+  local n=$1 s=$2 max=${CONTINUE_MAX:-3} c p h="" d="" what fu uu bh sh moved=0 what_pushed
   [[ $max =~ ^[0-9]+$ ]] || max=3
   case $s in "stopped: turn"*) what="turn budget" ;; "stopped: time budget"*) what="time budget" ;; *) what="" ;; esac
   if [ -z "$what" ] || (( max == 0 )) || is_deep "$n"; then needs_you "$n" "the worker stopped: ${s#stopped: }" "$(run_msg "$n")"; return; fi
@@ -67,12 +69,16 @@ budget_stop() {
   # the pass read the list before the run's last push
   fetch_prs; p=$(pr_for "$n")
   [ -z "$p" ] || { h=$(pr_get "$p" .headRefOid); d=$(pr_get "$p" .isDraft); }
-  # only a unit with no PR is judged by its branch; an unknown head (empty) is no progress: the
-  # start value must be "none" (not pushed) or a sha, the end a sha that differs from it
+  # only a unit with no PR is judged by its branch (run_mark reads the start value only then). It
+  # moved when the start value is a sha or "none" (not pushed) and the head now is a sha that differs
+  # from it; an empty start or end is an unknown head, which counts as no progress, never as a push.
   bh=$(branch_head "$n"); sh=$(st_get "$n" run_branch_head)
   [ -n "$p" ] || { [ -z "$sh" ] || [ -z "$bh" ] || [ "$bh" = none ] || [ "$bh" = "$sh" ] || moved=1; }
   if [ -z "$p" ]; then
-    [ "$moved" = 1 ] || { needs_you "$n" "the worker stopped: ${s#stopped: }, with no PR and no new pushed commits" "$(run_msg "$n")"; return; }
+    [ "$moved" = 1 ] || {
+      # an empty bh with a branch name is a failed ls-remote: the pushed commits are unknown, not absent
+      if [ -z "$bh" ] && [ -n "$(unit_branch "$n")" ]; then what_pushed="pushed commits unknown (ls-remote failed)"; else what_pushed="no new pushed commits"; fi
+      needs_you "$n" "the worker stopped: ${s#stopped: }, with no PR and $what_pushed" "$(run_msg "$n")"; return; }
   elif [ "$h" = "$(st_get "$n" run_head)" ] && ! { [ "$(st_get "$n" run_draft)" = true ] && [ "$d" = false ]; }; then
     needs_you "$n" "the worker stopped: ${s#stopped: }, with no new pushed commits on PR #$p" "$(run_msg "$n")"; return
   fi
@@ -89,8 +95,12 @@ budget_stop() {
 }
 
 continue_task() {
-  local h; h=$(cat "$(handoff_file "$1")" 2>/dev/null)
-  echo "Your earlier run stopped at its $(st_get "$1" cont_why) while it made progress: this is continuation $(st_get "$1" cont) of ${CONTINUE_MAX:-3}. It ended with this handoff: $(oneline 3000 "${h:-none; read the git log of the branch and the PR}"). Continue the task from where the branch and this handoff leave it; push at least every 30 turns.$(continue_pr_line "$1")"
+  local h t; h=$(cat "$(handoff_file "$1")" 2>/dev/null)
+  t="Your earlier run stopped at its $(st_get "$1" cont_why) while it made progress: this is continuation $(st_get "$1" cont) of ${CONTINUE_MAX:-3}. It ended with this handoff: $(oneline 3000 "${h:-none; read the git log of the branch and the PR}"). Continue the task from where the branch and this handoff leave it; push at least every 30 turns.$(continue_pr_line "$1")"
+  # a fresh session does not see the first prompt's "stop once the PR is open and ready"; a package's
+  # task already says when its PR is ready
+  if [ -z "$(st_get "$1" pkg)" ] && ! grep -qiF 'mark the PR ready' <<<"$t"; then t+=" Mark the PR ready when done."; fi
+  echo "$t"
 }
 
 # continue_pr_line <K>: a unit with no PR yet is told to open it first; from then on progress is
