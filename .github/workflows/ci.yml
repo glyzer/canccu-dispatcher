@@ -173,7 +173,7 @@ jobs:
     steps:
       - name: Cancelled or timed out
         if: needs.ci.result != 'failure' && needs.oldstable.result != 'failure'
-        run: echo "No issue filed: ${{ needs.ci.result }} / ${{ needs.oldstable.result }} is a cancel or a timeout, not a failure"
+        run: 'echo "No issue filed: ${{ needs.ci.result }} / ${{ needs.oldstable.result }} is a cancel or a timeout, not a failure"'
 
       - name: Issue
         if: needs.ci.result == 'failure' || needs.oldstable.result == 'failure'
