@@ -22,12 +22,14 @@ regression_line() {
     grep -oE '#[0-9]+' | tr -d '#')
 }
 
-# regression_pairs: JSON arrays of {number, body} on stdin → "<issue or PR>\t<the PR it names>"
+# regression_pairs [pr]: JSON arrays of {number, body} on stdin → "<issue or PR>\t<the PR it names>"
 # per `Regression of:` line, as the brake counts them (escaped_refresh, regressions_cmd). A
 # `Recurring finding:` issue counts for none: review raised it on each PR, it escaped nothing, and
-# the open ones filed before #451 still carry the line.
+# the open ones filed before #451 still carry the line. A PR with that title is a real fix and
+# counts: the filter is for issues only (an item's own `kind` wins; `pr` says the whole input is
+# PRs, as the brake's separate list is).
 regression_pairs() {
-  jq -r '.[] | select((.title // "") | startswith("Recurring finding:") | not) | .number as $n | (.body // "") | split("\n")[] | "\($n)\t\(.)"' 2>/dev/null |
+  jq -r --arg k "${1:-issue}" '.[] | select((.kind // $k) != "issue" or ((.title // "") | startswith("Recurring finding:") | not)) | .number as $n | (.body // "") | split("\n")[] | "\($n)\t\(.)"' 2>/dev/null |
     awk -F '\t' '{ n = $1; t = tolower(substr($0, length($1) + 2)); gsub(/[*_`]/, "", t)
       if (t !~ /^[[:space:]>-]*regression of:/) next
       sub(/^[^:]*:/, "", t)
