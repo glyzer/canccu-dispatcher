@@ -5,10 +5,12 @@
 # build can need several runs, and each needs-you in between is a wait for a person; the unit's
 # USD work budget, not the turn count, is the real cap.
 
-# branch_head <K>: the sha of the unit's branch on origin ("" when it is not pushed or unknown)
+# branch_head <K>: the sha of the unit's branch on origin; "none" when the lookup worked and the
+# branch is not pushed; "" when it is unknown (no branch name, or ls-remote failed)
 branch_head() {
-  local b; b=$(unit_branch "$1"); [ -n "$b" ] || return 0
-  guard 30 git -C "$CLONE" ls-remote origin "refs/heads/$b" 2>/dev/null | awk 'NR == 1 { print $1 }'
+  local b o; b=$(unit_branch "$1"); [ -n "$b" ] || return 0
+  o=$(guard 30 git -C "$CLONE" ls-remote origin "refs/heads/$b" 2>/dev/null) || return 0
+  o=$(awk 'NR == 1 { print $1 }' <<<"$o"); echo "${o:-none}"
 }
 
 # run_mark <K>: at a run's start, what its progress is measured against: its PR's head and draft,
@@ -57,7 +59,7 @@ continue_budget() {
 # continue, which resume_step starts like any resume. Otherwise needs-you, saying which: no
 # progress, CONTINUE_MAX used, the USD work budget used, or a cost-budget stop.
 budget_stop() {
-  local n=$1 s=$2 max=${CONTINUE_MAX:-3} c p h="" d="" what fu uu bh moved=0
+  local n=$1 s=$2 max=${CONTINUE_MAX:-3} c p h="" d="" what fu uu bh sh moved=0
   [[ $max =~ ^[0-9]+$ ]] || max=3
   case $s in "stopped: turn"*) what="turn budget" ;; "stopped: time budget"*) what="time budget" ;; *) what="" ;; esac
   if [ -z "$what" ] || (( max == 0 )) || is_deep "$n"; then needs_you "$n" "the worker stopped: ${s#stopped: }" "$(run_msg "$n")"; return; fi
@@ -65,11 +67,13 @@ budget_stop() {
   # the pass read the list before the run's last push
   fetch_prs; p=$(pr_for "$n")
   [ -z "$p" ] || { h=$(pr_get "$p" .headRefOid); d=$(pr_get "$p" .isDraft); }
-  # an empty head on either side is unknown (not pushed, or ls-remote failed): no progress
-  bh=$(branch_head "$n"); [ -z "$bh" ] || [ "$bh" = "$(st_get "$n" run_branch_head)" ] || moved=1
+  # only a unit with no PR is judged by its branch; an unknown head (empty) is no progress: the
+  # start value must be "none" (not pushed) or a sha, the end a sha that differs from it
+  bh=$(branch_head "$n"); sh=$(st_get "$n" run_branch_head)
+  [ -n "$p" ] || { [ -z "$sh" ] || [ -z "$bh" ] || [ "$bh" = none ] || [ "$bh" = "$sh" ] || moved=1; }
   if [ -z "$p" ]; then
     [ "$moved" = 1 ] || { needs_you "$n" "the worker stopped: ${s#stopped: }, with no PR and no new pushed commits" "$(run_msg "$n")"; return; }
-  elif [ "$moved" != 1 ] && [ "$h" = "$(st_get "$n" run_head)" ] && ! { [ "$(st_get "$n" run_draft)" = true ] && [ "$d" = false ]; }; then
+  elif [ "$h" = "$(st_get "$n" run_head)" ] && ! { [ "$(st_get "$n" run_draft)" = true ] && [ "$d" = false ]; }; then
     needs_you "$n" "the worker stopped: ${s#stopped: }, with no new pushed commits on PR #$p" "$(run_msg "$n")"; return
   fi
   if (( c >= max )); then needs_you "$n" "the worker stopped: ${s#stopped: }; its $max continuations (CONTINUE_MAX) are used" "$(run_msg "$n")"; return; fi

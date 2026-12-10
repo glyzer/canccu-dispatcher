@@ -87,6 +87,26 @@ last 5 'stopped: time budget 300m' 'Left: the PR.'
 dispatch --once
 ok "no PR and the branch did not move: needs-you" eq "$(runs) $(st 5 phase)" "0 needs-you"
 
+# an unknown start head is no progress (#442): a unit in flight across the upgrade (a PR, no
+# run_branch_head, its head unchanged), and a no-PR unit whose start lookup failed
+cenv cont-pr-nobh run_head="$HB"
+echo "$HB" > "$FAKE/remote-head"
+last 5 'stopped: turn budget 250' 'Left: docs.'
+dispatch --once
+ok "a PR with an unchanged head and no run_branch_head: needs-you, as before" eq "$(runs) $(st 5 phase)" "0 needs-you"
+
+cenv cont-nopr-unknown
+echo '[]' > "$FAKE/prs.json"; echo bbb222 > "$FAKE/remote-head"
+last 5 'stopped: time budget 300m' 'Left: the PR.'
+dispatch --once
+ok "no PR and an unknown start head: needs-you" eq "$(runs) $(st 5 phase)" "0 needs-you"
+
+cenv cont-nopr-unpushed run_branch_head=none
+echo '[]' > "$FAKE/prs.json"; echo bbb222 > "$FAKE/remote-head"
+last 5 'stopped: time budget 300m' 'Left: the PR.'
+dispatch --once
+ok "no PR, not pushed at the start and pushed since: continues" eq "$(runs) $(st 5 cont)" "1 1"
+
 cenv cont-pr-then run_head="$HA"
 echo aaa111 > "$FAKE/remote-head"
 last 5 'stopped: turn budget 250' 'Left: docs.'
