@@ -28,6 +28,7 @@ regression_line() {
 # the open ones filed before #451 still carry the line. A PR with that title is a real fix and
 # counts: the filter is for issues only (an item's own `kind` wins; `pr` says the whole input is
 # PRs, as the brake's separate list is).
+# shellcheck disable=SC2120  # the brake (another file) passes `pr`
 regression_pairs() {
   jq -r --arg k "${1:-issue}" '.[] | select((.kind // $k) != "issue" or ((.title // "") | startswith("Recurring finding:") | not)) | .number as $n | (.body // "") | split("\n")[] | "\($n)\t\(.)"' 2>/dev/null |
     awk -F '\t' '{ n = $1; t = tolower(substr($0, length($1) + 2)); gsub(/[*_`]/, "", t)
