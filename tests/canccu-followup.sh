@@ -492,5 +492,15 @@ state pkg-12-health pkg=health health=1 step=12 members= branch=pkg-12-health
 ok "the health pass's handoff names the pass and its limits" \
   grep -qF 'This run is on the health pass of step 3 Events (cleanups only: change no behaviour; the PR has no `Closes` line), branch pkg-12-health.' <<<"$(lib handoff pkg-12-health)"
 
+# ---------------------------------------------------------------- the no-checks question (#469)
+
+# a conflicting PR still gets the review-gate check (pull_request_target runs on conflicts): only CI is missing
+ok "no-checks question of a DIRTY PR: GitHub runs no CI, not 'no checks'" \
+  eq "$(lib eval ". '$root/lib/canccu-followup.sh'; pr_get() { echo DIRTY; }; no_checks_why 50")" \
+  "it conflicts with main, so GitHub runs no CI on it; merge main into it or say how"
+ok "… a PR that does not conflict keeps the CI-set-up question" \
+  eq "$(lib eval ". '$root/lib/canccu-followup.sh'; pr_get() { echo CLEAN; }; no_checks_why 50")" \
+  "is CI set up for this repo, or did a path filter skip it?"
+
 echo "canccu-followup tests: $npass passed, $nfail failed"
 (( nfail == 0 ))

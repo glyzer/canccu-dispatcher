@@ -41,7 +41,9 @@ jobs:
       - name: Run the set
         run: |
           if [ -z "$ANTHROPIC_API_KEY" ]; then echo "no ANTHROPIC_API_KEY secret: the review set did not run"; exit 0; fi
-          npm install -g @anthropic-ai/claude-code
+          # an exact version: the run compares its misses against the baseline's 6th field, and a
+          # new CLI release can change what the reviewer finds, which would show as a miss
+          npm install -g @anthropic-ai/claude-code@2.1.341
           export CANCCU_ROOT="$RUNNER_TEMP/canccu" CANCCU_PROJECT=tools
           mkdir -p "$CANCCU_ROOT/projects/tools/state"
           printf '%s\n' "REPO=example-user/tools" "CLONE=$RUNNER_TEMP/clone" "USER_LOGIN=octo" "REVIEWER_LOGIN=review-bot" \

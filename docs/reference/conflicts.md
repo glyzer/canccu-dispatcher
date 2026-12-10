@@ -20,5 +20,5 @@ A union-merged `CHANGELOG.md` (`.gitattributes`: `CHANGELOG.md merge=union`, in 
 the template) keeps both PRs' lines and needs no merge run.
 GitHub runs no `pull_request` checks on a conflicting PR: one still without checks after
 `NO_CHECKS_MIN` gets the `needs-you` `no CI checks on PR #<pr>: it conflicts with main, so GitHub
-runs no checks; merge main into it or say how`. A draft whose contract PR merged gets main merged
+runs no CI on it; merge main into it or say how`. A draft whose contract PR merged gets main merged
 in by script ([contract PRs](merging.md#contract-prs)).

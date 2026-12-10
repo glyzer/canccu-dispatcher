@@ -765,7 +765,7 @@ dirtyenv dirty-ci-off ci DIRTY MERGE_MAIN_ANY_PHASE=0
 dispatch --once
 ok "ci, MERGE_MAIN_ANY_PHASE=0 → no merge of main in phase ci" not grep -qs 'merge --no-edit' "$FAKE/git.log"
 ok "… no AI run" eq "$(wc -l < "$FAKE/worker.log")" 0
-ok "… the no-checks needs-you names the conflict" has gh.log "no CI checks on PR #50: it conflicts with main, so GitHub runs no checks; merge main into it or say how"
+ok "… the no-checks needs-you names the conflict" has gh.log "no CI checks on PR #50: it conflicts with main, so GitHub runs no CI on it; merge main into it or say how"
 
 for ph in accept merging; do
   dirtyenv "behind-$ph" "$ph" BEHIND

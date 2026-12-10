@@ -172,10 +172,11 @@ contract_done() {
        sed -E 's/^[[:space:]*_]*Package work:[[:space:]*_]*//I; s/[[:space:]*_.]*$//' | tr 'A-Z' 'a-z')" = "done" ]
 }
 
-# no_checks_why <pr>: the no-checks needs-you's question. GitHub runs no pull_request checks on a
-# PR that conflicts with main, so asking whether CI is set up would send the user the wrong way.
+# no_checks_why <pr>: the no-checks needs-you's question. GitHub runs no pull_request workflow on a
+# PR that conflicts with main (pull_request_target does: the review-gate check is there, CI is not),
+# so asking whether CI is set up would send the user the wrong way.
 no_checks_why() {
-  if [ "$(pr_get "$1" '.mergeStateStatus // ""')" = DIRTY ]; then echo "it conflicts with main, so GitHub runs no checks; merge main into it or say how"
+  if [ "$(pr_get "$1" '.mergeStateStatus // ""')" = DIRTY ]; then echo "it conflicts with main, so GitHub runs no CI on it; merge main into it or say how"
   else echo "is CI set up for this repo, or did a path filter skip it?"; fi
 }
 
