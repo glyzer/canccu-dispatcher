@@ -122,7 +122,7 @@ repo_check() {
   # GitHub blocks pull_request_target in a public repo without an event policy for the gate's
   # workflow: the check then never reports and nothing merges
   if (( pub )); then
-    if _rc_get api "repos/$REPO/actions/policies" --jq ".policies[] | select(.name == \"$GP_NAME\") | .id"; then
+    if _rc_get api "repos/$REPO/actions/policies" --paginate --jq ".policies[] | select(.name == \"$GP_NAME\") | .id"; then
       [ -n "$RC_OUT" ] || _rc missing "no Actions event policy \"$GP_NAME\" on the public repo $REPO (GitHub blocks pull_request_target without it, so review-gate never reports): create it as an admin: $(gp_command "$REPO"): $d/repo-contract.md"
     else _rc_unknown policy; fi
   fi

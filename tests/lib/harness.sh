@@ -163,6 +163,8 @@ while IFS=$'\t' read -r pat file; do
   [ -n "$file" ] || continue
   # shellcheck disable=SC2053
   [[ $a == $pat ]] || continue
+  # $FAKE/stderr-note: a call that works still writes a notice to stderr, as a real gh can
+  [ -e "$FAKE/stderr-note" ] && echo "A new release of gh is available" >&2
   [ "$file" = FAIL ] && { echo "fake gh: failing $a" >&2; exit 1; }
   [ "$file" = NOTFOUND ] && { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
   [ "$file" = RERUN_REFUSED ] && { x=${a#run rerun }; echo "run ${x%% *} cannot be rerun; This workflow is already running" >&2; exit 1; }
