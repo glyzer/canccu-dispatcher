@@ -50,7 +50,6 @@ Every command but `canccu-init` and `canccu-dispatcher` takes `--project <name>`
 | `canccu-dispatcher watch [--project <name>] [--settle <sec>] [--match <regex>] [--file <path>]...` | Prints the next log line the leader acts on, `--file` line or stall line; exit 3 on a stale heartbeat ([`lead-tools.md`](lead-tools.md#watch)) |
 | `canccu-dispatcher plan [--project <name>] <milestone>` | A step waiting for a plan plans again ([`lead-tools.md`](lead-tools.md#plan)) |
 | `canccu-dispatcher stall [--project <name>]` | One line per conflicting PR, CI run over 60 minutes or silent `dispatch.log` of a running step; each once per 3 hours ([`lead-tools.md`](lead-tools.md#stall)) |
-| `canccu-dispatcher intake [--project <name>]` | Asks the next pass for an intake run on the current step, even with `INTAKE=off` or after the wave's run ([`intake.md`](intake.md)); the budget, the pause and the free slots still apply |
 | `canccu-dispatcher regressions [--project <name>] [--days <n>]` | The escaped defects of the last `--days` (default 14) and the brake's state ([`review-depth.md`](review-depth.md#the-review-brake)) |
 
 ### config show

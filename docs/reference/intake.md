@@ -40,3 +40,9 @@ State: `intake/` under the project's home: `<m>.wave` (the wave a run started fo
 (items waiting), `<m>.read` (the last answer read), `ledger` (issues filed and follow-ups closed;
 each filed issue also carries a `canccu-intake` marker, so a lost ledger never files twice),
 `request` (from `canccu-dispatcher intake`).
+
+## Command
+
+`canccu-dispatcher intake [--project <name>]` asks the next pass for an intake run on the current
+step, even with `INTAKE=off` or after the wave's run; the budget, the pause and the free slots
+still apply.
