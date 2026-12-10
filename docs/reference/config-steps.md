@@ -42,7 +42,7 @@ change a setting and the settings table are in [`config.md`](config.md); the rul
 | `REVIEW_EFFORT_MAX` | empty | The highest effort of a full review and a fix-check on this machine: `low`, `medium` or `high`. It lowers, never raises, and has no exceptions: gated paths and agent configuration are capped too. `reviews/<pr>.effort` then says `(capped)`. Another value is said once in the log and ignored ([`reviews.md`](reviews.md), "Effort by risk") |
 | `HEALTH_MODEL` | empty | Deprecated, as `BUDGET_HEALTH`: the model of a health run started before the upgrade; empty: `MODEL` ([`steps.md`](steps.md)) |
 | `HEALTH_EFFORT` | empty | Deprecated, as `BUDGET_HEALTH`: that run's `--effort` (`low`, `medium`, `high`, `xhigh`, `max`); empty: none, the account's default effort, as for every other run. Another value is said once in the log and not passed |
-| `STEP_DEEP_REVIEW` | `1` | `1`: a step whose work is done gets a deep review of its whole change before the health pass; its blocking findings become one polish issue ([`steps.md`](steps.md#deep-review-and-polish)) |
+| `STEP_DEEP_REVIEW` | `1` | `1`: a step whose work is done gets a deep review of its whole change, health checklist included; its blocking findings become one polish issue ([`steps.md`](steps.md#deep-review-and-polish)) |
 | `DEEP_REVIEW_MODEL` | empty | The deep review's model; empty: `REVIEW_MODEL`, else `MODEL` |
 | `DEEP_REVIEW_EFFORT` | `medium` | The deep review's `--effort` (`low`, `medium`, `high`, `xhigh`, `max`), capped by `REVIEW_EFFORT_MAX` like every review. A host profile sets it by plan ([`hosts.md`](hosts.md)) |
 | `BUDGET_DEEP_REVIEW` | `150 40 120` | The deep review at the end of a step |

@@ -143,8 +143,9 @@ FIXCHECK_RISKY='(^|/)deploy/|sign-?in|login|auth|rights|permission|session|secre
 # gated paths (grep -E): a PR touching one waits for the user's accept. Agent configuration
 # (.claude/, .mcp.json, CLAUDE.md, AGENTS.md) is always gated on top of these.
 GATED_PATHS='^\.github/'
-# grep -E on the PR's paths: a match always waits for the product owner (pages, screens,
-# wording, step briefs); a path TEST_PATHS matches never counts
+# grep -E on the PR's paths: a match waits for the product owner (pages, screens, wording,
+# step briefs): for its own accept with VISIBLE_ACCEPT=pr, for the wave accept with wave; a path
+# TEST_PATHS matches never counts
 USER_VISIBLE_PATHS=''
 # wave: a step's user-visible PRs are accepted together at the wave's end; pr: each on its own
 VISIBLE_ACCEPT=wave

@@ -9,7 +9,7 @@ packages is in [`packages.md`](packages.md).
 A step is a milestone; its work issues are the ones that are neither an epic (`Type: epic`) nor a checkpoint (`Type: checkpoint`).
 The **current step** is the first *pending* milestone in milestone order (the leading number of
 its title): it has open work issues, or an open checkpoint, or its step is planning, running,
-in its deep review, waiting for or in its health pass, at its checkpoint, or needs the leader.
+in its deep review, at its checkpoint, or needs the leader.
 Earlier steps are done.
 A milestone named "Parallel tracks" is a second current step whenever it is pending; its
 checkpoint gates nothing else. Only current steps run packages. An empty step with an open

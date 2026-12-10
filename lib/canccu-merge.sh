@@ -72,7 +72,7 @@ merged_left() {
     mut gh issue edit "$m" -R "$REPO" --add-label needs-you
     mut gh issue comment "$m" -R "$REPO" --body "**Needs you** (canccu-dispatch): PR #$pr merged but did not close this issue. The dispatcher no longer manages it. If the work is done, close the issue. If work is left, remove \`needs-you\` and add \`ready\`: a new worker starts from main."$'\n\n'"$CANCCU_MARK"
   done
-  step_unit_finished "$k" MERGED "$pr" "$(jqr '.body // ""' <<<"$j")"
+  step_unit_finished "$k" MERGED "$pr" "$(jqr '.body // ""' <<<"$j")" "$(jqr '.title // ""' <<<"$j")"
   # with the unit's state gone, no later pass writes this needs-you to the feed: it goes there now
   for m in "${left[@]}"; do
     feed "$(owner_of "$k" needs-you)" ask needs-you "$m" "$pr" "https://github.com/$REPO/issues/$m" \

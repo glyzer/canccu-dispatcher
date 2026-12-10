@@ -16,8 +16,16 @@ visible_record() {
   try=$(sed -nE 's/\r//; s/^[[:space:]>*_-]*Try[*_]*:[*_]*[[:space:]]*(.*[^[:space:]])[[:space:]]*$/\1/p' <<<"$4" | head -1)
   [ -n "$try" ] || try="see the PR's Testing: line"
   mkdir -p "$CANCCU_HOME/steps"
-  printf '%s\t%s\t%s\t%s\t%s\tnew\n' "$(st_get "$k" wave)" "$2" "$k" "$(oneline 100 "$(safe_title "$3")")" "$(oneline 200 "$try")" \
-    >> "$CANCCU_HOME/steps/$m.visible"
+  visible_locked "$m" _visible_append "$m" "$(st_get "$k" wave)" "$2" "$k" "$(oneline 100 "$(safe_title "$3")")" "$(oneline 200 "$try")"
+}
+_visible_append() { printf '%s\t%s\t%s\t%s\t%s\tnew\n' "${@:2}" >> "$CANCCU_HOME/steps/$1.visible"; }
+
+# visible_locked <m> <command>...: runs it under the lock of steps/<m>.visible. The dispatcher's row
+# append, wave_mark's rewrite and canccu-ship --wave all write that file: without one lock a row
+# appended while the rewrite runs is lost to its rename, and an unaccepted merge goes unasked.
+visible_locked() {
+  local m=$1; shift
+  ( flock -w 30 9 || { echo "steps/$m.visible stayed locked" >&2; exit 1; }; "$@" ) 9>>"$(kv_lock "$CANCCU_HOME/steps/$m.visible")"
 }
 
 # visible_path <files>: the first file users see (USER_VISIBLE_PATHS, never a test); 2: the
@@ -41,11 +49,15 @@ extra_closes() {
 
 # wave_rows <m> <state>: its lines in that state
 wave_rows() { awk -F '\t' -v s="$2" '$6 == s' "$CANCCU_HOME/steps/$1.visible" 2>/dev/null; }
-# wave_mark <m> <from state> <to> [pr]
+# wave_mark <m> <from state> <to> [pr [wave]]: an empty pr or wave matches every row
 wave_mark() {
-  local f="$CANCCU_HOME/steps/$1.visible"
   (( CANCCU_DRY )) && return 0
-  awk -F '\t' -v OFS='\t' -v a="$2" -v b="$3" -v p="${4:-}" '$6 == a && (p == "" || $2 == p) { $6 = b } 1' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
+  visible_locked "$1" _wave_rewrite "$@"
+}
+_wave_rewrite() {
+  local f="$CANCCU_HOME/steps/$1.visible"
+  awk -F '\t' -v OFS='\t' -v a="$2" -v b="$3" -v p="${4:-}" -v w="${5:-}" \
+    '$6 == a && (p == "" || $2 == p) && (w == "" || $1 == w) { $6 = b } 1' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
 }
 wave_steps() {
   local f m
@@ -83,12 +95,17 @@ wave_ready() {
   [ "$ph" = health ] || (( w < $(step_get "$m" wave) )) || [ -n "$(step_get "$m" "w${w}_end")" ]
 }
 
-# wave_ask <m>: one `ask wave-accept` for every change listed and not yet accepted
+# wave_ask <m> <wave>: one `ask wave-accept` for every change listed and not yet accepted. Only
+# that wave's new rows become asked: a later wave still running keeps its rows for its own ask.
 wave_ask() {
   local m=$1 t i r u="" how="\`canccu-ship --wave\`"
   t=$(step_get "$m" title) i=$(step_get "$m" checkpoint)
   [ -n "$i" ] || i=$(step_get "$m" epic)
-  wave_mark "$m" new asked
+  wave_mark "$m" new asked "" "$2"
+  # the label the last wave accept left would make this one's answer an old event: label_by_user
+  # needs a new labelling after va_at
+  [ -n "$i" ] && [ "$i" = "$(step_get "$m" checkpoint)" ] && has_label "$i" accepted &&
+    mut gh issue edit "$i" -R "$REPO" --remove-label accepted
   r=$(wave_rows "$m" asked)
   if [ -n "$i" ]; then
     accept_channel label && [ "$i" = "$(step_get "$m" checkpoint)" ] && how="label this issue \`accepted\`, or $how"
@@ -170,7 +187,7 @@ wave_accept_tick() {
   local m w
   for m in $(wave_steps); do
     for w in $(wave_rows "$m" new | cut -f1 | sort -nu); do
-      wave_ready "$m" "$w" && { wave_ask "$m"; break; }
+      wave_ready "$m" "$w" && { wave_ask "$m" "$w"; break; }
     done
     [ -z "$(wave_rows "$m" asked)" ] || wave_answers "$m"
   done

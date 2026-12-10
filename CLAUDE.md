@@ -34,7 +34,8 @@ flow below; a session started by hand follows it too.
 ### `finish` — open the PR
 
 1. Run the repo checks, `tests/run repo` (file size and the repo's own checks); they must pass.
-   Not the full suite: CI runs it on main, nightly and before a release, and `tests/run --pr` on a PR (`AGENTS.md`, Tests).
+   Not the full suite: CI runs it on main, nightly and before a release, and `tests/run --pr`
+   on a PR (`AGENTS.md`, Tests).
 2. Push the branch and open the PR (or mark the draft ready), with the body `AGENTS.md`
    prescribes.
 3. Watch CI (`gh pr checks <pr> --watch`, bounded with `timeout`). Red: fix, rerun the failing

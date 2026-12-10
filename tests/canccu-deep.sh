@@ -173,6 +173,10 @@ ok "… the report is a comment (no polish or cleanup issue: the step's follow-u
 ok "… the step goes on to its checkpoint" eq "$(sf phase)" checkpoint
 ok "… the unit is finished, no needs-you" eq "$(test -e "$CANCCU_HOME/state/pkg-12-deep" && echo there) $(grep -c 'add-label needs-you.*pkg-12' "$FAKE/gh.log")" " 0"
 
+reported deep-quiet-bullet '- health: Nothing to do.' --
+dpass; dpass
+ok "a \`- Health: nothing to do\` bullet is no cleanup item: no issue" eq "$(creates) $(sf phase)" "0 checkpoint"
+
 reported deep-cleanup '- src/a.ts: a dead helper' --
 dpass; dpass
 ok "#431: cleanup items → one non-blocking cleanup issue in the next milestone" \
@@ -325,6 +329,12 @@ printf 'phase=health\ndeep=merged\ndeep_pr=60\ndeep_blocking=2\npolish=900\ntitl
 ok "checkpoint_summary names the deep review with STEP_DEEP_REVIEW=1" \
   grep -qxF '**Deep review:** PR #60, 2 blocking (polish #900)' <<<"$(dlib eval 'fetch_steps; checkpoint_summary 12')"
 ok "… not without it" not grep -q 'Deep review' <<<"$(dlib eval 'fetch_steps; STEP_DEEP_REVIEW=0; checkpoint_summary 12')"
+printf 'phase=health\nhealth=skipped\ntitle=4 Search\n' > "$CANCCU_HOME/steps/12"
+ok "STEP_DEEP_REVIEW=0: the health line says the checklist was not walked" \
+  grep -qxF '**Health pass:** health checklist not walked (STEP_DEEP_REVIEW=0)' <<<"$(dlib eval 'fetch_steps; STEP_DEEP_REVIEW=0; checkpoint_summary 12')"
+ok "… with STEP_DEEP_REVIEW=1 it is nothing to do" \
+  grep -qxF '**Health pass:** nothing to do' <<<"$(dlib eval 'fetch_steps; STEP_DEEP_REVIEW=1; checkpoint_summary 12')"
+
 
 # ---------------------------------------------------------------- the step tag
 
@@ -357,6 +367,17 @@ ok "STEP_TAG='bad..{n}' → no tag, one warning" \
 tagenv tag-non "STEP_TAG='release'"
 dpass
 ok "STEP_TAG without {n} → no tag, one warning" eq "$(cat "$FAKE/git.log" 2>/dev/null | grep -c " tag release") $(dlog 'STEP_TAG (release) has no {n}: no step tag')" "0 1"
+
+# a tagged done step with open not-ready work asks origin for its tag once; a tag seen is remembered
+denv tag-seen STEP_DEEP_REVIEW=1 "STEP_TAG='step-{n}'"
+rg tag step-4; rg push -q origin refs/tags/step-4 2>/dev/null
+cpi 95 CLOSED "4 Search" | jq -s . > "$FAKE/cps.json"
+{ issue 90 epic "" "4 Search"; issue 105 "" "" "4 Search"; } | issues
+printf 'phase=done\nhealth=merged\ndeep=merged\ndone_at=%s\ntitle=4 Search\nepic=90\ncheckpoint=95\n' "$((NOW - 60))" > "$CANCCU_HOME/steps/12"
+: > "$FAKE/git.log"
+dpass; dpass; dpass
+ok "a tagged done step with open not-ready work: one ls-remote in three passes" eq "$(grep -c 'ls-remote' "$FAKE/git.log")" 1
+ok "… the tag seen is kept in the step's state" eq "$(sf tagged)" 1
 
 # ---------------------------------------------------------------- cadence rounds (#216 D8)
 

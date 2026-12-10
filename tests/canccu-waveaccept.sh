@@ -76,6 +76,27 @@ ok "… it lists PR, line and how to try on the step's issue" grep -qF -- '- PR 
 ok "… the release waits" lib wave_unaccepted
 ok "… canccu-status shows it" grep -qF 'wave accept: step 3 Events: PR #71' <<<"$(lib wave_status)"
 
+# a later wave still running keeps its rows: only the wave asked is marked
+wenv wave-later
+printf '2\t72\tpkg-12-b\tLater page\topen /later\tnew\n' >> "$CANCCU_HOME/steps/12.visible"
+lib wave_accept_tick
+ok "asking wave 1 leaves a row of wave 2 new" eq "$(row)" "asked,new"
+ok "… and the ask does not list it" not grep -qF 'PR #72' "$FAKE/comment-90"
+
+# a row appended while wave_mark rewrites the file is kept (the appender and the rewrite share a lock)
+wenv wave-race
+state pkg-12-x pkg=x step=12 wave=2 members=102 visible=web/x.html
+lib eval 'awk() { command awk "$@"; ( visible_record pkg-12-x 73 "Raced page" "Try: open /x" ) 9>&- & sleep 1; }; wave_mark 12 new asked; wait'
+ok "a row appended during the rewrite is kept" eq "$(row)" "asked,new"
+
+# an accepted label an earlier wave accept left on the checkpoint goes when the next is asked
+wenv wave-relabel 95
+{ issue 95 checkpoint,accepted; } | issues
+sed -i 's/^phase=idle/phase=checkpoint/' "$CANCCU_HOME/steps/12"
+json il.json "$(cat "$FAKE/issues.json")"; route 'issue list *' il.json
+lib eval 'fetch; wave_accept_tick'
+ok "asking again removes the old accepted label from the checkpoint" eq "$(grep -c '^issue edit 95 .*--remove-label accepted' "$FAKE/gh.log")" 1
+
 wenv wave-running; state pkg-12-b pkg=b step=12 wave=1 members=102 phase=check
 lib wave_accept_tick
 ok "a unit of the wave still open: no ask yet" eq "$(asks)" 0
