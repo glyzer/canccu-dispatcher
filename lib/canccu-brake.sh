@@ -47,6 +47,12 @@ _escaped_of() {
   # shellcheck disable=SC2086  # the list on one line
   awk -F '\t' -v l=" $(echo $1) " 'NR > 1 && index(l, " " $2 " ") { c++ } END { print c + 0 }' "$(regressions_file)" 2>/dev/null || echo 0
 }
+# _escaped_items_of <prs>: distinct issues or PRs that name one of these PRs (one item naming
+# several PRs counts once)
+_escaped_items_of() {
+  # shellcheck disable=SC2086  # the list on one line
+  awk -F '\t' -v l=" $(echo $1) " 'NR > 1 && index(l, " " $2 " ") && !seen[$1]++ { c++ } END { print c + 0 }' "$(regressions_file)" 2>/dev/null || echo 0
+}
 # _spend_rounds <prs>: the review runs (full reviews and fix-checks: key review-<pr>) of these PRs
 # up to their merge, from the spend log: before Q1 there is no reviews.log to count them in. A run
 # whose outcome says verdict=none or void (lost, retried) posted nothing: no round, as in reviews.log
@@ -90,7 +96,7 @@ brake_tick() {
   escaped_refresh || [ -s "$(regressions_file)" ] || return 0
   e=$(_escaped_of "$prs"); rate=$(_rate "$e" "$n")
   # from a baseline of 0.00 the first escaped defect is noise: it takes two to engage (#451)
-  awk -v b="$base" 'BEGIN { exit !(b + 0 == 0) }' && (( e < 2 )) && return 0
+  awk -v b="$base" 'BEGIN { exit !(b + 0 == 0) }' && (( $(_escaped_items_of "$prs") < 2 )) && return 0
   awk -v a="$rate" -v b="$base" 'BEGIN { exit !(a + 0 > b + 0) }' || return 0
   brake_engage "escaped defects $rate/PR over the last $n merged PRs, baseline $base/PR"
   return 0

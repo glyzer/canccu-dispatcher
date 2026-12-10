@@ -75,6 +75,13 @@ regress '[{"number": 90, "body": "Regression of: #103"}, {"number": 93, "body": 
 dispatch --once
 ok "baseline 0.00 and 2 escaped defects: it engages" test -e "$CANCCU_HOME/brake"
 
+env_new brake-zero-baseline-multi
+echo "2030-10-15T00:00:00Z 0.00 1.00 10" > "$CANCCU_HOME/brake-baseline"
+merged 101 110
+regress '[{"number": 200, "body": "Regression of: #103, #104"}]' '[]'
+dispatch --once
+ok "baseline 0.00 and one issue naming two PRs of the window: the brake stays off" not test -e "$CANCCU_HOME/brake"
+
 env_new brake-recurring-title
 echo "2030-10-15T00:00:00Z 0.00 1.00 10" > "$CANCCU_HOME/brake-baseline"
 merged 101 110
