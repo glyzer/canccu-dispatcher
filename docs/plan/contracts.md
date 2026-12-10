@@ -74,6 +74,7 @@ Every event has one class:
 | `idle` | `ask` | §1 | a unit sits in a phase with nothing running; unit `-`: nothing has run and nobody is asked about a unit |
 | `checkpoint` | `ask` | `po` | a step's checkpoint waits |
 | `queue-empty` | `ask` | `leader` with `LEADER=on`, else `po` | nothing runs, is ready or waits on anyone for `IDLE_ALARM_MIN`, or (text `queue low`) a step's wave has nothing ready behind it; once per spell |
+| `intake` | `ask` | `po` | an intake run filed issues that wait for the owner's accept or drop (`intake: accept 3, drop 4` on the step's epic); closed with `closes <id>` when none is left |
 | `wave-accept` | `ask` | `po` | a wave's user-visible changes wait for their one accept |
 | `live-comment` | `ask` | `po` | a product owner's comment came while a run was alive and was not taken |
 | `handover` | `ask` | `po` | §1 rule 7 |
