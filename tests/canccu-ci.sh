@@ -37,6 +37,8 @@ ok "no workflow reads a secret but the review set's API key" eq "$(grep -l 'secr
 ok "the review set reads that one secret, ANTHROPIC_API_KEY, and writes nothing" eq "$(grep -ho 'secrets\.[A-Z_]*' $W/review-set.yml | sort -u | tr '\n' ' ') $(grep -c ': write' $W/review-set.yml)" "secrets.ANTHROPIC_API_KEY  0"
 ok "the review set runs on main's push of the prompt files and by hand, no pull request" eq "$(grep -cE '^  (push|workflow_dispatch):|pull_request' $W/review-set.yml)" 2
 ok "the review set starts from the committed baseline: every defect case found" eq "$(grep -c 'expected-baseline.*review-set-baseline' $W/review-set.yml) $(for c in tests/review-set/defect-*; do grep -c "${c##*/}" tests/review-set/expected-baseline; done | tr -d '\n')" "1 111111"
+ok "the review set installs an exact version of the reviewer CLI" grep -qE 'npm install -g @anthropic-ai/claude-code@[0-9]+\.[0-9]+\.[0-9]+( |$)' $W/review-set.yml
+ok "… and says why: the run compares misses against the baseline's 6th field" grep -qF "baseline's 6th field" $W/review-set.yml
 ok "the committed baseline has 6 fields, its 6th every defect case" eq "$(read -r _ _ _ _ _ f < tests/review-set/expected-baseline; for c in tests/review-set/defect-*; do case ",$f," in *",${c##*/},"*) printf 1;; esac; done)" "111111"
 
 # ---------------------------------------------------------------- CI
@@ -97,12 +99,17 @@ ok "CI report: waits for both jobs, no checkout, writes issues only" \
   eq "$(grep -cx '    needs: \[ci, oldstable\]' <<<"$rep") $(grep -c checkout <<<"$rep") $(grep -c ': write' <<<"$rep") $(grep -c 'issues: write' <<<"$rep")" "1 0 1 1"
 cr=$T/cireport; mkdir -p "$cr/bin"
 awk '/^    steps:/ { s = 1 } s && /^        run: \|/ { r = 1; next } r && /^          / { print substr($0, 11); next } r { exit }' <<<"$rep" > "$cr/script"
+ok "CI report: one at a time, a queued run waits (two red main runs file one issue)" \
+  eq "$(grep -cE '^    concurrency:$|^      group: ci-report-main$|^      cancel-in-progress: false$' <<<"$rep")" 3
 ok "CI report: its script has no \${{ in it" eq "$(grep -c '\${{' "$cr/script")" 0
 cat > "$cr/bin/gh" <<'GH'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$CR/gh.log"
 case "$1 $2" in
-  "api repos/example-org/web/commits/abc123/pulls") [ -z "${CR_FAIL:-}" ] || exit 1; cat "$CR/pulls.txt" ;;
+  "api repos/example-org/web/commits/abc123/pulls")
+    [ -z "${CR_FAIL:-}" ] || exit 1
+    while [ "$1" != --jq ]; do shift; done   # the real gh applies the script's filter to the PR list
+    jq -r "$2" "$CR/pulls.json" ;;
   "issue list") cat "$CR/issues.json" ;;
 esac
 GH
@@ -113,7 +120,7 @@ crun() {   # the script with an invented main run; its calls to gh in gh.log
     bash -e "$cr/script" > "$cr/out" 2>&1
 }
 ctitle='Main: CI failed'
-echo 51 > "$cr/pulls.txt"; echo '[]' > "$cr/issues.json"
+echo '[{"number": 51, "merged_at": "2030-01-02T00:00:00Z"}]' > "$cr/pulls.json"; echo '[]' > "$cr/issues.json"
 crun
 ok "CI report: no open issue creates one, with no label, naming the merged PR" \
   eq "$(grep -c '^issue create' "$cr/gh.log") $(grep -cE -- '--(label|milestone)' "$cr/gh.log") $(grep -c '^issue comment' "$cr/gh.log")" "1 0 0"
@@ -122,9 +129,15 @@ ok "… and its Regression of: line on a line of its own" grep -qxF 'Regression 
 jq -n --arg t "$ctitle" '[{number: 4, title: "Main: something else"}, {number: 9, title: $t}]' > "$cr/issues.json"
 crun
 ok "CI report: an open issue gets a comment, none is created" eq "$(grep -c '^issue create' "$cr/gh.log") $(grep -c '^issue comment 9 ' "$cr/gh.log")" "0 1"
-: > "$cr/pulls.txt"; echo '[]' > "$cr/issues.json"
+echo '[]' > "$cr/pulls.json"; echo '[]' > "$cr/issues.json"
 crun
 ok "CI report: a commit without a PR files the issue without the line" eq "$(grep -c '^issue create' "$cr/gh.log") $(grep -c 'Regression of' "$cr/gh.log")" "1 0"
+echo '[{"number": 50, "merged_at": null}, {"number": 52, "merged_at": "2030-01-02T00:00:00Z"}]' > "$cr/pulls.json"
+crun
+ok "CI report: of several PRs on the commit, the one with merged_at set, not the first" grep -qxF 'Regression of: #52' <(grep -A3 '^issue create' "$cr/gh.log")
+echo '[{"number": 50, "merged_at": null}, {"number": 53, "merged_at": null}]' > "$cr/pulls.json"
+crun
+ok "… none merged: the first one" grep -qxF 'Regression of: #50' <(grep -A3 '^issue create' "$cr/gh.log")
 CR_FAIL=1 crun; st=$?
 ok "CI report: a failed PR lookup fails the step and files nothing" eq "$([ "$st" -ne 0 ] && echo red) $(grep -c '^issue create' "$cr/gh.log")" "red 0"
 

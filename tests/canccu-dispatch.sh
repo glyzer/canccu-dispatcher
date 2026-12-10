@@ -298,7 +298,7 @@ pr 50 5 $HA none | jq '.mergeStateStatus = "DIRTY"' | prs
 state 5 phase=check "check_at=$((NOW - 11 * 60))" pr=50
 dispatch --once
 ok "no checks for 11 min on a DIRTY PR → needs-you naming the conflict" \
-  has gh.log "no CI checks on PR #50: it conflicts with main, so GitHub runs no checks; merge main into it or say how"
+  has gh.log "no CI checks on PR #50: it conflicts with main, so GitHub runs no CI on it; merge main into it or say how"
 ok "… not the is-CI-set-up text" hasnt gh.log "is CI set up for this repo"
 
 # #149: after its contract PR merged, the draft gets main merged in by script before the resume

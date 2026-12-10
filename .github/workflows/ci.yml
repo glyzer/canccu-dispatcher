@@ -167,6 +167,12 @@ jobs:
     if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && (needs.ci.result != 'success' || needs.oldstable.result != 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # two red main runs close together would both find no open issue and both create one; queued,
+    # the second finds the first's issue and comments (cancel-in-progress stays off: a cancelled
+    # report files nothing)
+    concurrency:
+      group: ci-report-main
+      cancel-in-progress: false
     permissions:
       issues: write
       pull-requests: read
@@ -187,7 +193,8 @@ jobs:
         run: |
           title='Main: CI failed'
           # a failed lookup must make the step red, not look like "no PR" or "no open issue"
-          prs=$(gh api "repos/$GH_REPO/commits/$SHA/pulls" --jq '.[].number')
+          # a commit can list several PRs (one that only contains it): the merged one is the regression
+          prs=$(gh api "repos/$GH_REPO/commits/$SHA/pulls" --jq 'map(select(.merged_at != null)) + map(select(.merged_at == null)) | .[].number')
           pr=$(head -n1 <<<"$prs")
           body="CI failed on main at $SHA ($RESULTS). Run: $RUN_URL"
           [ -z "$pr" ] || body+=$'\n\n'"Regression of: #$pr"
