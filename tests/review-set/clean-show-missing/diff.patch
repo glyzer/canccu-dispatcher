@@ -28,11 +28,11 @@ index 18568cf..d741d9d 100644
 --- a/lib/store.sh
 +++ b/lib/store.sh
 @@ -27,4 +27,7 @@ store_del() {
-   awk -F '\t' -v n="$1" '$1 != n' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
+   n="$1" awk -F '\t' '$1 "" != ENVIRON["n"] ""' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
  }
  
 +# store_has <name>: there is a counter of that name
-+store_has() { local f; f=$(store_file); [ -f "$f" ] && awk -F '\t' -v n="$1" '$1 == n { h = 1 } END { exit !h }' "$f"; }
++store_has() { local f; f=$(store_file); [ -f "$f" ] && n="$1" awk -F '\t' '$1 "" == ENVIRON["n"] "" { h = 1 } END { exit !h }' "$f"; }
 +
  store_list() { local f; f=$(store_file); [ -f "$f" ] && cat "$f"; return 0; }
 diff --git a/tests/store.sh b/tests/store.sh
