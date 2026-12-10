@@ -30,7 +30,9 @@ A new exemption needs the product owner's accept; a worker never adds one.
 - Every behaviour change comes with a test that failed before it.
 - While working, run only the tests of the files you change: `tests/run <file or pattern>`
   (for example `tests/run dispatch` or `tests/run lib/canccu-usage.sh`).
-- Do not run the full suite (`tests/run` with no argument) locally: CI runs it on every push.
+- Do not run the full suite (`tests/run` with no argument) locally. CI runs the whole suite on a
+  push to main, the merge queue, every night and before a release; on a pull request it runs
+  `tests/run --pr` (the short set plus the test files your diff affects, at most 12 more).
 - Before every push, run `tests/run repo` (the file-size and repo checks). A source file over 400
   lines is split along its seams into a new `lib/` part, never added to `.file-size-exemptions`.
 - Never paste whole test logs into the conversation: `tests/run` prints a one-line summary per

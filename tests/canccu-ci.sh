@@ -24,8 +24,10 @@ for y in $workflows; do
   while IFS= read -r l; do unpinned+=" $y: $l"; done < <(grep -E '^\s*-?\s*uses:' "$y" | grep -vE 'uses: [^@ ]+@[0-9a-f]{40} # v[0-9]')
   ok "$y: no permission granted to the whole workflow" grep -qx 'permissions: {}' "$y"
   for j in $(jobs "$y"); do
-    job "$y" "$j" | grep -qE '^    timeout-minutes: [0-9]+$' || notimeout+=" $y:$j"
-    job "$y" "$j" | grep -qE '^    permissions:' || noperm+=" $y:$j"
+    # in a variable: grep -q ends early and a pipe's SIGPIPE would fail the check under pipefail
+    jb=$(job "$y" "$j")
+    grep -qE '^    timeout-minutes: [0-9]+$' <<<"$jb" || notimeout+=" $y:$j"
+    grep -qE '^    permissions:' <<<"$jb" || noperm+=" $y:$j"
   done
 done
 ok "every action is pinned by a full SHA, its version in a comment" eq "${unpinned# }" ""
@@ -40,11 +42,11 @@ ok "the committed baseline has 6 fields, its 6th every defect case" eq "$(read -
 # ---------------------------------------------------------------- CI
 
 Y=$W/ci.yml
-ok "CI: two jobs, CI and CI (oldstable)" eq "$(grep -E '^    name: ' <(sed -n '/^jobs:/,$p' "$Y") | tr '\n' '|')" \
-  "    name: CI|    name: CI (oldstable)|"
-for j in $(jobs "$Y"); do
+ok "CI: three jobs, CI, CI (oldstable) and CI report" eq "$(grep -E '^    name: ' <(sed -n '/^jobs:/,$p' "$Y") | tr '\n' '|')" \
+  "    name: CI|    name: CI (oldstable)|    name: CI report|"
+for j in $(jobs "$Y" | grep -v '^report$'); do
   ok "CI: job $j only reads the repo" eq "$(job "$Y" "$j" | sed -n '/^    permissions:/,/^    [a-z]/p' | grep -E '^      ' | tr -d ' ')" "contents:read"
-  ok "CI: job $j runs the local check" grep -qE '^ +[^#]*tests/run( --short)?$' <(job "$Y" "$j")
+  ok "CI: job $j runs the local check" grep -qE '^ +[^#]*tests/run( --short| --pr)?$' <(job "$Y" "$j")
 done
 old=$(job "$Y" "$(jobs "$Y" | sed -n 2p)")
 ok "CI (oldstable): in a debian:12 container" grep -qE '^      image: debian:12$' <<<"$old"
@@ -57,8 +59,17 @@ ok "CI: the job CI ends within 20 minutes" grep -qE '^    timeout-minutes: ([1-9
 ok "CI (oldstable): each test file may take 20 minutes" grep -qE 'CANCCU_TEST_TIMEOUT=20m .*tests/run --short$' <<<"$old"
 ok "CI (oldstable): the job ends within 20 minutes" grep -qx '    timeout-minutes: 20' <<<"$old"
 ok "CI (oldstable): the short set, as a user, not as root" grep -qE 'runuser -u [a-z]+ -- .*tests/run --short$' <<<"$old"
-ok "CI: the job CI runs the whole suite, no argument" grep -qE '^ +run: tests/run$' <<<"$(job "$Y" ci)"
 ci=$(job "$Y" ci)
+# #459: the whole suite took 16 to 17 of the 20 minutes on every PR push
+pr_step=$(sed -n '/name: Local check (pull request)/,/^$/p' <<<"$ci")
+all_step=$(sed -n '/name: Local check (whole suite)/,/^$/p' <<<"$ci")
+ok "CI: a pull request runs tests/run --pr, never the whole suite" \
+  eq "$(grep -c "if: github.event_name == 'pull_request'" <<<"$pr_step") $(grep -cE '^ +tests/run --pr$' <<<"$pr_step") $(grep -cE '^ +(run: )?tests/run$' <<<"$pr_step")" "1 1 0"
+ok "CI: … its diff is against the PR's base commit, with the history to find it" \
+  eq "$(grep -c 'CANCCU_BASE: ${{ github.event.pull_request.base.sha }}' <<<"$pr_step") $(grep -c -- '--unshallow' <<<"$pr_step")" "1 1"
+ok "CI: a push to main and the merge queue run the whole suite, no argument" \
+  eq "$(grep -c "if: github.event_name != 'pull_request'" <<<"$all_step") $(grep -cE '^ +run: tests/run$' <<<"$all_step")" "1 1"
+ok "CI: the required names stay: jobs named CI and CI (oldstable)" eq "$(grep -cE '^    name: (CI|CI \(oldstable\))$' "$Y")" 2
 gate=$(sed -n '/name: Release PR scenarios line/,/^$/p' <<<"$ci")
 ok "CI: a release PR's body is checked for the scenarios line" grep -qF 'release check "v$(cat VERSION)" --body' <<<"$gate"
 ok "CI: … with the release tags fetched first, for the review set's line (#196)" \
@@ -71,6 +82,45 @@ ok "CI: … the PR body reaches it through env, never interpolated into the scri
   eq "$(grep -c 'pull_request.body' <<<"$gate") $(sed -n '/run: |/,$p' <<<"$gate" | grep -c '\${{')" "1 0"
 ok "CI: builds the tarball with the release script" grep -qF '.github/scripts/release build' <<<"$ci"
 ok "CI: … and runs its install smoke test" grep -qF '.github/scripts/release-smoke' <<<"$ci"
+
+# #459: a red main files an issue naming the merged PR, for a person to decide on
+rep=$(job "$Y" report)
+ok "CI report: only on a push to main, after a red CI or CI (oldstable), always() so a red needs does not skip it" \
+  grep -qxF "    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && (needs.ci.result != 'success' || needs.oldstable.result != 'success')" <<<"$rep"
+ok "CI report: waits for both jobs, no checkout, writes issues only" \
+  eq "$(grep -cx '    needs: \[ci, oldstable\]' <<<"$rep") $(grep -c checkout <<<"$rep") $(grep -c ': write' <<<"$rep") $(grep -c 'issues: write' <<<"$rep")" "1 0 1 1"
+cr=$T/cireport; mkdir -p "$cr/bin"
+awk '/^    steps:/ { s = 1 } s && /^        run: \|/ { r = 1; next } r && /^          / { print substr($0, 11); next } r { exit }' <<<"$rep" > "$cr/script"
+ok "CI report: its script has no \${{ in it" eq "$(grep -c '\${{' "$cr/script")" 0
+cat > "$cr/bin/gh" <<'GH'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$CR/gh.log"
+case "$1 $2" in
+  "api repos/example-org/web/commits/abc123/pulls") [ -z "${CR_FAIL:-}" ] || exit 1; cat "$CR/pulls.txt" ;;
+  "issue list") cat "$CR/issues.json" ;;
+esac
+GH
+chmod +x "$cr/bin/gh"
+crun() {   # the script with an invented main run; its calls to gh in gh.log
+  : > "$cr/gh.log"
+  CR=$cr PATH="$cr/bin:$PATH" GH_REPO=example-org/web SHA=abc123 RUN_URL=https://example.com/run/7 RESULTS='CI failure, CI (oldstable) success' \
+    bash -e "$cr/script" > "$cr/out" 2>&1
+}
+ctitle='Main: CI failed'
+echo 51 > "$cr/pulls.txt"; echo '[]' > "$cr/issues.json"
+crun
+ok "CI report: no open issue creates one, with no label, naming the merged PR" \
+  eq "$(grep -c '^issue create' "$cr/gh.log") $(grep -cE -- '--(label|milestone)' "$cr/gh.log") $(grep -c '^issue comment' "$cr/gh.log")" "1 0 0"
+ok "… titled, with the sha, the results and the run" grep -qF -- "--title $ctitle --body CI failed on main at abc123 (CI failure, CI (oldstable) success). Run: https://example.com/run/7" "$cr/gh.log"
+ok "… and its Regression of: line on a line of its own" grep -qxF 'Regression of: #51' <(grep -A3 '^issue create' "$cr/gh.log")
+jq -n --arg t "$ctitle" '[{number: 4, title: "Main: something else"}, {number: 9, title: $t}]' > "$cr/issues.json"
+crun
+ok "CI report: an open issue gets a comment, none is created" eq "$(grep -c '^issue create' "$cr/gh.log") $(grep -c '^issue comment 9 ' "$cr/gh.log")" "0 1"
+: > "$cr/pulls.txt"; echo '[]' > "$cr/issues.json"
+crun
+ok "CI report: a commit without a PR files the issue without the line" eq "$(grep -c '^issue create' "$cr/gh.log") $(grep -c 'Regression of' "$cr/gh.log")" "1 0"
+CR_FAIL=1 crun; st=$?
+ok "CI report: a failed PR lookup fails the step and files nothing" eq "$([ "$st" -ne 0 ] && echo red) $(grep -c '^issue create' "$cr/gh.log")" "red 0"
 
 # ---------------------------------------------------------------- release
 

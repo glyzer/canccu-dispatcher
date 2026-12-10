@@ -34,7 +34,7 @@ flow below; a session started by hand follows it too.
 ### `finish` — open the PR
 
 1. Run the repo checks, `tests/run repo` (file size and the repo's own checks); they must pass.
-   Not the full suite: CI runs it on every push (`AGENTS.md`, Tests).
+   Not the full suite: CI runs it on main, nightly and before a release, and `tests/run --pr` on a PR (`AGENTS.md`, Tests).
 2. Push the branch and open the PR (or mark the draft ready), with the body `AGENTS.md`
    prescribes.
 3. Watch CI (`gh pr checks <pr> --watch`, bounded with `timeout`). Red: fix, rerun the failing
@@ -55,9 +55,19 @@ flow below; a session started by hand follows it too.
 - `bin/canccu-monitor --self-test`;
 - `tests/leak-check.sh`.
 
-CI (`.github/workflows/ci.yml`) runs on every push: job `CI` runs the same command on the newest
-runner (then the release tarball's install smoke test); job `CI (oldstable)` runs `tests/run
---short` (a fixed set, lint included) on Debian 12, whose jq 1.6 is slow enough to need
-`CANCCU_TEST_TIMEOUT=20m` (each test file's limit; default 8m). The whole suite runs on Debian 12
-every night (`.github/workflows/nightly.yml`, which opens an issue when it is red) and before a
-release publishes (`release.yml`).
+CI (`.github/workflows/ci.yml`) splits that by event:
+
+- **A pull request**: job `CI` runs `tests/run --pr`: the lint, the leak check and the monitor's
+  self-test, the `--short` set, and the test files `--affected` picks for the PR's diff against
+  its base, at most `CANCCU_AFFECTED_MAX` (default 12) that the short set does not already run,
+  the changed test files first. Never the whole suite; it finishes in about 8 minutes, then the
+  release tarball's install smoke test. Job `CI (oldstable)` runs `tests/run --short` on Debian
+  12, whose jq 1.6 is slow enough to need `CANCCU_TEST_TIMEOUT=20m` (each test file's limit;
+  default 8m).
+- **A push to main, a merge-queue entry**: job `CI` runs the whole suite. A red run on main opens
+  an issue `Main: CI failed` (or comments on the open one) with a `Regression of: #<pr>` line
+  naming the merged PR; a person decides on it, it is not labelled ready.
+- **Every night** (`.github/workflows/nightly.yml`, which opens an issue when it is red) and
+  **before a release publishes** (`release.yml`): the whole suite on Debian 12.
+
+The required check names stay `CI` and `CI (oldstable)`.
