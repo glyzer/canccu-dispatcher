@@ -118,8 +118,8 @@ wave_no() {
   [ -n "$(wave_rows "$m" asked | awk -F '\t' -v p="$pr" '$2 == p')" ] || return 1
   ms=$(step_get "$m" title)
   if [ "$(step_get "$m" phase)" = "done" ]; then
-    for f in "$CANCCU_HOME"/steps/*; do
-      [[ ${f##*/} =~ ^[0-9]+$ ]] && [ "$(step_get "${f##*/}" phase)" != "done" ] && { ms=$(step_get "${f##*/}" title); break; }
+    for f in $(step_ids); do
+      [ "$(step_get "$f" phase)" != "done" ] && { ms=$(step_get "$f" title); break; }
     done
   fi
   deep_issue "Fix: PR #$pr was not accepted" "$ms" "The product owner did not accept PR #$pr: ${why:-no reason given}" || return 1
@@ -156,10 +156,9 @@ release_tag() {
   log "step $(step_get "$m" title): tag $2 waits for the wave accept"
 }
 release_held() {
-  local f m h x
+  local m h x
   wave_unaccepted && return 0
-  for f in "$CANCCU_HOME"/steps/*; do
-    m=${f##*/}; [[ $m =~ ^[0-9]+$ ]] || continue
+  for m in $(step_ids); do
     h=$(step_get "$m" tag_held); [ -n "$h" ] || continue
     step_set "$m" tag_held=
     for x in $h; do step_tag "$m" "${x%%:*}" "${x#*:}"; done

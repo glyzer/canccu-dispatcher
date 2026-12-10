@@ -36,9 +36,9 @@ checkpoint_summary() {
     "$(awk -F '\t' '$2 == "follow-up" { printf "- %s (PR #%s)\n", $4, $3 }' "$CANCCU_HOME/steps/$m.notes" 2>/dev/null | grep . || echo none)"
   echo "Label this issue \`accepted\` or close it to start the next step."
 }
-# health_labels_clear <K>: the health pass is finished. Its labels live on the step's issue
-# (lead_of): awaiting-accept is only ever its own; its needs-you goes unless the step has a cause
-# of its own (step_ny_clear) or it is the checkpoint waiting for checkpoint-ok.
+# health_labels_clear <K>: the health pass is finished. Its needs-you lives on the step's issue
+# (lead_of) and goes unless the step has a cause of its own (step_ny_clear) or it is the
+# checkpoint waiting for its accept.
 health_labels_clear() {
   local k=$1 m i; m=$(st_get "$k" step) i=$(lead_of "$k")
   [ -n "$i" ] || return 0
@@ -60,9 +60,9 @@ health_pr_closed() {
 }
 # waiting_checkpoints: "<issue> <m>" for each step m that waits for checkpoint-ok on its checkpoint
 waiting_checkpoints() {
-  local f m c
-  for f in "$CANCCU_HOME"/steps/*; do
-    m=${f##*/}; [[ $m =~ ^[0-9]+$ ]] && [ -f "$f" ] && [ "$(step_get "$m" phase)" = checkpoint ] || continue
+  local m c
+  for m in $(step_ids); do
+    [ "$(step_get "$m" phase)" = checkpoint ] || continue
     c=$(step_get "$m" checkpoint); [ -n "$c" ] && echo "$c $m"
   done
   return 0
@@ -124,9 +124,8 @@ close_step_epic() {
 }
 # step_holds_epic <n>: the issue is the epic of a step that is not done
 step_holds_epic() {
-  local f m
-  for f in "$CANCCU_HOME"/steps/*; do
-    m=${f##*/}; [[ $m =~ ^[0-9]+$ ]] && [ -f "$f" ] || continue
+  local m
+  for m in $(step_ids); do
     [ "$(step_get "$m" epic)" = "$1" ] && [ "$(step_get "$m" phase)" != "done" ] && return 0
   done
   return 1

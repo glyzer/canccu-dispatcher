@@ -46,5 +46,7 @@ jobs:
           mkdir -p "$CANCCU_ROOT/projects/tools/state"
           printf '%s\n' "REPO=example-user/tools" "CLONE=$RUNNER_TEMP/clone" "USER_LOGIN=octo" "REVIEWER_LOGIN=review-bot" \
             "DIGEST_HOUR_UTC=24" 'ADD_DIRS=""' > "$CANCCU_ROOT/projects/tools/config"
+          # the runner has no earlier run to compare with: without this baseline every miss would end green
+          cp tests/review-set/expected-baseline "$CANCCU_ROOT/projects/tools/review-set-baseline"
           sed "s/@NAME@/tools/g" profiles/default/rules > "$CANCCU_ROOT/projects/tools/rules"
           tests/review-set/run

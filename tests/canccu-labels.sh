@@ -36,6 +36,8 @@ ok "Type: follow-up by the user" lf has_label 5 follow-up
 ok "a checkpoint is never queued" eq "$(lf candidates)" ""
 ok "classify: Accept: po is manual" grep -q 'manual: .*Accept: po' <<<"$(lib classify_pure x "" manual-accept "" example-org/web)"
 
+ok "the plan-ready needs-you asks for accepted, not plan-ok" eq "$(grep -c 'label this issue \\`accepted\\` to approve' "$root/lib/canccu-pipeline.sh") $(grep -c 'label this issue \\`plan-ok\\`' "$root/lib/canccu-pipeline.sh")" "1 0"
+
 # ---------------------------------------------------------------- state instead of labels
 env_new labels-start
 { issue 5 ready; } | issues

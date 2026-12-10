@@ -27,9 +27,8 @@ idle_owed() {
   for k in $(managed); do
     case $(st_get "$k" phase) in accept|needs-you|stopped) echo "#$k waits ($(st_get "$k" phase))"; return 0 ;; esac
   done
-  for f in "$CANCCU_HOME"/steps/*; do
-    [[ ${f##*/} =~ ^[0-9]+$ ]] || continue
-    case $(step_get "${f##*/}" phase) in checkpoint|needs-you) echo "step $(step_get "${f##*/}" title) waits"; return 0 ;; esac
+  for f in $(step_ids); do
+    case $(step_get "$f" phase) in checkpoint|needs-you) echo "step $(step_get "$f" title) waits"; return 0 ;; esac
   done
   for f in $(wave_steps); do [ -n "$(wave_rows "$f" asked)" ] && { echo "a wave accept is open"; return 0; }; done
   [ -z "$(feed_open_keys hold-)" ] || echo "a hold is open"
@@ -38,7 +37,7 @@ idle_owed() {
 idle_waiting() {
   local f n p=""
   n=$(jqr '[.[] | select(any(.labels[]; .name == "follow-up"))] | length' <<<"${ISSUES:-[]}")
-  for f in $(printf '%s\n' "$CANCCU_HOME"/steps/* | sed 's|.*/||' | grep -x '[0-9]*' | sort -n); do p=$(step_get "$f" polish)$'\n'$p; done
+  for f in $(step_ids); do p=$(step_get "$f" polish)$'\n'$p; done
   p=$(grep -m1 . <<<"$p")
   f=$(cat "$CANCCU_HOME"/steps/*.notes 2>/dev/null | grep -c .)
   echo "${n:-0} follow-up open, $f notes${p:+, the last polish list #$p}"
@@ -47,8 +46,8 @@ idle_waiting() {
 # queue_low: a step's wave runs and no ready work is left behind it: a line, not a stop
 queue_low() {
   local f m=""
-  for f in "$CANCCU_HOME"/steps/*; do
-    [[ ${f##*/} =~ ^[0-9]+$ ]] && [ "$(step_get "${f##*/}" phase)" = running ] && [ -n "$(step_get "${f##*/}" wave)" ] && m=${f##*/}
+  for f in $(step_ids); do
+    [ "$(step_get "$f" phase)" = running ] && [ -n "$(step_get "$f" wave)" ] && m=$f
   done
   if [ -n "$(ready_left)" ]; then feed_settle queue-low "work is ready"
   elif [ -n "$m" ]; then
