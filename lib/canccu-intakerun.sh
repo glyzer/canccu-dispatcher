@@ -58,8 +58,8 @@ reap_intake() {
   [ "$(jqr .step <<<"$res")" = "$m" ] || err+="${err:+; }step must be $m"
   [ -z "$err" ] || { step_needs_you "$m" "the intake result is invalid: $(oneline 250 "$err")"; return 0; }
   (( CANCCU_DRY )) || { mkdir -p "$(intake_dir)"; printf '%s\n' "$res" > "$(intake_dir)/$m.result"; }
-  intake_file "$m" "$res" ||
-    step_needs_you "$m" "intake could not file all items (the run is filed again next pass)"
+  if intake_file "$m" "$res"; then rm -f "$(intake_dir)/$m.result"
+  else step_needs_you "$m" "intake could not file all items (the run is filed again next pass)"; fi
 }
 # intake_retry <m>: a result kept because filing it failed partway is filed again, until it
 # completes; the ledger and the markers make that safe
@@ -116,7 +116,9 @@ intake_file() {
     (( CANCCU_DRY )) || { mkdir -p "$(intake_dir)"; [ -s "$f" ] || iso "$(now)" > "$(intake_dir)/$m.read"
       grep -vxF -f <(printf '%s' "$ask") "$f" 2>/dev/null > "$f.new"; printf '%s' "$ask" >> "$f.new"; mv "$f.new" "$f"; }
     i=$(step_issue "$m")
-    [ -z "$i" ] || comment_issue "$i" "<!-- canccu-intake -->"$'\n'"**Intake** for step $(step_title "$m"): these issues are filed but not ready; they wait for you:"$'\n\n'"$lines"$'\n'"Answer in one comment: \`intake: accept 3 5, drop 4\` (\`accept all\`, \`drop all\`). Accept labels the issue \`ready\`, drop closes it."
+    local ex1 ex2 ex3; read -r ex1 ex2 ex3 < <(cut -f1 <<<"${ask%$'\n'}" | tr '\n' ' ')
+    ex1=${ex1:-1.1} ex2=${ex2:-1.2} ex3=${ex3:-1.3}
+    [ -z "$i" ] || comment_issue "$i" "<!-- canccu-intake -->"$'\n'"**Intake** for step $(step_title "$m"): these issues are filed but not ready; they wait for you:"$'\n\n'"$lines"$'\n'"Answer in one comment: \`intake: accept $ex1 $ex2, drop $ex3\` (\`accept all\`, \`drop all\`). Accept labels the issue \`ready\`, drop closes it."
     feed_open "intake-$m" po ask intake - - "$(its_url_of "$i")" "intake: $(wc -l <<<"${ask%$'\n'}") issues for step $(step_title "$m") wait for accept or drop"
   fi
   for c in $(jqr '.consumes[]?' <<<"$res"); do

@@ -75,10 +75,13 @@ ok "… the feature and the bug without a regression wait, and are not ready" \
   eq "$(grep '^issue create' "$FAKE/gh.log" | grep -c 'Item [34]')" 2
 ok "… one intake feed line, for the owner" eq "$(awk -F '\t' '$5 == "intake"' "$CANCCU_HOME/events" | grep -c .) $(awk -F '\t' '$5 == "intake" { print $3 $4 }' "$CANCCU_HOME/events")" "1 poask"
 ok "… one comment on the epic lists the two waiting items" grep -qE '^issue comment 90 .*canccu-intake.*Item 3.*Item 4' "$FAKE/gh.log"
+ok "… the example in the ask uses real ids" grep -qE '^issue comment 90 .*accept 1\.3 1\.4, drop' "$FAKE/gh.log"
+ok "… the result is removed once filed" test ! -e "$CANCCU_HOME/intake/12.result"
 ok "… the follow-up of the owner is closed, naming the new issues" grep -qE '^issue close 201 .*#900' "$FAKE/gh.log"
 ok "… another author's follow-up is not closed" not grep -q '^issue close 202' "$FAKE/gh.log"
 : > "$FAKE/gh.log"; dispatch --once
 ok "a second pass files nothing twice" eq "$(creates)" 0
+ok "… and posts no second ask comment" not grep -q "^issue comment 90 .*canccu-intake" "$FAKE/gh.log"
 
 # ---------------------------------------------------------------- the answer
 json c90.json "$(jq -nc --argjson c "$(comment 2030-11-05T13:00:00Z 'intake: accept 1.3, drop 1.4')" '{comments: [$c]}')"
