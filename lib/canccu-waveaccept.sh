@@ -49,7 +49,7 @@ extra_closes() {
 
 # wave_rows <m> <state>: its lines in that state
 wave_rows() { awk -F '\t' -v s="$2" '$6 == s' "$CANCCU_HOME/steps/$1.visible" 2>/dev/null; }
-# wave_mark <m> <from state> <to> [pr [wave]]: an empty pr or wave matches every row
+# wave_mark <m> <from state> <to> [pr [wave]]: an empty pr matches every row; a wave marks the rows of that wave and the ones before
 wave_mark() {
   (( CANCCU_DRY )) && return 0
   visible_locked "$1" _wave_rewrite "$@"
@@ -57,7 +57,7 @@ wave_mark() {
 _wave_rewrite() {
   local f="$CANCCU_HOME/steps/$1.visible"
   awk -F '\t' -v OFS='\t' -v a="$2" -v b="$3" -v p="${4:-}" -v w="${5:-}" \
-    '$6 == a && (p == "" || $2 == p) && (w == "" || $1 == w) { $6 = b } 1' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
+    '$6 == a && (p == "" || $2 == p) && (w == "" || $1 + 0 <= w + 0) { $6 = b } 1' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
 }
 wave_steps() {
   local f m
@@ -95,8 +95,8 @@ wave_ready() {
   [ "$ph" = health ] || (( w < $(step_get "$m" wave) )) || [ -n "$(step_get "$m" "w${w}_end")" ]
 }
 
-# wave_ask <m> <wave>: one `ask wave-accept` for every change listed and not yet accepted. Only
-# that wave's new rows become asked: a later wave still running keeps its rows for its own ask.
+# wave_ask <m> <wave>: one `ask wave-accept` for every change listed and not yet accepted. Rows
+# up to wave <wave> become asked: a later wave still running keeps its rows for its own ask.
 wave_ask() {
   local m=$1 t i r u="" how="\`canccu-ship --wave\`"
   t=$(step_get "$m" title) i=$(step_get "$m" checkpoint)
@@ -184,11 +184,13 @@ release_held() {
 
 # wave_accept_tick: once per pass, done steps included
 wave_accept_tick() {
-  local m w
+  local m w top
   for m in $(wave_steps); do
+    top=
     for w in $(wave_rows "$m" new | cut -f1 | sort -nu); do
-      wave_ready "$m" "$w" && { wave_ask "$m" "$w"; break; }
+      wave_ready "$m" "$w" && top=$w
     done
+    [ -z "$top" ] || wave_ask "$m" "$top"
     [ -z "$(wave_rows "$m" asked)" ] || wave_answers "$m"
   done
   release_held

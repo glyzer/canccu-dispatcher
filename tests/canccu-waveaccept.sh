@@ -97,6 +97,13 @@ json il.json "$(cat "$FAKE/issues.json")"; route 'issue list *' il.json
 lib eval 'fetch; wave_accept_tick'
 ok "asking again removes the old accepted label from the checkpoint" eq "$(grep -c '^issue edit 95 .*--remove-label accepted' "$FAKE/gh.log")" 1
 
+# at a checkpoint every wave is ready: one ask for all their rows, not one ask per wave
+wenv wave-cp-all 95
+printf '2\t72\tpkg-12-b\tLater page\topen /later\tnew\n' >> "$CANCCU_HOME/steps/12.visible"
+sed -i 's/^phase=idle/phase=checkpoint/' "$CANCCU_HOME/steps/12"
+lib wave_accept_tick; lib wave_accept_tick
+ok "a checkpoint asks once for waves 1 and 2" eq "$(asks) $(row)" "1 asked,asked"
+
 wenv wave-running; state pkg-12-b pkg=b step=12 wave=1 members=102 phase=check
 lib wave_accept_tick
 ok "a unit of the wave still open: no ask yet" eq "$(asks)" 0
