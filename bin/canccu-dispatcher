@@ -14,7 +14,7 @@
 #   canccu-dispatcher stall [--project <name>]        one line per stuck PR, CI run or silent log, each once per 3 hours
 #   canccu-dispatcher plan [--project <name>] <milestone>   a step waiting for a plan (needs-you) plans again
 #   canccu-dispatcher intake [--project <name>]       asks the next pass for an intake run on the current step, running or idle (docs/reference/intake.md)
-#   canccu-dispatcher intake [--project <name>] --accept <ids> --drop <ids>   answers the waiting intake items (<wave>.<item>, or all), for a step with no epic
+#   canccu-dispatcher intake [--project <name>] [--step <m>] --accept <ids> --drop <ids>   answers the waiting intake items (<wave>.<item>, or all), for a step with no epic
 #   canccu-dispatcher migrate-labels [--dry-run] [--project <name>]   once: the dropped labels on open items rewritten
 #   canccu-dispatcher rollback [--prefix DIR]         current back to the previous release
 #   canccu-dispatcher uninstall [--prefix DIR] [--purge-state --yes] [--force]
@@ -135,10 +135,11 @@ case $cmd in
       _cmd_die "no project '${only}'. Projects: $(canccu_profiles | tr '\n' ' ' | sed 's/ $//')"
     CANCCU_HOME=$CANCCU_ROOT/projects/$only brake_cmd "$op" ;;
   intake)
-    only="" in_accept="" in_drop=""
+    only="" in_accept="" in_drop="" in_step=""
     while [ $# -gt 0 ]; do
       case $1 in
         --project) [ $# -ge 2 ] && [ -n "$2" ] || usage; only=$2; shift ;;
+        --step) [ $# -ge 2 ] && [[ $2 =~ ^[0-9]+$ ]] || usage; in_step=$2; shift ;;
         --accept) [ $# -ge 2 ] && [ -n "$2" ] || usage; in_accept+=" ${2//,/ }"; shift ;;
         --drop) [ $# -ge 2 ] && [ -n "$2" ] || usage; in_drop+=" ${2//,/ }"; shift ;;
         *) usage ;;
@@ -154,7 +155,7 @@ case $cmd in
     . "$here/lib/canccu-common.sh"
     fetch && fetch_steps || _cmd_die "gh error reading $REPO"
     [ -n "$(current_step_ids)" ] || _cmd_die "no current step in project $only: nothing to run intake on"
-    if [ -n "$in_accept$in_drop" ]; then intake_answer_cmd "$in_accept" "$in_drop" || exit 1
+    if [ -n "$in_accept$in_drop" ]; then intake_answer_cmd "$in_accept" "$in_drop" "$in_step" || exit 1
     else intake_cmd; fi ;;
   leader)
     [ "${1:-}" = brief ] || usage; shift

@@ -32,7 +32,8 @@ the feed line closes when none is left. Each comment is read once.
 
 A step with **no epic** takes the ask on its open checkpoint, else on the newest open checkpoint
 of its milestone (answered the same way, by comment). With neither, no comment is posted: the
-feed line names the way out, the CLI below.
+feed line names the way out, the CLI below, with `--step <milestone>`. Without `--step` the CLI
+refuses (exit 1) when more than one current step has waiting items.
 
 ## Afterwards
 
@@ -52,7 +53,7 @@ step (phase `running` or `idle`), even with `INTAKE=off` or after the wave's run
 step it says so and exits non-zero. The budget, the pause and the free slots
 still apply.
 
-`canccu-dispatcher intake [--project <name>] --accept <ids> --drop <ids>` answers the waiting
-items of the current step from the shell, the same as the comment: the ids are `<wave>.<item>`
+`canccu-dispatcher intake [--project <name>] [--step <m>] --accept <ids> --drop <ids>` answers the
+waiting items of the step `<m>` (the current one with waiting items, if `--step` is left out) from the shell, the same as the comment: the ids are `<wave>.<item>`
 (space or comma separated, or `all`), `accept` labels the issue `ready`, `drop` closes it. It
 exits non-zero when no item waits or an id waits for nothing (the other ids are still applied).

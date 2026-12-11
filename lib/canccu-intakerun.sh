@@ -134,7 +134,7 @@ intake_file() {
     ex1=${ex1:-1.1} ex2=${ex2:-1.2} ex3=${ex3:-1.3}
     [ -z "$i" ] || comment_issue "$i" "<!-- canccu-intake -->"$'\n'"**Intake** for step $(step_title "$m"): these issues are filed but not ready; they wait for you:"$'\n\n'"$lines"$'\n'"Answer in one comment: \`intake: accept $ex1 $ex2, drop $ex3\` (\`accept all\`, \`drop all\`). Accept labels the issue \`ready\`, drop closes it."
     # no issue to comment on: the feed line is the only message, so it carries the way out
-    local way=""; [ -n "$i" ] || way="; no epic or checkpoint to answer on: canccu-dispatcher intake --project ${CANCCU_PROJECT:-$REPO_NAME} --accept <ids> --drop <ids>"
+    local way=""; [ -n "$i" ] || way="; no epic or checkpoint to answer on: canccu-dispatcher intake --project ${CANCCU_PROJECT:-$REPO_NAME} --step $m --accept <ids> --drop <ids>"
     feed_open "intake-$m" po ask intake - - "$(its_url_of "$i")" "intake: $(wc -l <<<"${ask%$'\n'}") issues for step $(step_title "$m") wait for accept or drop$way"
   fi
   for c in $(jqr '.consumes[]?' <<<"$res"); do
@@ -170,12 +170,18 @@ intake_apply() {
   done
 }
 
-# intake_answer_cmd "<accept ids>" "<drop ids>": canccu-dispatcher intake --accept … --drop …, for
-# a step whose epic cannot carry the answer; exit 1 when an id waits for nothing
+# intake_answer_cmd "<accept ids>" "<drop ids>" [<step>]: canccu-dispatcher intake --step <m> --accept …
+# --drop …, for a step whose epic cannot carry the answer; ids are resolved against that step's ask only.
+# Without --step it takes the one current step with waiting items, and refuses when several wait.
+# Exit 1 when none waits, the step is ambiguous, or an id waits for nothing.
 intake_answer_cmd() {
-  local m miss="" f
-  m=$(current_step_ids | while read -r x; do [ -s "$(intake_dir)/$x.ask" ] && { echo "$x"; break; }; done)
-  [ -n "$m" ] || { echo "no intake item waits for an answer" >&2; return 1; }
+  local m=${3:-} miss="" f x waiting=""
+  if [ -z "$m" ]; then
+    for x in $(current_step_ids); do [ -s "$(intake_dir)/$x.ask" ] && waiting+="${waiting:+ }$x"; done
+    [ "${waiting#* }" = "$waiting" ] || { echo "several steps wait for an answer ($waiting): name one with --step <milestone>" >&2; return 1; }
+    m=$waiting
+  fi
+  [ -n "$m" ] && [ -s "$(intake_dir)/$m.ask" ] || { echo "no intake item waits for an answer${3:+ on step $3}" >&2; return 1; }
   f="$(intake_dir)/$m.ask"
   miss="$(intake_apply "$m" accept $1) $(intake_apply "$m" drop $2)"
   [ -s "$f" ] || feed_settle "intake-$m" "answered"
