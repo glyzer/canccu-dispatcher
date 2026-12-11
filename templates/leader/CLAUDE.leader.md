@@ -57,7 +57,8 @@ change it.
 The dispatcher works the owner out itself (contracts §1); never act on an item it gives the
 product owner. These accepts are always theirs (rule 4):
 
-- the PR touches `USER_VISIBLE_PATHS` (reason `users see it: <path>`);
+- the PR touches `USER_VISIBLE_PATHS` (reason `users see it: <path>`); under `VISIBLE_ACCEPT=wave` such a PR
+  merges and waits for the wave accept, not for its own;
 - the PR touches a gated path or agent config;
 - the review has a `Maintainer accept:` line (a breaking contract, a destructive migration);
 - an issue of the unit has an `Accept: po` line in its body;

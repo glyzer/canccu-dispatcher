@@ -23,8 +23,9 @@ deep_delivered() {
   return 0
 }
 
-# cleanup_of <report>: the checklist items of its ## Cleanup section
-cleanup_of() { awk '/^## / { on = ($0 ~ /^## Cleanup/); next } /^Blocking:/ { on = 0 } on && /^([-*]|[0-9]+[.)]|  )[[:space:]]*[^[:space:]]/' <<<"$1"; }
+# cleanup_of <report>: the checklist items of its ## Cleanup section; a `- Health: nothing to do`
+# bullet is the quiet line in list form, no item
+cleanup_of() { awk '/^## / { on = ($0 ~ /^## Cleanup/); next } /^Blocking:/ { on = 0 } on && /^([-*]|[0-9]+[.)]|  )[[:space:]]*[^[:space:]]/ && tolower($0) !~ /^[-*][[:space:]]*health:[[:space:]]*nothing to do/' <<<"$1"; }
 
 # next_milestone <m>: the open milestone with the next higher leading number, or nothing
 next_milestone() {

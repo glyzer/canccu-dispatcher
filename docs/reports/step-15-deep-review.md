@@ -124,7 +124,8 @@ Gaps:
   review time, the runs API lists no `pull_request_target` run of review-gate.yml in this repo, so
   nothing yet shows that GitHub records those two fields that way for this event. If GitHub
   records the base branch instead, the rerun job finds no run, and only `gate_rerun` or a person
-  reruns the gate.
+  reruns the gate. Answered since: gate run 48072785986 (event `pull_request_target`) carries the
+  PR's `head_sha` and `head_branch` `pkg-16-deep`.
 
 Blocking:
 1. [contract] lib/canccu-merge.sh:70 — the new feed kind `part-merged` is not in the kind table of the feed contract.
@@ -132,9 +133,9 @@ Blocking:
    Fix: add the row "| `part-merged` | `info` | `-` | a merged part PR (`Part <n> of #<issue>` with `Refs`) queued its issue again |" to the table in docs/plan/contracts.md §3, next to `polish`.
 Non-blocking:
 - [test-gap] tests/canccu-merge.sh:317 — no case for the Markdown forms that `part_of` accepts (`**Part 1 of #5**`, `> Part 1 of #5`, `Refs: #5`); every part body uses plain lines.
-- [test-gap] tests/canccu-ci.sh:191 — the rerun job's runs query assumes that a `pull_request_target` run carries the PR's `head_sha` and `head_branch`. The fake `gh` takes this as given, and at review time no run on GitHub confirms it.
+- [test-gap] tests/canccu-ci.sh:191 — the rerun job's runs query assumes that a `pull_request_target` run carries the PR's `head_sha` and `head_branch`. The fake `gh` takes this as given; confirmed since by gate run 48072785986, so not carried to the follow-up.
 Pre-existing:
-- [correctness] lib/canccu-merge.sh:75 — `merged_left` releases the unit (`unit_merged`, :61) before it edits the issue's labels, and ignores a failed edit. A blip leaves the issue with `in-progress` and no unit, and no later pass retries. The new part loop (:68-70) has the same shape, and its feed line says "queued again" even when the edit failed. At the base, the same part PR took the `left` path and was stranded the same way.
+- [correctness] lib/canccu-merge.sh:75 — `merged_left` releases the unit (`unit_merged`, :61) before it edits the issue's labels, and ignores a failed edit. A blip leaves the issue with `in-progress` and no unit, and no later pass retries. Reached by: lib/canccu-merge.sh:69 (the part loop #318 added inside this step's range): the same shape, and its feed line says "queued again" even when the edit failed. At the base, the same part PR took the `left` path and was stranded the same way.
 Risk: low — the step's deep-review report
 Findings: 1 blocking, 2 non-blocking, 1 pre-existing
 Review verdict: changes 0adf1b09d15d47602e0755ced4dbd389f8dce48e

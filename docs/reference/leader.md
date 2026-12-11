@@ -27,10 +27,11 @@ it), then prints `leader kit written to <dir>; canccu-up starts the leader there
 there is never overwritten: `canccu-init: leader files exist in <dir>; remove them first`. Run as
 the leader or a run, it is refused (`LEADER` is locked) and writes nothing. The kit:
 
-- `CLAUDE.md`, from `templates/leader/CLAUDE.leader.md`: the role (the leader of one project; the
-  product owner decides scope and accepts what users see), what it may accept (a technical PR
-  after a passed review and green CI, with `LEADER_ACCEPTS=technical`; a high-risk one too with
-  `LEADER_ACCEPTS_HIGH_RISK=1`), what always goes to the product owner (contracts §1, rule 4),
+- `CLAUDE.md`, from `templates/leader/CLAUDE.leader.md`: the role (leader of one project;
+  the owner decides scope, accepts what users see), what it may accept (a technical PR
+  after a passed review, green CI, with `LEADER_ACCEPTS=technical`; a high-risk one too with
+  `LEADER_ACCEPTS_HIGH_RISK=1`), what is always the product owner's (contracts §1, rule 4),
+  the "Bugs you file" rule (`Regression of:`, `canccu-dispatcher regressions`),
   the step's deep review and polish it files (`STEP_DEEP_REVIEW`, the
   [polish issue](steps.md#deep-review-and-polish) checked, what it missed filed), the pace rule it
   owns (`PACE`, `PACE_MARGIN`, `PACE_CAP`, read with `canccu-status --pace`), its commands

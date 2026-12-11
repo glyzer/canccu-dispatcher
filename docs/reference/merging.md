@@ -67,7 +67,7 @@ PR) never parks the unit. An open issue the PR's `Closes` lines name is closed b
 later: the dispatcher waits for that (`gone_at`). One GitHub left open after `MERGE_CLOSE_MIN`
 the dispatcher closes itself, with a comment; a close that fails is tried again on the next pass,
 at most until `MERGE_WAIT_MIN`. An open issue the PR does not name, or a named one it could not
-close by then, gets `needs-you` (unless the PR is a part of it, below) with a comment, and
+close by then, gets `needs-you` and a comment, unless the PR is a part of it (below); and
 the unit is released as after any merge: `merged.log`, its worktree, branch and session id gone,
 the closed issues advanced, a package counted as merged in its step. Each such issue gets one feed
 ask of kind `needs-you`. The issue stays out of the

@@ -54,7 +54,8 @@ migrate_labels() {
   [ -n "$rows" ] || { echo "no old label on an open issue or PR"; return 0; }
   while IFS=$'\t' read -r kind n l <&3; do
     case $l in
-      plan-ok|checkpoint-ok) echo "#$n: kept $l: add \`accepted\` yourself if you still mean it"; continue ;;
+      plan-ok) echo "#$n: kept plan-ok: it still approves the plan during the compatibility release; use \`accepted\` from now on"; continue ;;
+      checkpoint-ok) echo "#$n: kept $l: add \`accepted\` yourself if you still mean it"; continue ;;
       needs-work) echo "#$n: kept needs-work: comment a line \`needs work\` if you still mean it"; continue ;;
     esac
     if [ "$kind" = pr ]; then

@@ -37,7 +37,8 @@ ones missing, with their fix
 [`templates/repo/.github/workflows/review-gate.yml`](../templates/repo/.github/workflows/review-gate.yml)
 runs [`templates/repo/.github/scripts/review-gate`](../templates/repo/.github/scripts/review-gate)
 on every PR event and every PR comment. The workflow file and the script both come from the base
-branch, never from the PR, so a PR that changes either is judged by what is already merged. The
+branch, never from the PR (for a stacked PR, the base is the PR's own base branch: the checkout
+and the script come from that branch), so a PR that changes either is judged by what is already merged. The
 workflow runs on `pull_request_target`, which GitHub reads from the default branch, and it only
 fetches the PR's commits, never checking them out or running them. So the PR that first adds the
 gate gets no `review-gate` check (merge that one yourself, before the ruleset). A PR can still add

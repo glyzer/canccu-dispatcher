@@ -313,6 +313,14 @@ ok "… logged" grep -qF '#5 needs-you: PR #50 merged but left #5 open; unit rel
 : > "$FAKE/routes"; dispatch --once
 ok "… with \`ready\` and without needs-you, the next pass starts it as a new unit" eq "$(started 5 && echo started) $(st 5 phase)" "started work"
 
+# the wave accept list gets the PR's title on this path too (it had an empty one)
+gone_env merged-left-wave 5 "$NOCLOSE" step=12 wave=1 visible=web/a.html
+mkdir -p "$CANCCU_HOME/steps"; echo title=x > "$CANCCU_HOME/steps/12"
+{ issue 5 in-progress; } | issues
+dispatch --once
+ok "a merged PR that closes nothing: the wave's list line has the PR title" \
+  eq "$(cut -f2,4 "$CANCCU_HOME/steps/12.visible")" "$(printf '50\tAdd a thing')"
+
 # #318: a merged "Part <n> of #<issue>" PR with `Refs #<issue>` queues the issue again
 PART5='{"state": "MERGED", "title": "Add a thing", "body": "Part 1 of #5\r\nRefs #5", "closingIssuesReferences": [], "headRefName": "5-thing"}'
 gone_env merged-part 5 "$PART5"
@@ -325,7 +333,7 @@ ok "… released, and its merged branch deleted on GitHub" \
   eq "$(test -e "$CANCCU_HOME/state/5" && echo state)$(test -e "$WORKERS_DIR/web-5.id" && echo sid) $(grep -c '^api -X DELETE repos/example-org/web/git/refs/heads/5-thing' "$FAKE/gh.log")" " 1"
 ok "… the feed records it" grep -qF "	-	info	part-merged	5	50	https://github.com/example-org/web/issues/5	#5: part PR #50 merged; queued again" "$CANCCU_HOME/events"
 ok "… and the feed contract lists the kind (#437)" \
-  grep -qF '| `part-merged` | `info` | `-` |' "$(dirname "$0")/../docs/plan/contracts.md"
+  grep -qE '^\| *`part-merged` *\| *`info` *\|' "$(dirname "$0")/../docs/plan/contracts.md"
 ok "… and the log" grep -qF '#5 PR #50: a part merged; #5 back to the queue' "$CANCCU_HOME/dispatch.log"
 { issue 5 ready,fast; } | issues
 : > "$FAKE/routes"; dispatch --once

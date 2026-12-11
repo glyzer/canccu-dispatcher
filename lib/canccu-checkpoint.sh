@@ -27,7 +27,7 @@ checkpoint_summary() {
     [ -n "$k" ] && printf -- '- %s (%s risk): %s · PR #%s · %s\n' "$nm" "$rk" "$(sed -E 's/([0-9]+)/#\1/g; s/ /, /g' <<<"$is")" "$pr" "$out"
   done < "$CANCCU_HOME/steps/$m.packages" 2>/dev/null
   printf '\n**Health pass:** %s\n\n**Spend:** $%s of STEP_BUDGET $%s%s\n\n' \
-    "$(case $(step_get "$m" health) in skipped) c=$(step_get "$m" cleanup); if [ -n "$c" ]; then echo "cleanup issue #$c"; else echo "nothing to do"; fi ;; closed) echo "PR #$(step_get "$m" health_pr) closed without merging" ;;
+    "$(case $(step_get "$m" health) in skipped) c=$(step_get "$m" cleanup); if [ -n "$c" ]; then echo "cleanup issue #$c"; elif [ "${STEP_DEEP_REVIEW:-1}" = 0 ]; then echo "health checklist not walked (STEP_DEEP_REVIEW=0)"; else echo "nothing to do"; fi ;; closed) echo "PR #$(step_get "$m" health_pr) closed without merging" ;;
          *) echo "PR #$(step_get "$m" health_pr)" ;; esac)" \
     "$sp" "$STEP_BUDGET" "$( (( nc > 0 )) && echo " (+$nc runs without a reported cost)")"
   deep_summary "$m"
@@ -155,8 +155,10 @@ step_stop_reason() {
 # 2 unknown (ls-remote failed or timed out: a missing tag is exit 0 with no output)
 step_tagged() {
   local t o; t=$(step_tag_name "$1") || return 1
+  [ "$(step_get "$1" tagged)" = 1 ] && return 0   # a pushed tag stays: no ls-remote on every pass
   o=$(guard 30 git -C "$CLONE" ls-remote --tags origin "refs/tags/$t" 2>/dev/null) || return 2
-  [ -n "$o" ]
+  [ -n "$o" ] || return 1
+  step_set "$1" tagged=1
 }
 # step_reopen_check <m>: a done step with new open work that is `ready` reopens itself, as at its
 # checkpoint (checkpoint_back): idle, so the planner plans it like any, and the health pass, the
@@ -168,7 +170,7 @@ step_reopen_check() {
   local m=$1 w e
   [ -n "$(step_get "$m" done_at)" ] && (( $(cur "$m" .work_open) > 0 )) || return 0
   [ -z "$(cur "$m" 'select(.checkpoint.state == "open") | .checkpoint.issue')" ] || return 0
-  w=$(step_ready_work "$m"); [ -n "$w" ] || return 0
+  w=$(step_open_work "$m" ready); [ -n "$w" ] || return 0
   step_tagged "$m" && return 0; [ $? -eq 1 ] || return 0   # tagged, or unknown: not this pass
   e=$(step_get "$m" epic)
   step_set "$m" phase=idle done_at= health= health_pr= cleanup= checkpoint_at= checkpoint_url= \
@@ -181,17 +183,11 @@ step_reopen_check() {
   log "step $(step_title "$m"): reopened for new work ($w)"
   feed - info step-reopened - - - "step $(step_title "$m"): reopened for new work ($w)" >/dev/null
 }
-# step_ready_work <m>: step_open_work's issues that carry `ready`, "#a, #b"
-step_ready_work() {
-  jqr --arg t "$(step_title "$1")" '[.[] | select((.milestone.title // null) == $t)
-    | select([.labels[].name] | (index("epic") or index("checkpoint") or index("follow-up")) | not)
-    | select([.labels[].name] | index("ready")) | "#\(.number)"] | join(", ")' <<<"$ISSUES"
-}
-
-# step_open_work <m>: its open work issues, "#a, #b"
+# step_open_work <m> [label]: its open work issues, "#a, #b"; with a label, only those that carry it
 step_open_work() {
-  jqr --arg t "$(step_title "$1")" '[.[] | select((.milestone.title // null) == $t)
-    | select([.labels[].name] | (index("epic") or index("checkpoint") or index("follow-up")) | not) | "#\(.number)"] | join(", ")' <<<"$ISSUES"
+  jqr --arg t "$(step_title "$1")" --arg l "${2:-}" '[.[] | select((.milestone.title // null) == $t)
+    | select([.labels[].name] | (index("epic") or index("checkpoint") or index("follow-up")) | not)
+    | select($l == "" or ([.labels[].name] | index($l))) | "#\(.number)"] | join(", ")' <<<"$ISSUES"
 }
 # checkpoint_back <m>: the checkpoint's "not yet, polish these first" is new work in the step
 # (#243), which must not wait for the accept it is meant to earn: the step plans it like

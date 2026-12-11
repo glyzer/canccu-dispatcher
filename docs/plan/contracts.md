@@ -70,7 +70,7 @@ Every event has one class:
 | `question` | `ask` | §1 | a run stopped with a question |
 | `needs-you` | `ask` | §1 (`po` for a step's needs-you and the brake) | a unit or a step needs a person |
 | `run-ended` | `ask` | §1 | a run ended with nothing to show |
-| `pr-needs-you` | `ask` | §1 | a PR of ours is labelled `needs-you` |
+| `pr-needs-you` | `ask` | §1 | a PR of ours is labelled `needs-you`; none for a PR waiting for its accept (`accept_ny_pr`) |
 | `idle` | `ask` | §1 | a unit sits in a phase with nothing running; unit `-`: nothing has run and nobody is asked about a unit |
 | `checkpoint` | `ask` | `po` | a step's checkpoint waits |
 | `queue-empty` | `ask` | `leader` with `LEADER=on`, else `po` | nothing runs, is ready or waits on anyone for `IDLE_ALARM_MIN`, or (text `queue low`) a step's wave has nothing ready behind it; once per spell |
@@ -84,6 +84,7 @@ Every event has one class:
 | `reply` | `info` | `leader` | a reply to a Telegram message is kept |
 | `stall` | `info` | `leader` | `watch` reports a stall (checked every 10 minutes) |
 | `polish` | `info` | `-` | a step's deep review filed its polish issue |
+| `step-reopened` | `info` | `-` | a done step with new ready work was reopened (not pushed) |
 | `part-merged` | `info` | `-` | a merged part PR (`Part <n> of #<issue>` with `Refs`) queued its issue again |
 | `closed` | `info` | `-` | see Settling below |
 
@@ -148,7 +149,7 @@ A package adds its setting with the name and default below (rule 5 of the plan a
 | `DISK_MIN_MB` | 200 | below this free space a pass starts nothing and says so | R1 | no |
 | `IDLE_ALARM_MIN` | 60 | minutes a unit may fit none of the three states of rule 1 before it writes a feed line (not `STALL_MIN`, which kills a silent run) | F1 | no |
 | `LEADER` | off | `on`: a leader runs for this project | F1 | yes |
-| `USER_VISIBLE_PATHS` | empty | grep -E on the PR's paths; a match always waits for the product owner | F1 | yes |
+| `USER_VISIBLE_PATHS` | empty | grep -E on the PR's paths; a match waits for the product owner: for its own accept with `VISIBLE_ACCEPT=pr`, for the wave accept with `wave` | F1 | yes |
 | `VISIBLE_ACCEPT` | wave | `pr` or `wave`: what users see is accepted per PR or once per wave | #433 | yes |
 | `PREVIEW_CMD` | empty | per repo: the command that writes the before and after captures | N1 | no |
 | `NOTIFY_CONTENT` | full | `full` or `link` | N1 | yes |
@@ -160,7 +161,7 @@ A package adds its setting with the name and default below (rule 5 of the plan a
 | `BRAKE_WINDOW` | 20 | merged PRs the review measurement and the brake's escaped-defect trigger count over | L1 | yes |
 | `WORKER_WATCHES_CI` | 1 | 0: workers stop at "PR ready" and the dispatcher watches CI | P2 | no |
 | `NOTIFY` | github | `github`, `telegram`, both, or `off` | 0.3 | yes |
-| `NOTIFY_KINDS` | `accept plan question needs-you checkpoint step-done` | the feed kinds pushed to the product owner; class `interrupt` is always pushed whatever this list says; `pr-needs-you` and `run-ended` count as `needs-you`; `idle` and `hold` are off unless named, and `idle` is never pushed while the unit has an open item | 0.3 | no |
+| `NOTIFY_KINDS` | `accept plan question needs-you checkpoint step-done wave-accept queue-empty` | the feed kinds pushed to the product owner; class `interrupt` is always pushed whatever this list says; `pr-needs-you` and `run-ended` count as `needs-you`; `idle` and `hold` are off unless named, and `idle` is never pushed while the unit has an open item | 0.3 | no |
 | `NOTIFY_BATCH_MIN` | 10 | items that come within this many minutes go as one message; 0 sends each at once | 0.3 | no |
 | `NOTIFY_MAX_PER_DAY` | 12 | pushed messages above this go to the digest; `interrupt` is never capped | 0.3 | no |
 | `NOTIFY_REMIND_H` | 0 | an item open longer than this many hours is listed again in the next digest, never as a message of its own; 0: none | 0.3 | no |

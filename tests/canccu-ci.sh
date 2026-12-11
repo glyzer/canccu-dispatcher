@@ -36,10 +36,14 @@ ok "every job names its own permissions" eq "${noperm# }" ""
 ok "no workflow reads a secret but the review set's API key" eq "$(grep -l 'secrets\.' $workflows)" "$W/review-set.yml"
 ok "the review set reads that one secret, ANTHROPIC_API_KEY, and writes nothing" eq "$(grep -ho 'secrets\.[A-Z_]*' $W/review-set.yml | sort -u | tr '\n' ' ') $(grep -c ': write' $W/review-set.yml)" "secrets.ANTHROPIC_API_KEY  0"
 ok "the review set runs on main's push of the prompt files and by hand, no pull request" eq "$(grep -cE '^  (push|workflow_dispatch):|pull_request' $W/review-set.yml)" 2
-ok "the review set starts from the committed baseline: every defect case found" eq "$(grep -c 'expected-baseline.*review-set-baseline' $W/review-set.yml) $(for c in tests/review-set/defect-*; do grep -c "${c##*/}" tests/review-set/expected-baseline; done | tr -d '\n')" "1 111111"
+ok "the review set starts from the committed baseline" eq "$(grep -c 'expected-baseline.*review-set-baseline' $W/review-set.yml)" 1
 ok "the review set installs an exact version of the reviewer CLI" grep -qE 'npm install -g @anthropic-ai/claude-code@[0-9]+\.[0-9]+\.[0-9]+( |$)' $W/review-set.yml
 ok "… and says why: the run compares misses against the baseline's 6th field" grep -qF "baseline's 6th field" $W/review-set.yml
-ok "the committed baseline has 6 fields, its 6th every defect case" eq "$(read -r _ _ _ _ _ f < tests/review-set/expected-baseline; for c in tests/review-set/defect-*; do case ",$f," in *",${c##*/},"*) printf 1;; esac; done)" "111111"
+# the layout tests/review-set/run reads (`read -r _ _ _ _ _ bfound`): time, sha, model, effort, the blocked count, then the found cases, comma-separated, and nothing after
+bl=$(cat tests/review-set/expected-baseline)
+want=$(for c in tests/review-set/defect-*; do printf '%s,' "${c##*/}"; done)
+ok "the committed baseline has the 6 fields run reads: the time, the blocked count, every defect case once" \
+  eq "$(read -r t _ _ _ n f x <<<"$bl"; [[ $t =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]+Z$ && $n =~ ^[0-9]+$ && -z $x ]] && echo "$f," | tr ',' '\n' | sort | tr '\n' ',')" "$(echo "$want" | tr ',' '\n' | sort | tr '\n' ',')"
 
 # ---------------------------------------------------------------- CI
 

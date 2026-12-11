@@ -95,7 +95,7 @@ for n in $(managed); do
                if [ "$(need_owner "$n" "$(ny_item_kind "$n")")" = leader ]; then lwaiting+="  $l"; else waiting+=$l; fi ;;
     limited) waiting+="  #$n · usage limit; resumes after the back-off"$'\n' ;;
     retry) waiting+="  #$n · the worker stopped ($(st_get "$n" retry_status)); a fresh run starts when a slot is free"$'\n' ;;
-    waiting) waiting+="  #$n · waits: $(st_get "$n" reason) (resumes once \`blocked\` goes)"$'\n' ;;
+    waiting) waiting+="  #$n · waits: $(st_get "$n" reason) (resumes once its named blockers close)"$'\n' ;;
     stopped) waiting+="  #$n · stopped by canccu-stop; canccu-run $n continues it"$'\n' ;;
   esac
 done
