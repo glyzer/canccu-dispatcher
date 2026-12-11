@@ -32,7 +32,7 @@ found` (it names a process left on an older release).
 ## The old labels
 
 From this release the dispatcher uses four labels, `ready`, `needs-you`, `accepted` and
-`security`; the rest are its state or body lines ([`reference/commands.md`](reference/commands.md#labels)).
+`security`; the rest are its state or body lines ([`reference/labels.md`](reference/labels.md#labels)).
 The old ones (`in-progress`,
 `awaiting-accept`, `follow-up`, `dispatcher-claim`, `plan-ok`, `checkpoint-ok`, `manual-accept`,
 `needs-work`, `checkpoint`, `epic`, `blocked`, `fast`) are still read for one release. Upgrade every host before you migrate: an older

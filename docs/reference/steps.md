@@ -31,7 +31,8 @@ milestone starts too, once nothing of the current one is left to build, no check
 is open and the next one has a `ready` issue; the step field `ahead` names the step it passed, and
 both stay current. A step with an open `checkpoint` issue is never passed.
 
-At most `LOOKAHEAD_WAVES` waves wait behind the one being planned. When a unit has waited on the
+At most `LOOKAHEAD_WAVES` waves wait behind the one being planned, counted per track (the main
+track shares one count; a Parallel tracks step has its own). When a unit has waited on the
 product owner for longer than its wave took to build (step fields `w<n>_start`, `w<n>_end`), no
 further wave is planned past it, and the feed gets one `hold` line (`hold-lookahead`).
 

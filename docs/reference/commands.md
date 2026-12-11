@@ -1,7 +1,8 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
-# Commands, labels and whose PRs
+# Roles and commands
 
-Part of the reference; the index is [`README.md`](README.md).
+Part of the reference; the index is [`README.md`](README.md). The labels and whose PRs the
+dispatcher acts on are in [`labels.md`](labels.md).
 
 ## Roles
 
@@ -45,6 +46,7 @@ Every command but `canccu-init` and `canccu-dispatcher` takes `--project <name>`
 | `canccu-dispatcher config set [--project <name> \| --global] KEY=VALUE [--why <text>]` | Checks one setting and writes it to the file it belongs in, with a history line (below) |
 | `canccu-dispatcher config unset [--project <name> \| --global] KEY [--why <text>]` | Removes that file's line for one setting, with a history line (below) |
 | `canccu-dispatcher brake [release] [--project <name>]` | The review brake's state: `brake: on since <time> (<trigger>)` or `brake: off`. `release`, the product owner's only (the leader and runs are refused, exit 3), removes it ([`review-depth.md`](review-depth.md#the-review-brake)) |
+| `canccu-dispatcher intake [--project <name>]` | Asks the next pass for an intake run on the current step, in phase `running` or `idle` (refused in another phase: `no current step is running or idle (phase <phase>)`), even with `INTAKE=off` or after the wave's run ([`intake.md`](intake.md)) |
 | `canccu-dispatcher leader brief [--project <name>]` | The leader's first command, read only: the `canccu-status` header lines; `open for the leader:` and `open for the product owner:`, each owner's open feed lines; `next:` the current step lines and the next 5 runnable issues; `actions (last 10):` the last lines of `actions.log` ([`leader.md`](leader.md#the-leaders-brief)) |
 | `canccu-dispatcher wait [--project <name>] [--owner po\|leader] [--ack <id>] [--timeout <s>]` | Blocks until the feed has a line with an id above `--ack` (default: with `--owner leader` the leader's stored acknowledgement, else the last id at start) for that owner, prints it and exits 0; exits 3 when the heartbeat is 10 minutes old, or when `--timeout <s>` passed with no line, each with its line ([`leader.md`](leader.md#the-feed)) |
 | `canccu-dispatcher watch [--project <name>] [--settle <sec>] [--match <regex>] [--file <path>]...` | Prints the next log line the leader acts on, `--file` line or stall line; exit 3 on a stale heartbeat ([`lead-tools.md`](lead-tools.md#watch)) |
@@ -102,40 +104,3 @@ canccu-dispatcher config unset --project web CAP       # back to the global or d
 or the first line of the refusal or error (`exit <status>` when there is none); a failed write
 never fails the command ([`state.md`](state.md#a-projects-dir)). A `--global` config write goes
 to every project's log.
-
-## Labels
-
-The dispatcher creates any that are missing (`canccu-init` does too):
-
-| Label | On | Means |
-|---|---|---|
-| `ready` | issue | You agreed the spec: the dispatcher may start it. It goes when a worker starts. Remove it to hold an issue |
-| `needs-you` | issue, PR | Waits for you: the latest comments say why. A PR that waits for your accept has it too |
-| `accepted` | PR, issue | Your accept of a PR (or its issue), of a plan-tier plan (on the issue, while it waits) and of a step's checkpoint. The newest such label event must be by `USER_LOGIN` |
-| `security` | issue | The issue of a pre-existing `security` review finding ([`findings.md`](findings.md)) |
-
-The rest is state (`canccu-status`) or a line:
-
-| Line | Where | Means |
-|---|---|---|
-| `Type: epic`, `Type: checkpoint`, `Type: follow-up` | issue body | What the issue is; none is ever started as work. Counts only on an issue by `USER_LOGIN` |
-| `Accept: po` | issue body | This issue's PR waits for the product owner's accept |
-| `Blocked by: #n` | issue body | Held until #n closes (a GitHub blocked-by link does the same) |
-| `needs work` | your comment on the issue or PR, alone on its line | Resume the worker with your comments since the verdict or accept request |
-
-An issue with no milestone runs alone, in the fast lane. Labels of earlier releases:
-[`../upgrading.md`](../upgrading.md#the-old-labels).
-
-Every comment the dispatcher posts as you carries `<!-- canccu-dispatch -->`, so it never takes
-its own comments for yours. Reviews posted as `REVIEWER_LOGIN` do not: their verdict must stay the
-last line.
-
-## Whose PRs
-
-The dispatcher acts only on **our** PRs: from a branch in `REPO` (not a fork), authored by
-`USER_LOGIN`, on the branch the worker prompt names (`<n>-<slug>`; `issue-<n>-…` counts too),
-closing an issue the dispatcher manages. An open PR of ours that closes a `ready` issue
-it does not manage yet is adopted. Every other open PR is listed by `canccu-status` and
-`--dry-run` as "not ours" with the reason, and is never reviewed, merged or commented on:
-`canccu-review` and `canccu-ship` refuse it, and `canccu-classify` prints `manual: not ours: …`.
-When several of our PRs close an issue, the newest counts.

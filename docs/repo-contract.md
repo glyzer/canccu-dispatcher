@@ -25,7 +25,7 @@ licence (`templates/LICENSE`): copy it freely, it does not bring the AGPL into y
    checks must also run on `merge_group`, which the gate does. Allow auto-merge (Settings →
    General) if your plan offers it; without it the dispatcher merges directly, under the same pins.
 
-`canccu-init` creates the dispatcher's labels ([`reference/commands.md`](reference/commands.md));
+`canccu-init` creates the dispatcher's labels ([`reference/labels.md`](reference/labels.md));
 on a public repo it also makes the Actions event policy below; it never changes rulesets,
 secrets, variables or collaborators. `canccu-init --check <name>`
 reads each of these pieces, and the sections of `CLAUDE.md` and `AGENTS.md` below, and names the
@@ -38,8 +38,8 @@ ones missing, with their fix
 runs [`templates/repo/.github/scripts/review-gate`](../templates/repo/.github/scripts/review-gate)
 on every PR event and every PR comment. The workflow file and the script both come from the base
 branch, never from the PR (for a stacked PR, the base is the PR's own base branch: the checkout
-and the script come from that branch), so a PR that changes either is judged by what is already merged. The
-workflow runs on `pull_request_target`, which GitHub reads from the default branch, and it only
+and the script come from that branch), so a PR that changes either is judged by what is already
+merged. The workflow runs on `pull_request_target`, which GitHub reads from the default branch, and it only
 fetches the PR's commits, never checking them out or running them. So the PR that first adds the
 gate gets no `review-gate` check (merge that one yourself, before the ruleset). A PR can still add
 another workflow with a job of that name: read every change under `.github/` before you accept it.

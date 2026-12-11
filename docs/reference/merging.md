@@ -96,7 +96,7 @@ applies:
    its issue); with neither, the issue its branch `<n>-…` names: that finds and reviews the PR,
    but a PR that names no issue (no `Closes`, no `Plan for`) is always manual, whatever its
    branch;
-3. a PR that is not ours ([`commands.md`](commands.md));
+3. a PR that is not ours ([`labels.md`](labels.md#whose-prs));
 4. 3000 or more changed files (the files API lists no more);
 5. a plan-tier PR (`docs/plans/issue-<n>.md` in the diff, or `Tier: plan`) before `accepted`;
    after `accepted`, a PR that does not close exactly the unit's issues (the build must close them);

@@ -62,13 +62,13 @@ CI (`.github/workflows/ci.yml`) splits that by event:
   self-test, the `--short` set, and the test files `--affected` picks for the PR's diff against
   its base, at most `CANCCU_AFFECTED_MAX` (default 12) that the short set does not already run,
   the changed test files first. Never the whole suite; it finishes in about 8 minutes, then the
-  release tarball's install smoke test. Job `CI` is limited to 20 minutes here. Job `CI (oldstable)` runs `tests/run --short` on Debian
-  12, whose jq 1.6 is slow enough to need `CANCCU_TEST_TIMEOUT=20m` (each test file's limit;
+  release tarball's install smoke test. Job `CI` is limited to 20 minutes here. Job `CI (oldstable)`
+  runs `tests/run --short` on Debian 12, whose jq 1.6 is slow enough to need `CANCCU_TEST_TIMEOUT=20m` (each test file's limit;
   default 8m).
-- **A push to main, a merge-queue entry**: job `CI` runs the whole suite (17 to 20+ minutes), limited to
-  45 minutes. A failed run on main opens
-  an issue `Main: CI failed` (or comments on the open one) with a `Regression of: #<pr>` line
-  naming the merged PR; a person decides on it, it is not labelled ready. A run that was cancelled or timed out files nothing: it logs a line.
+- **A push to main, a merge-queue entry**: job `CI` runs the whole suite (17 to 20+ minutes),
+  limited to 45 minutes. A failed run on main opens an issue `Main: CI failed` (or comments on the
+  open one) with a `Regression of: #<pr>` line naming the merged PR; a person decides on it, it is
+  not labelled ready. A run that was cancelled or timed out files nothing: it logs a line.
 - **Every night** (`.github/workflows/nightly.yml`, which opens an issue when it is red) and
   **before a release publishes** (`release.yml`): the whole suite on Debian 12.
 

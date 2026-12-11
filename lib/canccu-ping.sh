@@ -75,7 +75,7 @@ ping_states() {
   echo END
 }
 
-# ping_cp_waits <issue> <m>: 0 when step m's checkpoint is open and not answered: no checkpoint-ok,
+# ping_cp_waits <issue> <m>: 0 when step m's checkpoint is open and not answered: no `accepted` label,
 # or one checkpoint_tick ignores (not USER_LOGIN's, or before the summary: label_by_user, its own
 # rule); 1 when it is closed, gone or answered; 2 on a read error. Open and labels come from the
 # checkpoint list checkpoint_tick reads (every checkpoint, not only the newest open issues), else
