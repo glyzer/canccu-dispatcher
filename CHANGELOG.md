@@ -6,70 +6,105 @@ Every release of canccu-dispatcher, newest first. The version is in `VERSION`;
 
 ## Unreleased
 
-- CI split (#459): on a pull request, job `CI` runs `tests/run --pr` (lint, the leak check, the
-  monitor's self-test, the `--short` set and the test files the PR's diff affects, at most
-  `CANCCU_AFFECTED_MAX`, default 12, of them), not the whole suite, which took 16 to 17 of its 20
-  minutes. A push to main and the merge queue still run the whole suite; a red main run opens an
-  issue `Main: CI failed` (or comments on the open one) with a `Regression of: #<pr>` line, for a
-  person to decide on. Nightly and release keep the whole suite; the check names are unchanged.
-- A budget stop with pushed commits but no PR counts as progress (#442): the unit's branch moving
-  on origin continues the run, told to open the PR (draft is fine) first; a package's prompt asks
-  for a draft PR after its first pushed task. A branch that did not move is still `needs-you`.
+## [1.1.0] — 2026-12-11
+
+Release 1.1: steps 13 to 16 (gate and stop fixes, follow-up cleanup, steps and merging fixes,
+autonomy and waves) and the Parallel tracks step.
+
+**Upgrade:**
+
+- **Four labels** (#435): `ready`, `needs-you`, `accepted`, `security`. `in-progress`,
+  `awaiting-accept`, `follow-up` and `dispatcher-claim` are state; `plan-ok` and `checkpoint-ok`
+  are `accepted`; `manual-accept` is an `Accept: po` body line; `epic` and `checkpoint` are
+  `Type:` lines; `blocked` is a `Blocked by: #n` line; `needs-work` is a `needs work` comment; the
+  fast lane is no milestone. Old labels are read for this one release and never written. Upgrade
+  every host first, then run `canccu-dispatcher migrate-labels`
+  ([`docs/upgrading.md`](docs/upgrading.md#the-old-labels)).
+- **The review gate's event policy.** `review-gate` runs on `pull_request_target` (#410), so its
+  workflow file, like its script, is never the PR's copy. On a public repo `canccu-init` sets the
+  Actions event policy for that workflow (`pull_request_target`, `issue_comment`, `merge_group`),
+  or prints the command for an admin; `canccu-init --check` fails when it is missing. Copy
+  `.github/workflows/review-gate.yml` and `.github/scripts/review-gate` from
+  `templates/repo/.github/` again to get the new gate in your repo. The PR that makes the change
+  gets no `review-gate` check: merge it with a ruleset bypass. A PR already open gets its first
+  run of the new gate on its next push or body edit.
+- New settings and changed defaults (a key you left commented out takes the new default):
+  - `VISIBLE_ACCEPT` (new, default `wave`, locked, #433): a step's user-visible PRs merge without
+    a per-PR accept and are listed in one `ask wave-accept`; `VISIBLE_ACCEPT=pr` keeps the 1.0
+    rules.
+  - `NOTIFY_KINDS` now defaults to `accept plan question needs-you checkpoint step-done
+    wave-accept queue-empty`: add `wave-accept` and `queue-empty` to a value you set yourself.
+  - `IDLE_ALARM_MIN` (default `60`, #430): minutes without a move before an `idle` or
+    `queue-empty` line.
+  - `LOOKAHEAD_WAVES` (default `1`, locked, #434): `0` keeps the old waits.
+  - `REVIEW_BRAKE` (default `auto`, locked, #451): `off` never lets the escaped-defect trigger
+    engage the review brake.
+  - `INTAKE` (default `on`), `INTAKE_MODEL` (`opus`), `BUDGET_INTAKE` (`60 10 30`),
+    `INTAKE_READY_MAX` (`5`) and `INTAKE_ISSUES_MAX` (`8`) (#471): `INTAKE=off` keeps the intake
+    run to `canccu-dispatcher intake`.
+  - `LEADER_MODEL` (empty: the account's default): both host profiles set `claude-sonnet-5-5`;
+    `hosts/max.conf` also sets `MERGE_MODEL=claude-sonnet-5-5`. A host that sets its own keeps it.
+  - `BUDGET_HEALTH`, `HEALTH_MODEL` and `HEALTH_EFFORT` are deprecated (#431).
+  - `CANCCU_AFFECTED_MAX` (default `12`, an environment variable, #459): the most test files
+    `tests/run --pr` adds to the short set on a pull request.
+- The state format stays `5`: no migration.
+- Going back to 1.0.0: run `canccu-dispatcher rollback` in
+  [the sequence](docs/upgrading.md#going-back); the state needs no change. 1.0.0 reads only the
+  old labels, so add back by hand the ones `migrate-labels` removed (keep its list), and it
+  ignores the new keys.
+
+**New:**
+
+- What users see is accepted once per wave (#433): a step's user-visible PRs are listed in one
+  `ask wave-accept`, answered with `canccu-ship --wave` or the checkpoint's `accepted` label; no
+  step tag is made before. `hosts/` and extra `Closes` lines become leader accepts.
+- The next wave builds while the current one waits on accepts, CI or the gate, in the same
+  milestone or the next one (#434). A step with an open checkpoint is never passed.
+- An idle project says so (#430): a `queue-empty` feed line when nothing runs, is ready or waits
+  on anyone for `IDLE_ALARM_MIN`, a `queue low` line when a step's wave has nothing ready behind
+  it, an `idle` line for a unit nobody is asked about, and `idle since` in `canccu-status`.
+- Auto-intake (#471, [`docs/reference/intake.md`](docs/reference/intake.md)): on `queue low`, one
+  read-only intake run drafts the next issues. Only low-risk technical fixes with evidence become
+  `ready`; the rest are filed and listed in one comment on the step's epic and one `intake` line.
+- Less work per step (#431). The health pass (`pkg-<m>-health`, its PR and review) and the review
+  of the deep review's report PR are gone. The report is an issue comment, the deep review walks
+  the health checklist and its items become one cleanup issue in the next wave. With
+  `STEP_DEEP_REVIEW=0` the checklist is not walked. With `WAVE_ROLLING=1` the planner runs again
+  inside a wave only for issues added since its last run.
 - A done step with new `ready` work reopens itself instead of stopping (#440): it plans the work,
   and its deep review covers only the new range. A step with its tag pushed still stops
   (`needs-you`: use a new milestone); not-ready work is no stop.
-- **Four labels** (#435): `ready`, `needs-you`, `accepted`, `security`. `in-progress`,
-  `awaiting-accept`, `follow-up` and `dispatcher-claim` are state; `plan-ok` and `checkpoint-ok`
-  are `accepted`; `manual-accept` is an `Accept: po` body line; `epic` and `checkpoint` are `Type:`
-  lines; `blocked` is a `Blocked by: #n` line; `needs-work` is a `needs work` comment; the fast
-  lane is no milestone. Old labels are read for one release and never written. Upgrade every host,
-  then run `canccu-dispatcher migrate-labels` ([`docs/upgrading.md`](docs/upgrading.md#the-old-labels)).
-- An idle project says so (#430): a `queue-empty` feed line when nothing runs, is ready or waits on
-  anyone for `IDLE_ALARM_MIN`, a `queue low` line when a step's wave has nothing ready behind it, an
-  `idle` line for a unit nobody is asked about, and `idle since` in `canccu-status`.
-- What users see is accepted once per wave (#433). New: `VISIBLE_ACCEPT`, default `wave`: a step's
-  user-visible PRs merge without a per-PR accept and are listed in one `ask wave-accept`, answered
-  with `canccu-ship --wave` or the checkpoint's `accepted` label; no step tag is made before.
-  `hosts/` and extra `Closes` lines become leader accepts. `VISIBLE_ACCEPT=pr` keeps the old rules.
-- The next wave builds while the current one waits on accepts, CI or the gate, in the same
-  milestone or the next one (#434). New: `LOOKAHEAD_WAVES`, default `1`; `0` keeps the old waits.
-  A step with an open checkpoint is never passed.
-- Less work per step (#431). Two runs per step are gone: the health pass (`pkg-<m>-health`, its PR
-  and that PR's review) and the review of the deep review's report PR, which is no longer opened.
-  The report is an issue comment, the health checklist is walked by the deep review and its items
-  become one cleanup issue in the next wave. With `STEP_DEEP_REVIEW=0` the checklist is not walked.
-  `BUDGET_HEALTH`, `HEALTH_MODEL` and `HEALTH_EFFORT` are deprecated. With `WAVE_ROLLING=1` the
-  planner runs again inside a wave only for issues added since its last run.
-- `review-gate` runs on `pull_request_target`, so its workflow file, like its script, is never the
-  PR's copy (#410). Copy `.github/workflows/review-gate.yml` from `templates/repo/.github/` again to
-  get it in your repo, and then:
-  - in a public repo, first allow the event (Settings → Actions → Policies, for that workflow file:
-    `pull_request_target`, `issue_comment`, `merge_group`), or the check never reports;
-  - the PR that makes the change gets no `review-gate` check: merge it with a ruleset bypass;
-  - a PR already open gets its first run of the new gate on its next push or body edit.
-- A failed read of an issue's blockers no longer releases a step package's held issues to the
-  planner: the package is `blocked` and no planner starts in that pass (#312).
+- A budget stop with pushed commits but no PR counts as progress (#442): the unit's branch moving
+  on origin continues the run, told to open the PR (draft is fine) first; a package's prompt asks
+  for a draft PR after its first pushed task. A branch that did not move is still `needs-you`.
+- The review brake counts recurring findings as no escaped defect (#451, #468): a `Recurring
+  finding:` PR with a `Regression of:` line is not counted. `canccu-dispatcher regressions` lists
+  what the brake counts.
 - A merged `Part <n> of #<issue>` PR with `Refs #<issue>` queues the issue again (`ready`) instead
   of `needs-you`; the feed gets a `part-merged` line (#318).
-- The `review-gate` job has no concurrency group, so a body edit or a verdict's rerun no longer
-  leaves `cancelled` as the newest result of a head (#417). Copy
-  `.github/workflows/review-gate.yml` from `templates/repo/.github/` again to get it in your repo.
-- `review-gate` runs the base branch's copy of its script, so a PR cannot rewrite the script that
-  judges it (#405). Copy `.github/workflows/review-gate.yml` from `templates/repo/.github/` again to
-  get it in your repo.
-- `review-gate` passes a head that only adds clean merges of the base branch to a passed one, so
-  an accept carried over a merge of main can merge (#396). Copy both gate files from
-  `templates/repo/.github/` again to get it in your repo.
 - Cost report (#390): `canccu-status --costs` ends with the cost per merged unit by run type, with
   reviews split by mode (`full`, `light`, `fix-check`; a review's spend line now has `mode=`, an
   old one counts as `full`) and the leader's cost per day from its transcripts.
-- A merge run on a Max host runs on Sonnet: `hosts/max.conf` sets `MERGE_MODEL=claude-sonnet-5-5`
-  (#389, review M7). A host that sets its own `MERGE_MODEL` keeps it.
-- New setting `LEADER_MODEL` (empty: the account's default): `canccu-up` starts the leader with
-  `--model`. Both host profiles set `claude-sonnet-5-5`; the leader kit says to ask for Opus on a
-  release (#389, review L5).
-- A cancelled `review-gate` run on an accepted head is rerun again: `gate_rerun` picks the newest run
-  by run id, as GitHub does, not by completion time (#388).
+- CI split (#459): on a pull request, job `CI` runs `tests/run --pr` (lint, the leak check, the
+  monitor's self-test, the `--short` set and the test files the PR's diff affects, at most
+  `CANCCU_AFFECTED_MAX` of them), not the whole suite. A push to main and the merge queue still
+  run the whole suite, limited to 45 minutes; a red main run opens an issue `Main: CI failed` (or
+  comments on the open one) with a `Regression of: #<pr>` line, for a person to decide on.
+  Nightly and release keep the whole suite; the check names are unchanged.
+- `LEADER_MODEL`: `canccu-up` starts the leader with `--model`; the leader kit says to ask for
+  Opus on a release (#389).
+
+**Fixed:**
+
+- A failed read of an issue's blockers no longer releases a step package's held issues to the
+  planner: the package is `blocked` and no planner starts in that pass (#312).
+- `review-gate`: it has no concurrency group, so a body edit or a verdict's rerun no longer leaves
+  `cancelled` as the newest result of a head (#417); it runs the base branch's copy of its script
+  (#405); it passes a head that only adds clean merges of the base branch to a passed one, so an
+  accept carried over a merge of main can merge (#396); a cancelled run on an accepted head is
+  rerun again, `gate_rerun` picking the newest run by run id, as GitHub does (#388).
+- A stray `dispatcher-claim` label is ignored and logged, and a continue run no longer lists the
+  remote for a unit with a PR (#468).
 
 ## [1.0.0] — 2026-12-02
 
