@@ -63,8 +63,8 @@ CI (`.github/workflows/ci.yml`) splits that by event:
   its base, at most `CANCCU_AFFECTED_MAX` (default 12) that the short set does not already run,
   the changed test files first. Never the whole suite; it finishes in about 8 minutes, then the
   release tarball's install smoke test. Job `CI` is limited to 20 minutes here. Job `CI (oldstable)`
-  runs `tests/run --short` on Debian 12, whose jq 1.6 is slow enough to need `CANCCU_TEST_TIMEOUT=20m` (each test file's limit;
-  default 8m).
+  runs `tests/run --short` on Debian 12, whose jq 1.6 is slow enough to need
+  `CANCCU_TEST_TIMEOUT=20m` (each test file's limit; default 8m).
 - **A push to main, a merge-queue entry**: job `CI` runs the whole suite (17 to 20+ minutes),
   limited to 45 minutes. A failed run on main opens an issue `Main: CI failed` (or comments on the
   open one) with a `Regression of: #<pr>` line naming the merged PR; a person decides on it, it is
