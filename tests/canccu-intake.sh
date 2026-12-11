@@ -144,6 +144,19 @@ echo 2 > "$CANCCU_HOME/intake/12.wave"
 lib intake_file 12 "$(result "$(item 2 feature product normal '')")" >/dev/null
 ok "a later run appends to the ask, the earlier entries stay" eq "$(cut -f1 "$CANCCU_HOME/intake/12.ask" | tr '\n' ' ')" "1.3 1.4 2.2 "
 
+# ---------------------------------------------------------------- the step number is the milestone's
+# step "17 Follow-ups and intake" is milestone 20: the result's `step` is 20, never 17 or the fixed example's 12
+ienv number
+ms 20 "17 Follow-ups and intake" | jq -s . > "$FAKE/ms.json"
+P=$(lib eval 'MILESTONES=$(cat '"$FAKE"'/ms.json); intake_prompt 20')
+ok "prompt: the example carries the step's own milestone number" grep -qF '"step":20,' <<<"$P"
+ok "prompt: … not the fixed example's number" not grep -qF '"step":12,' <<<"$P"
+ok "prompt: it says step is the milestone number, not the title's" grep -qF '"step" is 20, the milestone number, not the number in the title' <<<"$P"
+ienv wrongstep
+last_msg=$(result "$(item 1 fix technical low 'cmd shows the bug')" | jq -c '.step = 17')
+lib eval "run_msg() { echo '$last_msg'; }; step_get() { [ \"\$2\" = intake_started ] && echo 1; }; step_needs_you() { echo \"\$2\"; }; run_alive() { return 1; }; run_exit() { echo 'done|'; }; stat() { echo 9; }; : > \"\$WORKERS_DIR/web-intake-12.last\"; reap_intake 12" > "$FAKE/reap.out"
+ok "error: names the milestone and the number returned" grep -qF 'step must be 12 (milestone), not 17' "$FAKE/reap.out"
+
 # ---------------------------------------------------------------- the pure rules
 json pr55.json '{"state":"MERGED"}'; route 'pr view 55 *' pr55.json
 ok "a bug's regression PR counts when merged" lib intake_pr_merged 55
