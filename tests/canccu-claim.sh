@@ -149,6 +149,12 @@ dispatch --once
 ok "claim: a lower issue with the label but no marker or claim title is ignored, and logged" \
   eq "$(dlog 'claim: #7 has dispatcher-claim but is not a claim; ignored') $(grep -E '^(issue|state)=' "$CANCCU_HOME/claim" | tr '\n' ' ')" "1 issue=99 state=ours "
 
+# without canccu-runs.sh (no warn_once) the stray label is still logged
+env_new claim-stray-nowarn
+lib eval '. "$root/lib/canccu-claim.sh"; unset -f warn_once; log() { echo "LOG $*"; }
+  ghj() { echo "[{\"number\":7,\"title\":\"Notes\",\"body\":\"x\"}]"; }; claim_list example-org/web octo' > "$E/nowarn"
+ok "claim: the stray label is logged without canccu-runs.sh" grep -qF 'LOG claim: #7 has dispatcher-claim but is not a claim; ignored' "$E/nowarn"
+
 env_new claim-takeover-ours
 dispatch --take-over
 ok "take-over: our own claim: said so, written again" eq "$(grep -c 'this host holds #99' "$E/out") $(edits)" "1 1"

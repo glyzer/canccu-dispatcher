@@ -135,6 +135,10 @@ cenv cont-ready-line run_head="$HA"
 last 5 'stopped: turn budget 250' 'Left: docs.'
 dispatch --once
 ok "a single issue's continuation: mark the PR ready when done" eq "$(grep -cF 'Mark the PR ready when done.' <<<"$(wlast)")" 1
+cenv cont-ready-handoff run_head="$HA"
+last 5 'stopped: turn budget 250' 'Left: docs; then mark the PR ready.'
+dispatch --once
+ok "… a handoff that says 'mark the PR ready' does not drop the line" eq "$(grep -cF 'Mark the PR ready when done.' <<<"$(wlast)")" 1
 cenv cont-ready-pkg run_head="$HA" pkg=a members=5
 last 5 'stopped: turn budget 250' 'Left: docs.'
 dispatch --once
