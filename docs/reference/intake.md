@@ -2,7 +2,7 @@
 # Auto-intake
 
 When a step's wave runs and nothing is ready behind it (the `queue-low` line, [`leader.md`](leader.md)),
-the dispatcher starts one **intake run** for that step, at most once per wave. It is a fresh,
+the dispatcher starts one **intake run** for that step, at most once per wave. A current step in phase `idle` is due too when a wave has run (its packages are merged), nothing is ready and nothing runs. It is a fresh,
 read-only, untrusted session (`INTAKE_MODEL`, default `opus`; `BUDGET_INTAKE`; window `intake#<m>`)
 that reads the owner's open follow-up issues, the step's notes, the wave's findings and
 `docs/plan/`, and ends with one JSON result. Only the dispatcher writes to GitHub.
@@ -44,5 +44,6 @@ each filed issue also carries a `canccu-intake` marker, so a lost ledger never f
 ## Command
 
 `canccu-dispatcher intake [--project <name>]` asks the next pass for an intake run on the current
-step, even with `INTAKE=off` or after the wave's run; the budget, the pause and the free slots
+step (phase `running` or `idle`), even with `INTAKE=off` or after the wave's run. With no current
+step it says so and exits non-zero. The budget, the pause and the free slots
 still apply.
