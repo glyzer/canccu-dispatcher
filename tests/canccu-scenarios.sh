@@ -181,12 +181,27 @@ ok "single: the reset lists claims by their title too (since #435 the claim has 
 ok "single: the preflight makes the label scenario (the sandbox may lack it)" grep -qx 'label create scenario -R example-org/web --force' "$FAKE/gh.log"
 run_env single-stale; world_is "$I_CLOSED" "$MERGED"; mkdir -p "$E/stalebin"
 { echo '#!/usr/bin/env bash'; echo "# a fetch --prune whose view lags: it lists a branch the remote no longer has"
+  echo "echo \"\$*\" >> $E/git.calls; [ -n \"\${LSREMOTE_RC:-}\" ] && case \" \$* \" in *\" ls-remote \"*) exit \"\$LSREMOTE_RC\" ;; esac"
   echo "$(command -v git) \"\$@\"; rc=\$?"
   echo "case \" \$* \" in *\" fetch -q --prune \"*) $(command -v git) -C \"\$2\" update-ref refs/remotes/origin/ghost refs/remotes/origin/main ;; esac"
   echo 'exit $rc'; } > "$E/stalebin/git"
 chmod +x "$E/stalebin/git"
 PATH="$E/stalebin:$PATH" srun --repo example-org/web single
 ok "single: the reset skips a listed branch the remote no longer has" eq "$rc $(cat "$E/out")" "0 single: pass"
+ok "single: … and does not try to delete it" not grep -q 'push -q origin --delete ghost' "$E/git.calls"
+LSREMOTE_RC=128 PATH="$E/stalebin:$PATH" srun --repo example-org/web single
+ok "single: an ls-remote that fails with 128 (network, auth) fails the reset, not skips the branch" \
+  eq "$rc $(grep -c 'single: FAIL setup: reset: ls-remote failed (exit 128)' "$E/out")" "1 1"
+run_env single-claims; world_is "$I_CLOSED" "$MERGED"
+printf '[{"number": 7, "title": "Dispatcher claim"}, {"number": 8, "title": "Dispatcher claim of someone else"}]\n' > "$FAKE/claims-found.json"
+{ printf '%s\t%s\n' 'issue list -R example-org/web -s open --search*' claims-found.json; cat "$FAKE/routes"; } > "$FAKE/routes.new"; mv "$FAKE/routes.new" "$FAKE/routes"
+srun --repo example-org/web single
+ok "single: the reset closes the issue titled exactly Dispatcher claim and leaves a near-miss title" \
+  eq "$(grep -c '^issue close 7 ' "$FAKE/gh.log") $(grep -c '^issue close 8 ' "$FAKE/gh.log")" "1 0"
+run_env single-searchfail; world_is "$I_CLOSED" "$MERGED"
+{ printf '%s\t%s\n' 'issue list -R example-org/web -s open --search*' FAIL; cat "$FAKE/routes"; } > "$FAKE/routes.new"; mv "$FAKE/routes.new" "$FAKE/routes"
+srun --repo example-org/web single
+ok "single: a failed claim search fails the reset" eq "$rc $(grep -c 'single: FAIL setup: reset: gh search failed' "$E/out")" "1 1"
 run_env single-keep; world_is "$I_CLOSED" "$MERGED"; srun --repo example-org/web --keep single
 kept=$(sed -n 's/^kept //p' "$E/out")
 ok "single: the temp project uses the suite's own gh login" grep -qx 'ALLOW_DEFAULT_GH_LOGIN=1' "$kept/single/root/projects/sandbox/config"
