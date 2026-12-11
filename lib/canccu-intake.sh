@@ -6,7 +6,7 @@
 # State: $CANCCU_HOME/intake/ (<m>.wave, <m>.ask, <m>.read, ledger, request).
 
 INTAKE_SECTIONS='["Goal","Change","Acceptance criteria","Depends on / Risk"]'
-INTAKE_EXAMPLE='{"schema":1,"step":12,"items":[{"id":1,"title":"Fix the date in the export header","kind":"fix","scope":"technical","risk":"low","evidence":"the command and its output that show the bug","regression_of":null,"body":"## Goal\n…\n\n## Change\n…\n\n## Acceptance criteria\n- [ ] …\n\n## Depends on / Risk\nRisk: low"}],"consumes":[201]}'
+INTAKE_EXAMPLE='{"schema":1,"step":12,"items":[{"id":1,"title":"Fix the date in the export header","kind":"fix","scope":"technical","risk":"low","evidence":"the command and its output that show the bug","regression_of":null,"body":"## Goal\n…\n\n## Change\n…\n\n## Acceptance criteria\n- [ ] …\n\n## Depends on / Risk\nRisk: low"}],"consumes":[]}'
 
 intake_dir() { echo "$CANCCU_HOME/intake"; }
 intake_wave_get() { cat "$(intake_dir)/$1.wave" 2>/dev/null; }
@@ -25,6 +25,7 @@ intake_validate() {
     [ (if (.schema? != 1) then "schema must be 1" else empty end),
       (if ((.items? | type) != "array") or ((.items | length) == 0) then "items must be a list with at least one item" else empty end),
       (if ((.items? // []) | length) > $max then "more than \($max) items" else empty end),
+      ((.items? // []) | map(.id) | group_by(.)[] | select(length > 1 and .[0] != null) | "item \(.[0]): the id is used twice"),
       ((.items? // [])[] | . as $i | "item \($i.id // "?")" as $n |
         (if ($i.id | type) != "number" then "\($n): id must be a number" else empty end),
         (if (($i.title // "") | type) != "string" or (($i.title // "") | length) == 0 then "\($n): no title" else empty end),

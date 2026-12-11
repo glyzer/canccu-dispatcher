@@ -68,9 +68,32 @@ idle_env idle-due
 dispatch --once
 ok "an idle step with nothing ready is due: one intake run" eq "$(runs_of)" 1
 ok "… marked for its wave" eq "$(cat "$CANCCU_HOME/intake/12.wave")" 3
-rm -f "$WORKERS_DIR/web-intake-12.lock"; step_unset() { sed -i '/^intake_started=/d' "$CANCCU_HOME/steps/12"; }; step_unset
+rm -f "$WORKERS_DIR/web-intake-12.lock"; sed -i '/^intake_started=/d' "$CANCCU_HOME/steps/12"
 dispatch --once
 ok "… not again in the same wave" eq "$(runs_of)" 1
+
+ienv newwave
+dispatch --once
+rm -f "$WORKERS_DIR/web-intake-12.lock"; sed -i '/^intake_started=/d; s/^wave=1/wave=2/' "$CANCCU_HOME/steps/12"
+dispatch --once
+ok "a new wave allows a second run" eq "$(runs_of) $(cat "$CANCCU_HOME/intake/12.wave")" "2 2"
+
+ienv paused
+touch "$CANCCU_HOME/paused"; dispatch --once
+ok "paused: no run" eq "$(runs_of)" 0
+
+ienv backoff
+mkdir -p "$CANCCU_ROOT"; echo "$((NOW + 3600))" > "$CANCCU_ROOT/backoff"; dispatch --once
+ok "the usage back-off: no run" eq "$(runs_of)" 0
+
+ienv spent STEP_BUDGET=5
+mkdir -p "$CANCCU_HOME/steps"; printf '%s\tweb\tplan-12\t5.50\n' "$((NOW - 100))" > "$WORKERS_DIR/spend.log"; echo plan-12 > "$CANCCU_HOME/steps/12.keys"
+dispatch --once
+ok "a spent STEP_BUDGET: no run" eq "$(runs_of)" 0
+
+ienv noslot CAP=1
+dispatch --once
+ok "no free slot (CAP=1, a package running): no run" eq "$(runs_of)" 0
 
 idle_env idle-ready
 { issue 90 epic "" "3 Events"; issue 301 ready "a ready one" "3 Events"; } | issues
@@ -156,6 +179,27 @@ mkdir -p "$CANCCU_HOME/intake"; echo 1 > "$CANCCU_HOME/intake/12.wave"
 lib eval "ISSUES=\$(cat '$FAKE/issues.json'); intake_file 12 '$(result "$(item 3 feature product normal '')")'" >/dev/null
 ok "no epic, an open checkpoint: the ask goes there" grep -qE '^issue comment 95 .*canccu-intake.*Item 3' "$FAKE/gh.log"
 
+ienv unmerged
+dispatch --once
+mkdir -p "$WORKERS_DIR/worktrees/web/intake-12"
+route 'api repos/example-org/web/pulls/*' empty.json
+ended "$(result "$(item 1 bug technical low 'cmd shows it' 56)")"; : > "$FAKE/gh.log"
+dispatch --once
+ok "a bug naming an unmerged PR is filed but not ready" eq "$(creates) $(grep '^issue create' "$FAKE/gh.log" | grep -c -- '--label ready')" "1 0"
+ok "… and no intake worktree is left after the reap" grep -q "worktree remove .*intake-12" "$FAKE/git.log"
+
+ienv cap INTAKE_READY_MAX=1
+dispatch --once
+route 'api repos/example-org/web/pulls/*' empty.json
+ended "$GOOD"; : > "$FAKE/gh.log"
+dispatch --once
+ok "INTAKE_READY_MAX=1: only one of two ready items is labelled" eq "$(grep '^issue create' "$FAKE/gh.log" | grep -c -- '--label ready')" 1
+
+# a dry run files nothing: its log line names no bare "#"
+ienv dryrun
+out=$(lib eval "CANCCU_DRY=1; intake_file 12 '$(result "$(item 1 fix technical low e)")'")
+ok "a dry run's log line says (dry run), not a bare #" eq "$(grep -c 'intake filed (dry run)' <<<"$out") $(grep -c 'filed #' <<<"$out")" "1 0"
+
 # ---------------------------------------------------------------- a failed filing is retried
 ienv retry
 dispatch --once
@@ -182,11 +226,16 @@ ms 20 "17 Follow-ups and intake" | jq -s . > "$FAKE/ms.json"
 P=$(lib eval 'MILESTONES=$(cat '"$FAKE"'/ms.json); intake_prompt 20')
 ok "prompt: the example carries the step's own milestone number" grep -qF '"step":20,' <<<"$P"
 ok "prompt: … not the fixed example's number" not grep -qF '"step":12,' <<<"$P"
+ok "prompt: the example's consumes carries no follow-up number" not grep -qF '201' <<<"${P#*not the number in the title: }"
 ok "prompt: it says step is the milestone number, not the title's" grep -qF '"step" is 20, the milestone number, not the number in the title' <<<"$P"
 ienv wrongstep
 last_msg=$(result "$(item 1 fix technical low 'cmd shows the bug')" | jq -c '.step = 17')
 lib eval "run_msg() { echo '$last_msg'; }; step_get() { [ \"\$2\" = intake_started ] && echo 1; }; step_needs_you() { echo \"\$2\"; }; run_alive() { return 1; }; run_exit() { echo 'done|'; }; stat() { echo 9; }; : > \"\$WORKERS_DIR/web-intake-12.last\"; reap_intake 12" > "$FAKE/reap.out"
 ok "error: names the milestone and the number returned" grep -qF 'step must be 12 (milestone), not 17' "$FAKE/reap.out"
+
+last_msg=$(result "$(item 1 fix technical low 'cmd shows the bug')" | jq -c 'del(.step)')
+lib eval "run_msg() { echo '$last_msg'; }; step_get() { [ \"\$2\" = intake_started ] && echo 1; }; step_needs_you() { echo \"\$2\"; }; run_alive() { return 1; }; run_exit() { echo 'done|'; }; stat() { echo 9; }; : > \"\$WORKERS_DIR/web-intake-12.last\"; reap_intake 12" > "$FAKE/reap.out"
+ok "error: a missing step reads not <missing>" grep -qF 'step must be 12 (milestone), not <missing>' "$FAKE/reap.out"
 
 # ---------------------------------------------------------------- the pure rules
 json pr55.json '{"state":"MERGED"}'; route 'pr view 55 *' pr55.json
@@ -194,6 +243,7 @@ ok "a bug's regression PR counts when merged" lib intake_pr_merged 55
 ok "… and not when it is unknown" not lib intake_pr_merged 56
 ok "validate: a good result passes" eq "$(lib intake_validate "$GOOD" '201 202')" ""
 ok "validate: a body without a section is rejected" grep -q 'Acceptance criteria' <<<"$(lib intake_validate "$(jq -c '.items[0].body = "## Goal\nx"' <<<"$GOOD")" '201 202')"
+ok "validate: two items with one id are rejected" grep -qF 'item 1: the id is used twice' <<<"$(lib intake_validate "$(jq -c '.items[1].id = 1' <<<"$GOOD")" '201 202')"
 ok "validate: more items than INTAKE_ISSUES_MAX is rejected" grep -q 'more than' <<<"$(lib eval "INTAKE_ISSUES_MAX=3; intake_validate '$GOOD' '201 202'")"
 ok "validate: consuming an issue that is no open follow-up is rejected" grep -q '#999' <<<"$(lib intake_validate "$(jq -c '.consumes = [999]' <<<"$GOOD")" '201 202')"
 ok "ready: a technical fix with evidence" lib intake_ready "$(item 1 fix technical low e)"
