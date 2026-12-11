@@ -19,9 +19,21 @@ job() { sed -n '/^jobs:/,$p' "$1" | awk -v id="  $2:" '$0 == id { on = 1; next }
 
 ok "the workflows: CI, nightly, release, the review set and the review gate, plus the template's" \
   eq "$(echo "$workflows" | tr '\n' ' ')" "$W/ci.yml $W/nightly.yml $W/release.yml $W/review-gate.yml $W/review-set.yml $TR/workflows/review-gate.yml "
+# yaml_ok <file>: GitHub rejects a workflow that is not valid YAML (or has a bad expression);
+# actionlint when installed, else a YAML load; 0 with a note when neither exists
+yaml_ok() {
+  if command -v actionlint >/dev/null; then actionlint "$1" >/dev/null 2>&1
+  elif python3 -I -c 'import yaml' 2>/dev/null; then python3 -I -c 'import sys, yaml; yaml.safe_load(open(sys.argv[1]))' "$1" 2>/dev/null
+  else return 0; fi
+}
+printf 'name: x\njobs:\n  a:\n   runs-on: [\n' > "$T/broken.yml"
+if command -v actionlint >/dev/null || python3 -I -c 'import yaml' 2>/dev/null; then
+  ok "a broken workflow file fails the YAML check" not yaml_ok "$T/broken.yml"
+fi
 unpinned="" notimeout="" noperm=""
 for y in $workflows; do
   while IFS= read -r l; do unpinned+=" $y: $l"; done < <(grep -E '^\s*-?\s*uses:' "$y" | grep -vE 'uses: [^@ ]+@[0-9a-f]{40} # v[0-9]')
+  ok "$y: parses as a workflow" yaml_ok "$y"
   ok "$y: no permission granted to the whole workflow" grep -qx 'permissions: {}' "$y"
   for j in $(jobs "$y"); do
     # in a variable: grep -q ends early and a pipe's SIGPIPE would fail the check under pipefail
@@ -39,6 +51,7 @@ ok "the review set runs on main's push of the prompt files and by hand, no pull 
 ok "the review set starts from the committed baseline" eq "$(grep -c 'expected-baseline.*review-set-baseline' $W/review-set.yml)" 1
 ok "the review set installs an exact version of the reviewer CLI" grep -qE 'npm install -g @anthropic-ai/claude-code@[0-9]+\.[0-9]+\.[0-9]+( |$)' $W/review-set.yml
 ok "… and says why: the run compares misses against the baseline's 6th field" grep -qF "baseline's 6th field" $W/review-set.yml
+ok "… and says why it differs from CANCCU_CLAUDE_TESTED" grep -qF 'not CANCCU_CLAUDE_TESTED' $W/review-set.yml
 # the layout tests/review-set/run reads (`read -r _ _ _ _ _ bfound`): time, sha, model, effort, the blocked count, then the found cases, comma-separated, and nothing after
 bl=$(cat tests/review-set/expected-baseline)
 want=$(for c in tests/review-set/defect-*; do printf '%s,' "${c##*/}"; done)
@@ -95,10 +108,12 @@ ok "CI: … and runs its install smoke test" grep -qF '.github/scripts/release-s
 rep=$(job "$Y" report)
 ok "CI report: only on a push to main, after a red CI or CI (oldstable), always() so a red needs does not skip it" \
   grep -qxF "    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && (needs.ci.result != 'success' || needs.oldstable.result != 'success')" <<<"$rep"
-ok "CI report: also runs for a cancelled or timed-out job, to log it" \
-  grep -qF "(needs.ci.result != 'success' || needs.oldstable.result != 'success')" <<<"$rep"
 ok "CI report: files the issue only for a failure, a cancel or timeout only logs a line" \
   eq "$(grep -cF "if: needs.ci.result == 'failure' || needs.oldstable.result == 'failure'" <<<"$rep") $(grep -cF "if: needs.ci.result != 'failure' && needs.oldstable.result != 'failure'" <<<"$rep")" "1 1"
+ok "CI report: the log line names both results and says it is not a failure" \
+  grep -qF 'No issue filed: ${{ needs.ci.result }} / ${{ needs.oldstable.result }}, not a failure' <<<"$rep"
+ok "CI report: its concurrency comment says a third red run cancels the second's queued report" \
+  grep -qF "a third red run cancels the" "$Y"
 ok "CI report: waits for both jobs, no checkout, writes issues only" \
   eq "$(grep -cx '    needs: \[ci, oldstable\]' <<<"$rep") $(grep -c checkout <<<"$rep") $(grep -c ': write' <<<"$rep") $(grep -c 'issues: write' <<<"$rep")" "1 0 1 1"
 cr=$T/cireport; mkdir -p "$cr/bin"
@@ -112,12 +127,16 @@ printf '%s\n' "$*" >> "$CR/gh.log"
 case "$1 $2" in
   "api repos/example-org/web/commits/abc123/pulls")
     [ -z "${CR_FAIL:-}" ] || exit 1
-    while [ "$1" != --jq ]; do shift; done   # the real gh applies the script's filter to the PR list
+    # the real gh applies the script's filter to the PR list; without --jq this would shift forever
+    while [ $# -gt 0 ] && [ "$1" != --jq ]; do shift; done
+    [ $# -gt 0 ] || { echo "fake gh: no --jq" >&2; exit 2; }
     jq -r "$2" "$CR/pulls.json" ;;
   "issue list") cat "$CR/issues.json" ;;
 esac
 GH
 chmod +x "$cr/bin/gh"
+ok "CI report: the fake gh fails on a call without --jq instead of hanging" eq "$(CR=$cr timeout 5 "$cr/bin/gh" api repos/example-org/web/commits/abc123/pulls 2>&1; echo "rc=$?")" "fake gh: no --jq
+rc=2"
 crun() {   # the script with an invented main run; its calls to gh in gh.log
   : > "$cr/gh.log"
   CR=$cr PATH="$cr/bin:$PATH" GH_REPO=example-org/web SHA=abc123 RUN_URL=https://example.com/run/7 RESULTS='CI failure, CI (oldstable) success' \

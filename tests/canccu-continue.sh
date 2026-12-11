@@ -115,8 +115,11 @@ dispatch --once
 ok "no PR and a failed ls-remote at the stop: needs-you, saying the pushed commits are unknown" \
   grep -qF '#5 needs-you: the worker stopped: time budget 300m, with no PR and pushed commits unknown (ls-remote failed)' "$CANCCU_HOME/dispatch.log"
 ok "… not that there are no new ones" eq "$(grep -c 'no new pushed commits' "$CANCCU_HOME/dispatch.log")" 0
+cenv cont-nopr-empty; echo '[]' > "$FAKE/prs.json"; echo bbb222 > "$FAKE/remote-head"
+last 5 'stopped: time budget 300m' 'x'
+dispatch --once
 ok "no PR, an empty run_branch_head and a remote head present: needs-you, the commits reported as not new" \
-  eq "$(grep -c 'with no PR and no new pushed commits' <<<"$(cenv cont-nopr-empty; echo '[]' > "$FAKE/prs.json"; echo bbb222 > "$FAKE/remote-head"; last 5 'stopped: time budget 300m' 'x'; dispatch --once; cat "$CANCCU_HOME/dispatch.log")")" 1
+  eq "$(grep -c 'with no PR and no new pushed commits' "$CANCCU_HOME/dispatch.log")" 1
 
 # run_mark: a unit with a PR is judged by the PR, so its branch is not read; one without is
 cenv cont-mark

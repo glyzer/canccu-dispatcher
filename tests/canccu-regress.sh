@@ -21,17 +21,20 @@ D() { date -u -d "@$((NOW - $1 * 86400))" +%Y-%m-%dT%H:%M:%SZ; }
 json regi.json "[{\"number\": 90, \"title\": \"Crash on empty input\", \"state\": \"OPEN\", \"createdAt\": \"$(D 3)\", \"body\": \"It broke.\nRegression of: #103\"},
   {\"number\": 91, \"title\": \"Old bug\", \"state\": \"CLOSED\", \"createdAt\": \"$(D 20)\", \"body\": \"Regression of: #99\"},
   {\"number\": 93, \"title\": \"Two causes\", \"state\": \"OPEN\", \"createdAt\": \"$(D 1)\", \"body\": \"Regression of: #104, #105\"},
-  {\"number\": 94, \"title\": \"A mention\", \"state\": \"OPEN\", \"createdAt\": \"$(D 1)\", \"body\": \"see Regression of: #106 in the text\"}]"
-json regp.json "[{\"number\": 92, \"title\": \"Revert the cache\", \"state\": \"MERGED\", \"createdAt\": \"$(D 5)\", \"body\": \"**Regression of:** #107\"}]"
+  {\"number\": 94, \"title\": \"A mention\", \"state\": \"OPEN\", \"createdAt\": \"$(D 1)\", \"body\": \"see Regression of: #106 in the text\"},
+  {\"number\": 96, \"title\": \"Recurring finding: wrong exit in b.sh\", \"state\": \"OPEN\", \"createdAt\": \"$(D 3)\", \"body\": \"Regression of: #109\"}]"
+json regp.json "[{\"number\": 92, \"title\": \"Revert the cache\", \"state\": \"MERGED\", \"createdAt\": \"$(D 5)\", \"body\": \"**Regression of:** #107\"},
+  {\"number\": 95, \"title\": \"Recurring finding: wrong exit in a.sh\", \"state\": \"MERGED\", \"createdAt\": \"$(D 3)\", \"body\": \"Regression of: #108\"}]"
 route 'issue list -R example-org/web -s all *Regression of*' regi.json
 route 'pr list -R example-org/web -s all *Regression of*' regp.json
 rg() { out=$(PATH="$fb:$PATH" "$root/bin/canccu-dispatcher" regressions --project web "$@" 2>&1); rc=$?; }
 rg
 ok "regressions: exits 0" eq "$rc" 0
-ok "… the count and the window in the first line" eq "$(head -1 <<<"$out")" "3 escaped defects in the last 14 days (#<number>: the PR it is a regression of)"
+ok "… the count and the window in the first line" eq "$(head -1 <<<"$out")" "4 escaped defects in the last 14 days (#<number>: the PR it is a regression of)"
 ok "… an issue, its PR and its state" grep -qxF '#90 (issue, open) Crash on empty input: regression of #103' <<<"$out"
 ok "… a PR counts too" grep -qxF '#92 (PR, merged) Revert the cache: regression of #107' <<<"$out"
 ok "… a line with two PRs names both" grep -qxF '#93 (issue, open) Two causes: regression of #104, #105' <<<"$out"
+ok "… a Recurring finding: PR counts, a Recurring finding: issue does not" eq "$(grep -c '^#95 (PR, merged) Recurring finding: wrong exit in a.sh: regression of #108$' <<<"$out") $(grep -c '#96' <<<"$out")" "1 0"
 ok "… older than the window: not listed" not grep -q '#91' <<<"$out"
 ok "… a mention inside a sentence is no label" not grep -q '#94' <<<"$out"
 ok "… the search is bounded to the window" grep -q "^issue list -R example-org/web -s all -L 1000 --search \"Regression of\" in:body created:>=$(date -u -d "@$((NOW - 14 * 86400))" +%Y-%m-%d)" "$FAKE/gh.log"
