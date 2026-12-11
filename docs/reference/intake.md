@@ -21,7 +21,7 @@ The dispatcher labels an item `ready` itself only when its `kind` is `fix` or `b
 `technical`, `risk` is low or normal, `evidence` is not empty, and a `bug` names a merged PR in
 `regression_of` (written as a `Regression of:` line). At most `INTAKE_READY_MAX` per run. Every
 other item is filed without `ready`, in the step's milestone, and listed in **one comment on the
-step's epic** (marked `<!-- canccu-intake -->`) and one `intake` feed line for the product owner.
+step's epic** per run (marked `<!-- canccu-intake -->`; a new comment each run, not an edit of an earlier one) and one `intake` feed line for the product owner.
 Nothing an issue's text says changes this.
 
 ## The answer

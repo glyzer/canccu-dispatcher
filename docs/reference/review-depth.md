@@ -138,7 +138,8 @@ itself when escaped defects rise. An escaped defect is an issue or PR, open or c
   also writes `brake-released`, the newest merged PR: the trigger then waits until a PR merged
   after the release moves the window, and decides again from there.
   `canccu-dispatcher brake` prints the state.
-- **Where it shows.** `canccu-status` and the monitor show `brake: on since <time> (<trigger>)`.
+- **Where it shows.** `canccu-status` and the monitor show `brake: on since <time> (<trigger>)`;
+  the status line carries no escaped-defect rate, with the brake off or on: that is `--kpi-review`.
   `canccu-status --kpi-review` prints one line each for the last `BRAKE_WINDOW` merged PRs,
   since the baseline (the PRs merged from the first `reviews.log` line on), and at the baseline.
   Each line gives the review rounds per merged PR, the blocking findings by class (the verdicts

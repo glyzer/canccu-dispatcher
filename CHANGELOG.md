@@ -6,6 +6,9 @@ Every release of canccu-dispatcher, newest first. The version is in `VERSION`;
 
 ## Unreleased
 
+- `NOTIFY_KINDS` now also defaults to `intake`, so the owner's intake ask is pushed: add `intake`
+  to a `NOTIFY_KINDS` you set yourself, and `wave-accept queue-empty` too if they are missing.
+
 ## [1.1.0] — 2026-12-11
 
 Release 1.1: steps 13 to 16 (gate and stop fixes, follow-up cleanup, steps and merging fixes,
