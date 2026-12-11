@@ -2,7 +2,7 @@
 # Auto-intake
 
 When a step's wave runs and nothing is ready behind it (the `queue-low` line, [`leader.md`](leader.md)),
-the dispatcher starts one **intake run** for that step, at most once per wave. A current step in phase `idle` is due too when a wave has run (its packages are merged), nothing is ready and nothing runs. It is a fresh,
+the dispatcher starts one **intake run** for that step, at most once per wave. A current step in phase `idle` is due too when a wave has run (its packages are merged or only wait for an accept; none runs, as `WAVE_ROLLING` sets a step idle while packages run) and nothing is ready. It is a fresh,
 read-only, untrusted session (`INTAKE_MODEL`, default `opus`; `BUDGET_INTAKE`; window `intake#<m>`)
 that reads the owner's open follow-up issues, the step's notes, the wave's findings and
 `docs/plan/`, and ends with one JSON result. Only the dispatcher writes to GitHub.
@@ -34,7 +34,7 @@ the feed line closes when none is left. Each comment is read once.
 
 The follow-up issues the owner wrote and the result consumed are closed with a comment naming
 the new issues. Another author's follow-ups are input only. A run that ended without a valid
-result is the lead's (`needs-you` on the step), and is not retried in the same wave.
+result is the lead's (`needs-you` on the step, with the epic comment `The intake run of this step failed: <reason>`; lifting the label lets the step go on, `canccu-dispatcher intake` tries again), and is not retried in the same wave.
 
 State: `intake/` under the project's home: `<m>.wave` (the wave a run started for), `<m>.ask`
 (items waiting, ids `<wave>.<item>`, kept across runs), `<m>.result` (a result not yet filed completely, filed again each pass), `<m>.read` (the last answer read), `ledger` (issues filed and follow-ups closed;
@@ -45,5 +45,6 @@ each filed issue also carries a `canccu-intake` marker, so a lost ledger never f
 
 `canccu-dispatcher intake [--project <name>]` asks the next pass for an intake run on the current
 step (phase `running` or `idle`), even with `INTAKE=off` or after the wave's run. With no current
-step it says so and exits non-zero. The budget, the pause and the free slots
+step running or idle it says so (`no current step is running or idle (phase <phase>)`) and exits
+non-zero. A request on an idle step that has not planned yet (wave 0) starts a run, and its prompt says so. The budget, the pause and the free slots
 still apply.

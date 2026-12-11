@@ -151,6 +151,12 @@ case $cmd in
     . "$here/lib/canccu-common.sh"
     fetch && fetch_steps || _cmd_die "gh error reading $REPO"
     [ -n "$(current_step_ids)" ] || _cmd_die "no current step in project $only: nothing to run intake on"
+    ph=""
+    for m in $(current_step_ids); do
+      ph=$(step_get "$m" phase)
+      case $ph in running|idle) break ;; esac
+    done
+    case $ph in running|idle) ;; *) _cmd_die "no current step is running or idle (phase ${ph:-unknown}): intake waits until it is" ;; esac
     intake_cmd ;;
   leader)
     [ "${1:-}" = brief ] || usage; shift
