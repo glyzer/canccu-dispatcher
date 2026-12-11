@@ -47,10 +47,14 @@ intake_ready() {
 intake_pr_merged() { [ "$(ghj pr view "$1" -R "$REPO" --json state 2>/dev/null | jqr -r '.state // empty')" = MERGED ]; }
 
 # intake_due <m>: the queue is low on this step: its wave runs and nothing ready is left behind
-# it (the condition of the queue-low line), and no run was started for this wave
+# it (the condition of the queue-low line), and no run was started for this wave. An idle step
+# is due too once a wave has run (wave > 0): its packages are merged and nothing is left to
+# start, the step where the queue is lowest. Wave 0 is a step that has not planned yet.
 intake_due() {
-  local m=$1 w
-  [ "$(step_get "$m" phase)" = running ] && w=$(step_get "$m" wave) && [ -n "$w" ] || return 1
+  local m=$1 w ph
+  ph=$(step_get "$m" phase)
+  w=$(step_get "$m" wave) && [ -n "$w" ] || return 1
+  [ "$ph" = running ] || { [ "$ph" = idle ] && (( w > 0 )); } || return 1
   [ -z "$(ready_left)" ] || return 1
   [ "$(intake_wave_get "$m")" != "$w" ]
 }
@@ -63,7 +67,7 @@ intake_tick() {
   [ -e "$(intake_dir)/request" ] && req=1
   step_get "$m" intake_started | grep -q . && return 0
   [ -s "$(intake_dir)/$m.result" ] && return 0
-  if (( req )); then [ "$(step_get "$m" phase)" = running ] || return 0
+  if (( req )); then step_get "$m" phase | grep -qxE 'running|idle' || return 0
   else [ "${INTAKE:-on}" = on ] && intake_due "$m" || return 0; fi
   start_intake "$m" && (( ! CANCCU_DRY )) && rm -f "$(intake_dir)/request"
   return 0
