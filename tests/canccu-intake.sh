@@ -57,6 +57,39 @@ ienv request INTAKE=off
 lib intake_cmd >/dev/null; dispatch --once
 ok "a person's request starts a run even with INTAKE=off, and is used up" eq "$(runs_of) $([ -e "$CANCCU_HOME/intake/request" ] && echo left || echo gone)" "1 gone"
 
+# an idle step: its wave 3 is over, every package merged, nothing ready, nothing running
+idle_env() {
+  ienv "$1" "${@:2}"
+  sed -i 's/^phase=running/phase=idle/; s/^wave=1/wave=3/' "$CANCCU_HOME/steps/12"
+  rm -f "$WORKERS_DIR/web-pkg-12-a.lock" "$CANCCU_HOME/state/pkg-12-a"
+  { issue 90 epic "" "3 Events"; issue 201 follow-up "a follow-up"; } | issues
+}
+idle_env idle-due
+dispatch --once
+ok "an idle step with nothing ready is due: one intake run" eq "$(runs_of)" 1
+ok "… marked for its wave" eq "$(cat "$CANCCU_HOME/intake/12.wave")" 3
+rm -f "$WORKERS_DIR/web-intake-12.lock"; step_unset() { sed -i '/^intake_started=/d' "$CANCCU_HOME/steps/12"; }; step_unset
+dispatch --once
+ok "… not again in the same wave" eq "$(runs_of)" 1
+
+idle_env idle-ready
+{ issue 90 epic "" "3 Events"; issue 301 ready "a ready one" "3 Events"; } | issues
+dispatch --once
+ok "an idle step with a ready issue is not due" eq "$(runs_of)" 0
+
+idle_env idle-request INTAKE=off
+lib intake_cmd >/dev/null; dispatch --once
+ok "a request on an idle step starts a run" eq "$(runs_of)" 1
+
+# the command itself, from the installed entry point
+idle_env cli
+mkdir -p "$CANCCU_ROOT/projects/web"
+out=$(PATH="$fb:$PATH" "$root/bin/canccu-dispatcher" intake --project web 2>&1); rc=$?
+ok "canccu-dispatcher intake writes the request" eq "$rc $([ -e "$CANCCU_HOME/intake/request" ] && echo found)" "0 found"
+rm -f "$CANCCU_HOME/intake/request"; echo '[]' > "$FAKE/ms.json"
+out=$(PATH="$fb:$PATH" "$root/bin/canccu-dispatcher" intake --project web 2>&1); rc=$?
+ok "… with no current step it says so, exits non-zero and writes nothing" eq "$([ "$rc" -ne 0 ] && echo fail) $(grep -c 'no current step' <<<"$out") $([ -e "$CANCCU_HOME/intake/request" ] && echo found)" "fail 1 "
+
 ienv ready
 { issue 90 epic "" "3 Events"; issue 101 in-progress "" "3 Events"; issue 102 in-progress "" "3 Events"; issue 105 ready "" "3 Events"; } | issues
 dispatch --once
