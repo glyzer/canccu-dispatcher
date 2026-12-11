@@ -42,7 +42,9 @@ jobs:
         run: |
           if [ -z "$ANTHROPIC_API_KEY" ]; then echo "no ANTHROPIC_API_KEY secret: the review set did not run"; exit 0; fi
           # an exact version: the run compares its misses against the baseline's 6th field, and a
-          # new CLI release can change what the reviewer finds, which would show as a miss
+          # new CLI release can change what the reviewer finds, which would show as a miss. This is
+          # not CANCCU_CLAUDE_TESTED (lib/canccu-deps.sh): that one is the oldest CLI the dispatcher
+          # runs with, this one the reviewer the baseline was measured on; they move separately
           npm install -g @anthropic-ai/claude-code@2.1.341
           export CANCCU_ROOT="$RUNNER_TEMP/canccu" CANCCU_PROJECT=tools
           mkdir -p "$CANCCU_ROOT/projects/tools/state"

@@ -169,7 +169,8 @@ jobs:
     timeout-minutes: 5
     # two red main runs close together would both find no open issue and both create one; queued,
     # the second finds the first's issue and comments (cancel-in-progress stays off: a cancelled
-    # report files nothing)
+    # report files nothing). GitHub keeps one queued run per group, so a third red run cancels the
+    # second's queued report: its failure is still named by the third's comment or issue
     concurrency:
       group: ci-report-main
       cancel-in-progress: false
@@ -179,7 +180,7 @@ jobs:
     steps:
       - name: Cancelled or timed out
         if: needs.ci.result != 'failure' && needs.oldstable.result != 'failure'
-        run: 'echo "No issue filed: ${{ needs.ci.result }} / ${{ needs.oldstable.result }} is a cancel or a timeout, not a failure"'
+        run: 'echo "No issue filed: ${{ needs.ci.result }} / ${{ needs.oldstable.result }}, not a failure"'
 
       - name: Issue
         if: needs.ci.result == 'failure' || needs.oldstable.result == 'failure'
