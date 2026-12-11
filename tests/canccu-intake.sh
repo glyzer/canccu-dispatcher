@@ -143,6 +143,7 @@ ok "the CLI answer succeeds" eq "$rc" 0
 ok "… accept labels the issue ready" grep -qE '^issue edit 900 .*--add-label ready' "$FAKE/gh.log"
 ok "… drop closes the issue" grep -qE '^issue close 901 ' "$FAKE/gh.log"
 ok "… the ask is used up" test ! -s "$CANCCU_HOME/intake/12.ask"
+printf '1.4\t901\n' > "$CANCCU_HOME/intake/12.ask"
 out=$(PATH="$fb:$PATH" "$root/bin/canccu-dispatcher" intake --project web --accept 1.3 2>&1); rc=$?
 ok "an id that waits for nothing is reported, exit non-zero" eq "$([ "$rc" -ne 0 ] && echo fail) $(grep -c '1.3' <<<"$out")" "fail 1"
 
@@ -152,7 +153,7 @@ sed -i '/^epic=/d; /^checkpoint=/d' "$CANCCU_HOME/steps/12"
 { issue 95 checkpoint "" "3 Events"; issue 201 follow-up "a follow-up"; } | issues
 mkdir -p "$CANCCU_HOME/intake"; echo 1 > "$CANCCU_HOME/intake/12.wave"
 : > "$FAKE/gh.log"
-lib intake_file 12 "$(result "$(item 3 feature product normal '')")" >/dev/null
+lib eval "ISSUES=\$(cat '$FAKE/issues.json'); intake_file 12 '$(result "$(item 3 feature product normal '')")'" >/dev/null
 ok "no epic, an open checkpoint: the ask goes there" grep -qE '^issue comment 95 .*canccu-intake.*Item 3' "$FAKE/gh.log"
 
 # ---------------------------------------------------------------- a failed filing is retried

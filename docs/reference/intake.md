@@ -30,6 +30,10 @@ One comment by `USER_LOGIN` on the epic: `intake: accept 1.3 1.5, drop 1.4` (als
 `drop all`). `accept` labels the issue `ready`, `drop` closes it. Items not named keep waiting;
 the feed line closes when none is left. Each comment is read once.
 
+A step with **no epic** takes the ask on its open checkpoint, else on the newest open checkpoint
+of its milestone (answered the same way, by comment). With neither, no comment is posted: the
+feed line names the way out, the CLI below.
+
 ## Afterwards
 
 The follow-up issues the owner wrote and the result consumed are closed with a comment naming
@@ -47,3 +51,8 @@ each filed issue also carries a `canccu-intake` marker, so a lost ledger never f
 step (phase `running` or `idle`), even with `INTAKE=off` or after the wave's run. With no current
 step it says so and exits non-zero. The budget, the pause and the free slots
 still apply.
+
+`canccu-dispatcher intake [--project <name>] --accept <ids> --drop <ids>` answers the waiting
+items of the current step from the shell, the same as the comment: the ids are `<wave>.<item>`
+(space or comma separated, or `all`), `accept` labels the issue `ready`, `drop` closes it. It
+exits non-zero when no item waits or an id waits for nothing (the other ids are still applied).
