@@ -48,10 +48,13 @@ reset() {
   for n in $(gh pr list -R "$REPO" -s open -L 100 --json number -q '.[].number'); do
     gh pr close "$n" -R "$REPO" --delete-branch >/dev/null 2>&1
   done
-  # the dispatcher claims too: each scenario's home is a host of its own, and an earlier one's
+  # the dispatcher claims too (since #435 an issue titled exactly so, found by title, as claim_read does;
+  # the label match stays for one release): each scenario's home is a host of its own, and an earlier one's
   # fresh claim would leave this one doing nothing for CLAIM_EXPIRY_MIN
   for n in $(gh issue list -R "$REPO" -s open -l scenario -L 100 --json number -q '.[].number') \
-           $(gh issue list -R "$REPO" -s open -l dispatcher-claim -L 100 --json number -q '.[].number'); do
+           $(gh issue list -R "$REPO" -s open -l dispatcher-claim -L 100 --json number -q '.[].number') \
+           $(gh issue list -R "$REPO" -s open --search '"Dispatcher claim" in:title' -L 100 --json number,title \
+               -q '.[] | select(.title == "Dispatcher claim") | .number'); do
     gh issue close "$n" -R "$REPO" >/dev/null 2>&1
   done
   must git -C "$CLONE" fetch -q origin tag scenario-base &&
@@ -59,7 +62,10 @@ reset() {
     must git -C "$CLONE" fetch -q --prune origin || return 1
   local b
   for b in $(git -C "$CLONE" for-each-ref --format='%(refname:lstrip=3)' refs/remotes/origin); do
-    case $b in main|HEAD) ;; *) must git -C "$CLONE" push -q origin --delete "$b" || return 1 ;; esac
+    case $b in main|HEAD) continue ;; esac
+    # a branch `gh pr close --delete-branch` just deleted may still be listed (the fetch's view lags): gone is done
+    git -C "$CLONE" ls-remote --exit-code --heads origin "refs/heads/$b" >/dev/null 2>&1 || continue
+    must git -C "$CLONE" push -q origin --delete "$b" || return 1
   done
 }
 
