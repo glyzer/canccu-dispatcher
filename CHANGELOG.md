@@ -6,10 +6,42 @@ Every release of canccu-dispatcher, newest first. The version is in `VERSION`;
 
 ## Unreleased
 
-- `LOOKAHEAD_WAVES` counts per track: the main track's waiting waves never hold back a Parallel
-  tracks step. `NOTIFY_KINDS` now defaults to include `intake`: add it to one you set yourself.
+## [1.1.2] — 2026-12-12
+
+Release 1.1.2: the step 17 work since 1.1.1. Intake can open a new step, with fixes to intake,
+notifications and the look-ahead gate.
+
+**Upgrade:**
+
+- The usual upgrade ([`docs/upgrading.md`](docs/upgrading.md)). No new settings, and the state
+  format stays `6`: no migration.
+- `NOTIFY_KINDS` now includes `intake` by default (#499). A host that sets its own `NOTIFY_KINDS`
+  adds `intake` to it to get the intake ask pushed.
+- `canccu-dispatcher intake` with no current step now opens a new milestone (#502).
+- Going back to 1.1.1: run `canccu-dispatcher rollback` in
+  [the sequence](docs/upgrading.md#going-back); the state needs no change. Milestones and issues
+  intake opened stay: close by hand those you do not want.
+
+**New:**
+
 - `canccu-dispatcher intake` with no current step no longer refuses: it opens a milestone
-  `<n> Intake` for the run. None of its items is `ready`; they all wait for your accept (#502).
+  `<n> Intake` for the run (#502). None of its items is `ready`: they all wait for your accept,
+  and the step plans only after you accept one. Only the command does this; `queue low` still
+  starts runs on current steps only.
+
+**Fixed:**
+
+- A failed intake run asks with its own text, not the planner's `plan again` (#497).
+- `canccu-dispatcher intake` refuses when no current step is running or idle, and an idle step
+  is not due for intake while packages of its plan still run. A run on a step that has not
+  planned yet says so in its prompt (#497).
+- An intake result with a line of prose before the JSON is read, not sent to `needs-you` (#516).
+- `LOOKAHEAD_WAVES` counts per track: the main track's waiting waves never hold back a Parallel
+  tracks step. A unit whose step is no longer current keeps its track (#498).
+- A continued run of a single issue is told to mark its PR ready even when its handoff has those
+  words, and a stray claim label is no longer ignored without a log line (#498).
+- Docs: the labels moved to [`docs/reference/labels.md`](docs/reference/labels.md), the command
+  table has the `intake` command, and the plan's contract lists the intake settings (#499, #503).
 
 ## [1.1.1] — 2026-12-12
 
