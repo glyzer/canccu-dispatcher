@@ -64,6 +64,7 @@ run_ours() {
     review-*) [ -e "$CANCCU_HOME/reviews/${k#review-}.sha" ] || [ -e "$CANCCU_HOME/reviews/${k#review-}.mode" ] ;;
     answer-*) is_managed "${k#answer-}" ;;
     plan-*) [ -f "$CANCCU_HOME/steps/${k#plan-}" ] ;;
+    intake-*) [ -f "$CANCCU_HOME/steps/${k#intake-}" ] ;;
     *) is_managed "$k" ;;
   esac
 }
@@ -140,6 +141,7 @@ run_label() {
   case $1 in
     review-*) echo "$(review_mode_of "${1#review-}") PR #${1#review-}" ;; answer-*) echo "answerer #${1#answer-}" ;;
     plan-*) echo "planner of step $(step_title "${1#plan-}")" ;;
+    intake-*) unit_title "$1" ;;
     *) echo "worker #$1" ;;
   esac
 }

@@ -59,6 +59,29 @@ ok "an answer that is not JSON: the step needs you, no second run in that wave" 
 ok "… its epic comment has the intake text, not the planner's" eq "$(grep '^issue comment 90 ' "$FAKE/gh.log" | grep -c 'The intake run of this step failed') $(grep '^issue comment 90 ' "$FAKE/gh.log" | grep -c 'plan again')" "1 0"
 ok "… and says how to go on" eq "$(grep '^issue comment 90 ' "$FAKE/gh.log" | grep -c 'canccu-dispatcher intake. to try again')" 1
 
+# ---------------------------------------------------------------- the run's key is no issue number (#545)
+ienv title
+ok "#545: _unit_title of an intake key: intake: <step title>, nothing on stderr" \
+  eq "$(lib eval 'fetch >/dev/null; _unit_title intake-12 2>&1')" "intake: 3 Events"
+dispatch --once; live_lock intake-12; : > "$CANCCU_HOME/dispatch.log"; dispatch --once
+ok "#545: a pass with a live intake run logs no jq error" \
+  not grep -h 'jq:' "$CANCCU_HOME/dispatch.log" "$E/out"
+ok "… the snapshot shows it, with its title and no issue" \
+  eq "$(jq -r '.running[] | select(.key == "intake-12") | "\(.title) \(.issue) \(.issues | length)"' "$CANCCU_HOME/status.json")" "intake: 3 Events null 0"
+ok "… as the dispatcher's own run, not one started by hand" \
+  eq "$(jq -r '.other_runs | length' "$CANCCU_HOME/status.json")" 0
+st=$(PATH="$fb:$PATH" "$root/bin/canccu-status" 2>&1)
+ok "… canccu-status names it by that title, under running" \
+  grep -qE '^  intake: 3 Events +[0-9]+[smhd]' <<<"$st"
+ok "… the digest's and the alert's run label too" eq "$(lib run_label intake-12)" "intake: 3 Events"
+# a review of a PR that closes no issue has no issue either, and its key is no number
+PR_BRANCH=side pr 60 1 "$HA" | jq '.closingIssuesReferences = []' | prs
+live_lock review-60; : > "$CANCCU_HOME/dispatch.log"; dispatch --once
+ok "#545: a pass with a live review of a PR closing no issue logs no jq error" \
+  not grep -h 'jq:' "$CANCCU_HOME/dispatch.log" "$E/out"
+ok "… the snapshot shows it, with no title and no issue" \
+  eq "$(jq -r '.running[] | select(.key == "review-60") | "[\(.title)] \(.issue)"' "$CANCCU_HOME/status.json")" "[] null"
+
 # reaped <final message>: the intake run of step 12 ends with it, and a pass reaps it
 reaped() { dispatch --once; ended "$1"; dispatch --once; }
 phase12() { sed -n 's/^phase=//p' "$CANCCU_HOME/steps/12"; }
