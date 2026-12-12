@@ -3,7 +3,8 @@
 # Part of lib/canccu-common.sh (sourced by it, never run): auto-intake (#471), the part that
 # decides: when a run starts, whether its result is valid, which item may be `ready`. The run
 # itself, the filing and the answer are lib/canccu-intakerun.sh. docs/reference/intake.md.
-# State: $CANCCU_HOME/intake/ (<m>.wave, <m>.ask, <m>.read, ledger, request).
+# State: $CANCCU_HOME/intake/ (<m>.wave, <m>.ask, <m>.read, ledger, request); intake_new in a
+# step's state marks a step intake opened itself (#502).
 
 INTAKE_SECTIONS='["Goal","Change","Acceptance criteria","Depends on / Risk"]'
 INTAKE_EXAMPLE='{"schema":1,"step":12,"items":[{"id":1,"title":"Fix the date in the export header","kind":"fix","scope":"technical","risk":"low","evidence":"the command and its output that show the bug","regression_of":null,"body":"## Goal\n…\n\n## Change\n…\n\n## Acceptance criteria\n- [ ] …\n\n## Depends on / Risk\nRisk: low"}],"consumes":[]}'
@@ -76,10 +77,70 @@ intake_tick() {
   return 0
 }
 
-# intake_cmd: canccu-dispatcher intake: asks the next pass for a run
+# intake_cmd [new]: canccu-dispatcher intake: asks the next pass for a run; new: no step is current
 intake_cmd() {
+  local what="starts a run for the current step"
+  [ "${1:-}" != new ] || what="opens a new step and starts a run for it; its items wait for your accept"
   mkdir -p "$(intake_dir)" && date +%s > "$(intake_dir)/request" &&
-    echo "intake requested: the next pass starts a run for the current step"
+    echo "intake requested: the next pass $what"
+}
+
+# intake_new_step <m>: a step intake opened that has not planned yet, so the owner has OK'd
+# nothing of it: none of its items may start on its own
+intake_new_step() { [ -n "$(step_get "$1" intake_new)" ] && [ "$(step_get "$1" wave)" = 0 ]; }
+
+# intake_empty_step: an open milestone of an earlier request that never got an issue (its run
+# failed): taken again, so failures do not pile up milestones. The title finds one whose state is lost.
+intake_empty_step() {
+  local m t
+  while IFS=$'\t' read -r m t; do
+    [ -n "$m" ] || continue
+    if intake_new_step "$m" || [[ $t =~ ^[0-9]+\ Intake$ ]]; then echo "$m"; return 0; fi
+  done < <(jqr '.[] | select(.open_issues == 0 and .closed_issues == 0) | "\(.number)\t\(.title)"' <<<"$MILESTONES")
+  return 1
+}
+
+# intake_open_step: a new milestone "<n> Intake", <n> one after the highest number of any milestone,
+# closed ones too; its number in INTAKE_STEP. Only the dispatcher makes it, never the run.
+intake_open_step() {
+  local all title n
+  INTAKE_STEP=""
+  all=$(ghj api --paginate "repos/$REPO/milestones?state=all&per_page=100") || return 1
+  title=$(jq -rs '([.[][].title | (capture("^\\s*(?<d>[0-9]+)") | .d | tonumber)] | max // 0) + 1 | "\(.) Intake"' <<<"$all") || return 1
+  mut_out gh api -X POST "repos/$REPO/milestones" -f title="$title" || return 1
+  n=$(grep '^{' <<<"$MUT_OUT" | jqr '.number // empty')
+  [[ $n =~ ^[0-9]+$ ]] || return 1
+  MILESTONES=$(jq -c --argjson n "$n" --arg t "$title" '. + [{number: $n, title: $t, open_issues: 0, closed_issues: 0}]' <<<"$MILESTONES")
+  INTAKE_STEP=$n
+  log "step $title: intake opened it, no step was current"
+}
+
+# intake_new_tick <go>: once per pass. A new step's milestone is empty until its items are filed,
+# so it is not current and the loop over current steps misses its run: reap it here. A request
+# with no current step opens one.
+intake_new_tick() {
+  local go=$1 m cur open
+  cur=$(current_step_ids) open=$(jqr '.[].number' <<<"$MILESTONES")
+  for m in $(step_ids); do
+    intake_new_step "$m" && ! grep -qx "$m" <<<"$cur" && reap_intake "$m"
+  done
+  (( go )) && [ -e "$(intake_dir)/request" ] && [ -z "$cur" ] || return 0
+  ! backing_off || return 0   # a reap just above may have hit the usage limit: go predates it
+  # one new step at a time: a run or an unfiled result of one goes first
+  for m in $(step_ids); do
+    intake_new_step "$m" && grep -qx "$m" <<<"$open" || continue
+    step_get "$m" intake_started | grep -q . && return 0
+    [ -s "$(intake_dir)/$m.result" ] && return 0
+  done
+  # checked before the milestone is made: nothing is opened that could not start
+  draining && return 0
+  take_slot intake-new || return 0
+  if ! m=$(intake_empty_step); then intake_open_step || return 0; m=$INTAKE_STEP; fi
+  (( CANCCU_DRY )) && return 0
+  step_set "$m" intake_new=1 phase=idle wave=0 track=main title="$(step_title "$m")"
+  [ -n "$(step_get "$m" started_at)" ] || step_set "$m" started_at="$(now)"
+  start_intake "$m" && rm -f "$(intake_dir)/request"
+  return 0
 }
 
 # shellcheck source=canccu-intakerun.sh

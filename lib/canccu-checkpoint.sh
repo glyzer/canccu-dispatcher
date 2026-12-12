@@ -246,6 +246,8 @@ step_tick() {
     health) checkpoint_tick "$m" ;;
   esac
   ph=$(step_get "$m" phase)
+  # every item of a step intake opened was dropped: nothing was built, so no health pass
+  if [ "$ph" = idle ] && intake_new_step "$m" && health_due "$m"; then step_set "$m" health=skipped; return 0; fi
   # every work issue closed: the step stays current (health-due) until its health pass starts
   [ "$ph" = idle ] && health_due "$m" && { step_set "$m" phase=health-due; ph=health-due; }
   case $ph in idle|planning|health-due) ;; *) return 0 ;; esac

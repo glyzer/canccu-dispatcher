@@ -7,6 +7,17 @@ read-only, untrusted session (`INTAKE_MODEL`, default `opus`; `BUDGET_INTAKE`; w
 that reads the owner's open follow-up issues, the step's notes, the wave's findings and
 `docs/plan/`, and ends with one JSON result. Only the dispatcher writes to GitHub.
 
+## No current step
+
+With no current step (every milestone is done), nothing starts on its own, but
+`canccu-dispatcher intake` still works: the next pass makes a milestone `<n> Intake` (`<n>`: one
+after the highest leading number of any milestone, closed ones too) and starts the run on it. Rename
+it if you like. **None of its items is labelled `ready`**, whatever they are: they all wait for your
+answer, and the step plans only once you accept one. It has no epic, so you answer with the CLI the
+feed line names. If
+you drop every item, the step ends with no health pass. A run that fails leaves the milestone empty:
+one `needs-you` feed line, and the next request reuses it. After a usage limit the request is kept.
+
 ## The result
 
 `{"schema":1,"step":<m>,"items":[…],"consumes":[<follow-up numbers>]}`. An item has `id`, `title`,
@@ -50,7 +61,7 @@ each filed issue also carries a `canccu-intake` marker, so a lost ledger never f
 
 `canccu-dispatcher intake [--project <name>]` asks the next pass for an intake run on the current
 step (phase `running` or `idle`), even with `INTAKE=off` or after the wave's run. With no current
-step running or idle it says so (`no current step is running or idle (phase <phase>)`) and exits
+step at all it asks for a new one (above). With current steps, none running or idle, it says so (`no current step is running or idle (phase <phase>)`) and exits
 non-zero. A request on an idle step that has not planned yet (wave 0) starts a run, and its prompt says so. The budget, the pause and the free slots
 still apply.
 
