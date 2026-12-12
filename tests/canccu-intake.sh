@@ -148,6 +148,47 @@ ok "everything answered: the intake line is closed" eq "$(awk -F '\t' '$5 == "cl
 : > "$FAKE/gh.log"; dispatch --once
 ok "an answer is read once" not grep -q '^issue edit 900' "$FAKE/gh.log"
 
+# ---------------------------------------------------------------- a step with no epic (#505)
+ienv noepic
+sed -i '/^epic=/d; /^checkpoint=/d' "$CANCCU_HOME/steps/12"
+{ issue 101 in-progress "" "3 Events"; issue 201 follow-up "a follow-up"; } | issues
+mkdir -p "$CANCCU_HOME/intake"; echo 1 > "$CANCCU_HOME/intake/12.wave"
+: > "$FAKE/gh.log"
+lib intake_file 12 "$(result "$(item 3 feature product normal '')
+$(item 4 feature product normal '')")" >/dev/null
+ok "no epic: no ask comment is posted" not grep -q '^issue comment .*canccu-intake' "$FAKE/gh.log"
+ok "… the feed line names the CLI" eq "$(awk -F '\t' '$5 == "intake"' "$CANCCU_HOME/events" | grep -c -- 'canccu-dispatcher intake --project web --step 12 --accept <ids> --drop <ids>')" 1
+ok "… the ask is kept for the answer" eq "$(cut -f1 "$CANCCU_HOME/intake/12.ask" | tr '\n' ' ')" "1.3 1.4 "
+printf '1.3\t900\n1.4\t901\n' > "$CANCCU_HOME/intake/12.ask"
+: > "$FAKE/gh.log"
+out=$(PATH="$fb:$PATH" "$root/bin/canccu-dispatcher" intake --project web --accept 1.3 --drop 1.4 2>&1); rc=$?
+ok "the CLI answer succeeds" eq "$rc" 0
+ok "… accept labels the issue ready" grep -qE '^issue edit 900 .*--add-label ready' "$FAKE/gh.log"
+ok "… drop closes the issue" grep -qE '^issue close 901 ' "$FAKE/gh.log"
+ok "… the ask is used up" test ! -s "$CANCCU_HOME/intake/12.ask"
+printf '1.4\t901\n' > "$CANCCU_HOME/intake/12.ask"
+out=$(PATH="$fb:$PATH" "$root/bin/canccu-dispatcher" intake --project web --accept 1.3 2>&1); rc=$?
+ok "an id that waits for nothing is reported, exit non-zero" eq "$([ "$rc" -ne 0 ] && echo fail) $(grep -c '1.3' <<<"$out")" "fail 1"
+
+# two current steps both wait on 1.3: --step picks the step, no --step refuses
+mkdir -p "$CANCCU_HOME/intake"; printf '1.3\t900\n' > "$CANCCU_HOME/intake/3.ask"; printf '1.3\t950\n' > "$CANCCU_HOME/intake/7.ask"
+: > "$FAKE/gh.log"
+two='CURRENT_STEPS='\''[{"milestone":3},{"milestone":7}]'\'''
+out=$(lib eval "$two; intake_answer_cmd '' '1.3' 2>&1"); rc=$?
+ok "two steps wait, no --step: refused" eq "$([ "$rc" -ne 0 ] && echo fail) $(grep -c -- '--step' <<<"$out") $(grep -c '^issue close' "$FAKE/gh.log")" "fail 1 0"
+out=$(lib eval "$two; intake_answer_cmd '' '1.3' 7" 2>&1); rc=$?
+ok "--step 7: the drop goes to step 7's issue" eq "$rc $(grep -c '^issue close 950 ' "$FAKE/gh.log") $(grep -c '^issue close 900 ' "$FAKE/gh.log")" "0 1 0"
+ok "… step 3 still waits" test -s "$CANCCU_HOME/intake/3.ask"
+
+# an open checkpoint of the step takes the ask when the step has no epic
+ienv cpask
+sed -i '/^epic=/d; /^checkpoint=/d' "$CANCCU_HOME/steps/12"
+{ issue 95 checkpoint "" "3 Events"; issue 201 follow-up "a follow-up"; } | issues
+mkdir -p "$CANCCU_HOME/intake"; echo 1 > "$CANCCU_HOME/intake/12.wave"
+: > "$FAKE/gh.log"
+lib eval "ISSUES=\$(cat '$FAKE/issues.json'); intake_file 12 '$(result "$(item 3 feature product normal '')")'" >/dev/null
+ok "no epic, an open checkpoint: the ask goes there" grep -qE '^issue comment 95 .*canccu-intake.*Item 3' "$FAKE/gh.log"
+
 ienv unmerged
 dispatch --once
 mkdir -p "$WORKERS_DIR/worktrees/web/intake-12"
