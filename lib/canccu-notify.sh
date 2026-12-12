@@ -87,7 +87,7 @@ notify_wanted() {
     info) ;;
     *) return 1 ;;
   esac
-  local k=${NOTIFY_KINDS-accept plan question needs-you checkpoint step-done wave-accept queue-empty}
+  local k=${NOTIFY_KINDS-accept plan question needs-you checkpoint step-done wave-accept queue-empty intake}
   [[ " ${k//,/ } " == *" $(notify_kind "$3") "* ]]
 }
 

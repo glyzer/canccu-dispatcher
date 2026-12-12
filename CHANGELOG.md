@@ -6,6 +6,9 @@ Every release of canccu-dispatcher, newest first. The version is in `VERSION`;
 
 ## Unreleased
 
+- `LOOKAHEAD_WAVES` counts per track: the main track's waiting waves never hold back a Parallel
+  tracks step. `NOTIFY_KINDS` now defaults to include `intake`: add it to one you set yourself.
+
 ## [1.1.1] — 2026-12-12
 
 Release 1.1.1: the intake fixes since 1.1.0, so a tagged build has a working intake.
@@ -109,8 +112,9 @@ autonomy and waves) and the Parallel tracks step.
   on origin continues the run, told to open the PR (draft is fine) first; a package's prompt asks
   for a draft PR after its first pushed task. A branch that did not move is still `needs-you`.
 - The review brake counts recurring findings as no escaped defect (#451, #468): a `Recurring
-  finding:` PR with a `Regression of:` line is not counted. `canccu-dispatcher regressions` lists
-  what the brake counts.
+  finding:` issue with a `Regression of:` line is not counted; a 0.00 baseline engages the brake
+  from 2 escaped defects, not 1. `canccu-dispatcher regressions` lists what it counts.
+- A step's needs-you with no epic reaches the owner (#401, #409); a red main files one issue (#469).
 - A merged `Part <n> of #<issue>` PR with `Refs #<issue>` queues the issue again (`ready`) instead
   of `needs-you`; the feed gets a `part-merged` line (#318).
 - Cost report (#390): `canccu-status --costs` ends with the cost per merged unit by run type, with

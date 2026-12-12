@@ -113,7 +113,7 @@ step_needs_you() {
   [ -n "$i" ] || { step_ny_ask "$m" "$2"; return 0; }
   edit_issue "$i" --add-label needs-you
   comment_issue "$i" "**Needs you** (canccu-dispatch): step $(step_title "$m"): $2
-Remove \`needs-you\` from this issue to plan again; your comments here go to the planner."
+${NY_TAIL:-Remove \`needs-you\` from this issue to plan again; your comments here go to the planner.}"
 }
 
 # byte_cut <n> <text>: <text> cut to <n> bytes plus "…", whatever the locale, never inside a

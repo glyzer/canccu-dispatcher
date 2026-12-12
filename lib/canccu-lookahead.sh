@@ -8,23 +8,24 @@
 lookahead_on() { [[ ${LOOKAHEAD_WAVES:-1} =~ ^[0-9]+$ ]] && (( ${LOOKAHEAD_WAVES:-1} > 0 )); }
 waiting_phase() { case $1 in accept) return 0 ;; check|merging) lookahead_on ;; *) return 1 ;; esac; }
 
-# in_scope <m> <k>: unit k counts for step m's look-ahead gate. The main track shares one gate (a
-# step plans ahead of the one before it); a Parallel tracks step has its own, so the main
-# track's waiting waves never hold it back. No m: every unit.
+# in_scope <m> <k> [<track of m>]: unit k counts for step m's look-ahead gate. The main track shares
+# one gate (a step plans ahead of the one before it); a Parallel tracks step has its own, so the
+# main track's waiting waves never hold it back. No m: every unit. A loop passes m's track, read once.
 in_scope() {
   local m=$1 k=$2 s
   [ -n "$m" ] || return 0
   s=$(st_get "$k" step); [ -n "$s" ] || return 1
   [ "$s" = "$m" ] && return 0
-  [ "$(step_track "$m")" = main ] && [ "$(step_track "$s")" = main ]
+  # the unit's step may no longer be current, so its track is read from the step file
+  [ "${3:-$(step_track "$m")}" = main ] && [ "$(step_get "$s" track)" = main ]
 }
 
 # lookahead_held [<m>]: the first unit (of step m's scope) waiting on the product owner for longer
 # than its wave took, or 1
 lookahead_held() {
-  local k m w s e at
+  local k m w s e at tr; tr=$(step_track "${1:-0}")
   for k in $(managed); do
-    in_scope "${1:-}" "$k" || continue
+    in_scope "${1:-}" "$k" "$tr" || continue
     [ "$(st_get "$k" phase)" = accept ] && [ "$(need_owner "$k" accept)" = po ] || continue
     m=$(st_get "$k" step) w=$(st_get "$k" wave); [ -n "$m" ] && [ -n "$w" ] || continue
     s=$(step_get "$m" "w${w}_start") e=$(step_get "$m" "w${w}_end"); [ -n "$s" ] && [ -n "$e" ] || continue
@@ -43,10 +44,10 @@ lookahead_tick() {
 # lookahead_may_plan <m>: another wave of step m may be planned: not too many wait already, none
 # for too long, in m's scope
 lookahead_may_plan() {
-  local k n
+  local k n tr; tr=$(step_track "${1:-0}")
   lookahead_on || return 0
   n=$(for k in $(managed); do
-        in_scope "${1:-}" "$k" || continue
+        in_scope "${1:-}" "$k" "$tr" || continue
         [ -n "$(st_get "$k" step)" ] && [ -n "$(st_get "$k" wave)" ] && waiting_phase "$(st_get "$k" phase)" &&
           echo "$(st_get "$k" step) $(st_get "$k" wave)"
       done | sort -u | grep -c .)

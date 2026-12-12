@@ -7,7 +7,8 @@ The guides (getting started, install, upgrading, security, …) are in [`../READ
 
 | Topic | Covers |
 |---|---|
-| [`commands.md`](commands.md) | Roles, every command, the labels, whose PRs the dispatcher acts on |
+| [`commands.md`](commands.md) | Roles and every command |
+| [`labels.md`](labels.md) | The labels, whose PRs the dispatcher acts on |
 | [`config.md`](config.md) | Every config key with its default, changing a setting, the settings table |
 | [`config-steps.md`](config-steps.md) | The keys of steps, packages, reviews, usage and pacing |
 | [`config-runs.md`](config-runs.md) | The keys of CI and its fix runs, release-reds and the narrow runs' models |

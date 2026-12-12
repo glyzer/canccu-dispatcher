@@ -98,8 +98,9 @@ continue_task() {
   local h t; h=$(cat "$(handoff_file "$1")" 2>/dev/null)
   t="Your earlier run stopped at its $(st_get "$1" cont_why) while it made progress: this is continuation $(st_get "$1" cont) of ${CONTINUE_MAX:-3}. It ended with this handoff: $(oneline 3000 "${h:-none; read the git log of the branch and the PR}"). Continue the task from where the branch and this handoff leave it; push at least every 30 turns.$(continue_pr_line "$1")"
   # a fresh session does not see the first prompt's "stop once the PR is open and ready"; a package's
-  # task already says when its PR is ready
-  if [ -z "$(st_get "$1" pkg)" ] && ! grep -qiF 'mark the PR ready' <<<"$t"; then t+=" Mark the PR ready when done."; fi
+  # task already says when its PR is ready. Not checked against the text: it holds the handoff, whose
+  # own words must not drop the line
+  if [ -z "$(st_get "$1" pkg)" ]; then t+=" Mark the PR ready when done."; fi
   echo "$t"
 }
 

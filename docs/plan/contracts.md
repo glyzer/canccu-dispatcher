@@ -74,7 +74,7 @@ Every event has one class:
 | `idle` | `ask` | §1 | a unit sits in a phase with nothing running; unit `-`: nothing has run and nobody is asked about a unit |
 | `checkpoint` | `ask` | `po` | a step's checkpoint waits |
 | `queue-empty` | `ask` | `leader` with `LEADER=on`, else `po` | nothing runs, is ready or waits on anyone for `IDLE_ALARM_MIN`, or (text `queue low`) a step's wave has nothing ready behind it; once per spell |
-| `intake` | `ask` | `po` | an intake run filed issues that wait for the owner's accept or drop (`intake: accept 3, drop 4` on the step's epic); closed with `closes <id>` when none is left |
+| `intake` | `ask` | `po` | an intake run filed issues that wait for the owner's accept or drop (`intake: accept 3, drop 4` on the step's epic); closed with `closes <id>` when none is left; pushed with the default `NOTIFY_KINDS` |
 | `wave-accept` | `ask` | `po` | a wave's user-visible changes wait for their one accept |
 | `live-comment` | `ask` | `po` | a product owner's comment came while a run was alive and was not taken |
 | `handover` | `ask` | `po` | §1 rule 7 |
@@ -157,11 +157,16 @@ A package adds its setting with the name and default below (rule 5 of the plan a
 | `ACCEPT_CHANNELS` | all | which accept channels count: `label`, `ship`, `reply`, `leader`, or `all` | S2 | yes |
 | `LEADER_ACCEPTS` | none | `technical` or `none`; read by the owner rule from F1, acted on from L1 | F1 | yes |
 | `LEADER_ACCEPTS_HIGH_RISK` | 0 | 1 lets the leader accept high-risk technical PRs (hardened level only) | F1 | yes |
+| `INTAKE` | on | `on`: when a step's queue runs low one intake run drafts the next issues; `off`: only `canccu-dispatcher intake` starts one | #471 | no |
+| `INTAKE_MODEL` | opus | the intake run's model; empty: `MODEL` | #471 | no |
+| `BUDGET_INTAKE` | `60 10 30` | turns, USD, minutes: the cap of one intake run (it counts toward `STEP_BUDGET`) | #471 | no |
+| `INTAKE_READY_MAX` | 5 | issues one intake run may label `ready` on its own | #471 | no |
+| `INTAKE_ISSUES_MAX` | 8 | issues one intake run may file | #471 | no |
 | `REVIEW_BRAKE` | auto | `auto`: the brake (§8) engages on its triggers; `off`: never | L1 | yes |
 | `BRAKE_WINDOW` | 20 | merged PRs the review measurement and the brake's escaped-defect trigger count over | L1 | yes |
 | `WORKER_WATCHES_CI` | 1 | 0: workers stop at "PR ready" and the dispatcher watches CI | P2 | no |
 | `NOTIFY` | github | `github`, `telegram`, both, or `off` | 0.3 | yes |
-| `NOTIFY_KINDS` | `accept plan question needs-you checkpoint step-done wave-accept queue-empty` | the feed kinds pushed to the product owner; class `interrupt` is always pushed whatever this list says; `pr-needs-you` and `run-ended` count as `needs-you`; `idle` and `hold` are off unless named, and `idle` is never pushed while the unit has an open item | 0.3 | no |
+| `NOTIFY_KINDS` | `accept plan question needs-you checkpoint step-done wave-accept queue-empty intake` | the feed kinds pushed to the product owner; class `interrupt` is always pushed whatever this list says; `pr-needs-you` and `run-ended` count as `needs-you`; `idle` and `hold` are off unless named, and `idle` is never pushed while the unit has an open item | 0.3 | no |
 | `NOTIFY_BATCH_MIN` | 10 | items that come within this many minutes go as one message; 0 sends each at once | 0.3 | no |
 | `NOTIFY_MAX_PER_DAY` | 12 | pushed messages above this go to the digest; `interrupt` is never capped | 0.3 | no |
 | `NOTIFY_REMIND_H` | 0 | an item open longer than this many hours is listed again in the next digest, never as a message of its own; 0: none | 0.3 | no |

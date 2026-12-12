@@ -14,7 +14,7 @@ lenv() {
   json c90.json '{"comments": []}'; route 'issue view 90 *' c90.json; route 'api -X PATCH *' empty.json
   { issue 90 epic "" "3 Events"; issue 101 in-progress,awaiting-accept "" "3 Events"; issue 41 ready "" "4 Later"; } | issues
   mkdir -p "$CANCCU_HOME/steps"; printf '%s\n' "$PA" > "$CANCCU_HOME/steps/12.plan-1.json"
-  printf 'phase=running\nwave=1\nplan=%s\nstarted_at=%s\ntitle=3 Events\nepic=90\n' "$CANCCU_HOME/steps/12.plan-1.json" "$((NOW - 3600))" > "$CANCCU_HOME/steps/12"
+  printf 'phase=running\nwave=1\nplan=%s\nstarted_at=%s\ntitle=3 Events\ntrack=main\nepic=90\n' "$CANCCU_HOME/steps/12.plan-1.json" "$((NOW - 3600))" > "$CANCCU_HOME/steps/12"
   waits 101 1
 }
 # waits <n> <wave> [accept_at]: unit <n> of step 3 waits for the product owner's accept
@@ -85,6 +85,14 @@ for v in cap slow; do
   dispatch --once; dispatch --once
   ok "main track: $v: the Parallel tracks step still plans its wave" eq "$(plans 14)" 1
 done
+
+# a unit of a step that is no longer current keeps its track: the main track's gate still counts it
+lenv gone
+state 102 pkg=a step=12 wave=2 members=102 branch=102-x phase=accept pr=72 "accept_sha=$HA" "accept_at=$((NOW - 60))" "reason=manual: risk high"
+jq -s . > "$FAKE/ms.json" < <(ms 13 "4 Later")
+pr 71 101 "$HA" > "$FAKE/p1"; pr 72 102 "$HA" > "$FAKE/p2"; jq -s . "$FAKE/p1" "$FAKE/p2" > "$FAKE/prs.json"
+dispatch --once; dispatch --once
+ok "a unit whose step is not current keeps its main track: two waiting waves hold the next one" eq "$(plans 13)" 0
 
 echo "canccu-lookahead tests: $npass passed, $nfail failed"
 (( nfail == 0 ))

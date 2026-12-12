@@ -48,6 +48,8 @@ live_lock intake-12; dispatch --once
 ok "… not twice while it runs" eq "$(runs_of)" 1
 rm -f "$WORKERS_DIR/web-intake-12.lock"; last intake-12 done "not json"; dispatch --once
 ok "an answer that is not JSON: the step needs you, no second run in that wave" eq "$(runs_of) $(sed -n 's/^phase=//p' "$CANCCU_HOME/steps/12")" "1 needs-you"
+ok "… its epic comment has the intake text, not the planner's" eq "$(grep '^issue comment 90 ' "$FAKE/gh.log" | grep -c 'The intake run of this step failed') $(grep '^issue comment 90 ' "$FAKE/gh.log" | grep -c 'plan again')" "1 0"
+ok "… and says how to go on" eq "$(grep '^issue comment 90 ' "$FAKE/gh.log" | grep -c 'canccu-dispatcher intake. to try again')" 1
 
 ienv off INTAKE=off
 dispatch --once
@@ -112,6 +114,24 @@ ok "canccu-dispatcher intake writes the request" eq "$rc $([ -e "$CANCCU_HOME/in
 rm -f "$CANCCU_HOME/intake/request"; echo '[]' > "$FAKE/ms.json"
 out=$(PATH="$fb:$PATH" "$root/bin/canccu-dispatcher" intake --project web 2>&1); rc=$?
 ok "… with no current step it says so, exits non-zero and writes nothing" eq "$([ "$rc" -ne 0 ] && echo fail) $(grep -c 'no current step' <<<"$out") $([ -e "$CANCCU_HOME/intake/request" ] && echo found)" "fail 1 "
+
+for ph in planning checkpoint; do
+  idle_env "cli-$ph"; sed -i "s/^phase=idle/phase=$ph/" "$CANCCU_HOME/steps/12"
+  out=$(PATH="$fb:$PATH" "$root/bin/canccu-dispatcher" intake --project web 2>&1); rc=$?
+  ok "the CLI refuses a step in $ph and writes nothing" eq "$([ "$rc" -ne 0 ] && echo fail) $(grep -c "no current step is running or idle (phase $ph): intake waits until it is" <<<"$out") $([ -e "$CANCCU_HOME/intake/request" ] && echo found)" "fail 1 "
+done
+
+# WAVE_ROLLING sets a step idle while its packages run: no intake until they are done
+idle_env idle-running
+state pkg-12-a pkg=a step=12 wave=3 "members=101 102" branch=pkg-12-a phase=work; live_lock pkg-12-a
+{ issue 90 epic "" "3 Events"; issue 101 in-progress "" "3 Events"; issue 102 in-progress "" "3 Events"; } | issues
+dispatch --once
+ok "an idle step with a package still running is not due" eq "$(runs_of)" 0
+
+# wave 0: the step has not planned yet
+P0=$(lib eval 'MILESTONES=$(cat '"$FAKE"'/ms.json); step_get() { [ "$2" = wave ] && echo 0; }; intake_prompt 12')
+ok "prompt at wave 0: says the step has not planned yet" grep -qF 'the step has not planned yet' <<<"$P0"
+ok "… not 'behind the step's wave'" not grep -qF "behind the step's wave" <<<"$P0"
 
 ienv ready
 { issue 90 epic "" "3 Events"; issue 101 in-progress "" "3 Events"; issue 102 in-progress "" "3 Events"; issue 105 ready "" "3 Events"; } | issues

@@ -56,6 +56,8 @@ intake_due() {
   ph=$(step_get "$m" phase)
   w=$(step_get "$m" wave) && [ -n "$w" ] || return 1
   [ "$ph" = running ] || { [ "$ph" = idle ] && (( w > 0 )); } || return 1
+  # WAVE_ROLLING sets a step idle while the packages of its plan still run
+  [ "$ph" != idle ] || wave_over "$m" || return 1
   [ -z "$(ready_left)" ] || return 1
   [ "$(intake_wave_get "$m")" != "$w" ]
 }

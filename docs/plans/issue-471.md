@@ -26,7 +26,7 @@ Building starts once these are answered; each has the default this plan builds.
    high risk, no reproduction, an item in a new step) is filed without `ready` and listed in the
    ask.
 3. **Where the batched ask lives and how it is answered.** Default: one comment on the step's epic
-   (marked `<!-- canccu-intake -->`, edited in place like the plan comment), and one feed line of
+   (marked `<!-- canccu-intake -->`; the code posts a new comment for each run instead of editing one in place), and one feed line of
    the new kind `intake` (class `ask`, owner `po`). It numbers the items. The product owner
    replies with a comment by `USER_LOGIN` on the epic holding a line `intake: accept 3 5, drop 4`
    (`accept all`, `drop all` also work). Accept labels the issue `ready`; drop closes it with a

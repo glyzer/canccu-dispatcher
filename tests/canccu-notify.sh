@@ -355,6 +355,14 @@ route "api repos/example-org/web/contents/web/mock/home.svg?ref=$HA*" home.svg
 PATH="$E/bin:$PATH" dispatch --once
 ok "NOTIFY_CONTENT=link: a passed PR that changes an SVG sends no photo" eq "$(calls sendPhoto)" 0
 ok "… and its SVGs are not read" not grep -qF 'contents/web/mock/home.svg' "$FAKE/gh.log"
+# the default list is one thing in four places: the code, the config default, the settings words, the contract
+dk=$(lib eval 'unset NOTIFY_KINDS; . "$root/lib/canccu-config.default"; echo "$NOTIFY_KINDS"')
+ck=$(sed -n 's/^| `NOTIFY_KINDS` | `\([^`]*\)`.*/\1/p' "$root/docs/plan/contracts.md")
+ok "the contract's default NOTIFY_KINDS is the config default" eq "$ck" "$dk"
+ok "… and the code's fallback, when NOTIFY_KINDS is unset" eq "$(grep -o 'NOTIFY_KINDS-[^}]*' "$root/lib/canccu-notify.sh" | head -1)" "NOTIFY_KINDS-$dk"
+ok "… and the docs page lists the same" grep -qF "The default is
+  \`$dk\`" "$root/docs/reference/notify.md"
+
 ok "no process of these tests is left running" eq "$(left)" ""
 left | cut -d' ' -f1 | xargs -r kill 2>/dev/null
 

@@ -58,7 +58,7 @@ worktree (or the main clone when there is none). Workers keep their project sett
 branch from `origin/main`.
 
 PRs that are not ours (a fork, another author, an issue the dispatcher does not manage) are never
-reviewed, merged or commented on ([`reference/commands.md`](reference/commands.md)).
+reviewed, merged or commented on ([`reference/labels.md`](reference/labels.md)).
 
 ## How prompt injection is contained
 
