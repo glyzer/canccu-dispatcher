@@ -20,7 +20,8 @@ one `needs-you` feed line, and the next request reuses it. After a usage limit t
 
 ## The result
 
-`{"schema":1,"step":<m>,"items":[…],"consumes":[<follow-up numbers>]}`. An item has `id`, `title`,
+`{"schema":1,"step":<m>,"items":[…],"consumes":[<follow-up numbers>]}`. It is the final message,
+or the last line of it that starts with `{` when prose comes before it. An item has `id`, `title`,
 `kind` (`fix`, `bug`, `feature`, `chore`), `scope` (`technical`, `product`), `risk`, `evidence`,
 `regression_of` (a PR number or null) and a `body` with the sections `## Goal`, `## Change`,
 `## Acceptance criteria`, `## Depends on / Risk`. More than `INTAKE_ISSUES_MAX` items, a missing
