@@ -118,7 +118,6 @@ ok "a checkpoint asks once for waves 1 and 2" eq "$(asks) $(row)" "1 asked,asked
 wenv wave-several
 sed -i 's/^wave=1/wave=3/' "$CANCCU_HOME/steps/12"
 printf '2\t72\tpkg-12-b\tLater page\topen /later\tnew\n3\t73\tpkg-12-c\tThird page\topen /third\tnew\n' >> "$CANCCU_HOME/steps/12.visible"
-sed -i 's/^wave=3/wave=3\nw2_end=1/' "$CANCCU_HOME/steps/12"
 lib wave_accept_tick; lib wave_accept_tick
 ok "several waves ready at once: one ask, rows of waves 1 and 2 asked, wave 3 new" eq "$(asks) $(row)" "1 asked,asked,new"
 ok "… the one ask lists PRs 71 and 72" eq "$(grep -c 'PR #7[12]' "$FAKE/comment-90")" 2

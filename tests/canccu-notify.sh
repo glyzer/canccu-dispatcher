@@ -360,8 +360,8 @@ dk=$(lib eval 'unset NOTIFY_KINDS; . "$root/lib/canccu-config.default"; echo "$N
 ck=$(sed -n 's/^| `NOTIFY_KINDS` | `\([^`]*\)`.*/\1/p' "$root/docs/plan/contracts.md")
 ok "the contract's default NOTIFY_KINDS is the config default" eq "$ck" "$dk"
 ok "… and the code's fallback, when NOTIFY_KINDS is unset" eq "$(grep -o 'NOTIFY_KINDS-[^}]*' "$root/lib/canccu-notify.sh" | head -1)" "NOTIFY_KINDS-$dk"
-ok "… and the docs page lists the same" grep -qF "The default is
-  \`$dk\`" "$root/docs/reference/notify.md"
+# joined first: grep reads a two-line pattern as two patterns, either of which passes
+ok "… and the docs page lists the same" grep -qF "The default is \`$dk\`" <<<"$(tr '\n' ' ' < "$root/docs/reference/notify.md" | tr -s ' ')"
 
 ok "no process of these tests is left running" eq "$(left)" ""
 left | cut -d' ' -f1 | xargs -r kill 2>/dev/null

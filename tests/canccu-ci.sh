@@ -20,12 +20,19 @@ job() { sed -n '/^jobs:/,$p' "$1" | awk -v id="  $2:" '$0 == id { on = 1; next }
 ok "the workflows: CI, nightly, release, the review set and the review gate, plus the template's" \
   eq "$(echo "$workflows" | tr '\n' ' ')" "$W/ci.yml $W/nightly.yml $W/release.yml $W/review-gate.yml $W/review-set.yml $TR/workflows/review-gate.yml "
 # yaml_ok <file>: GitHub rejects a workflow that is not valid YAML (or has a bad expression);
-# actionlint when installed, else a YAML load; 0 with a note when neither exists
+# actionlint when installed, else a YAML load; 0 with a note, once, when neither exists
+noted=""
 yaml_ok() {
   if command -v actionlint >/dev/null; then actionlint "$1" >/dev/null 2>&1
   elif python3 -I -c 'import yaml' 2>/dev/null; then python3 -I -c 'import sys, yaml; yaml.safe_load(open(sys.argv[1]))' "$1" 2>/dev/null
-  else return 0; fi
+  else
+    [ -n "$noted" ] || echo "note: no actionlint or PyYAML: the workflow files are not parsed" >&2
+    noted=1
+  fi
 }
+# actionlint also fails on a lint finding, so the check's name says which of the two ran
+parses="parses as YAML"
+command -v actionlint >/dev/null && parses="parses as a workflow (actionlint)"
 printf 'name: x\njobs:\n  a:\n   runs-on: [\n' > "$T/broken.yml"
 if command -v actionlint >/dev/null || python3 -I -c 'import yaml' 2>/dev/null; then
   ok "a broken workflow file fails the YAML check" not yaml_ok "$T/broken.yml"
@@ -33,7 +40,7 @@ fi
 unpinned="" notimeout="" noperm=""
 for y in $workflows; do
   while IFS= read -r l; do unpinned+=" $y: $l"; done < <(grep -E '^\s*-?\s*uses:' "$y" | grep -vE 'uses: [^@ ]+@[0-9a-f]{40} # v[0-9]')
-  ok "$y: parses as a workflow" yaml_ok "$y"
+  ok "$y: $parses" yaml_ok "$y"
   ok "$y: no permission granted to the whole workflow" grep -qx 'permissions: {}' "$y"
   for j in $(jobs "$y"); do
     # in a variable: grep -q ends early and a pipe's SIGPIPE would fail the check under pipefail
