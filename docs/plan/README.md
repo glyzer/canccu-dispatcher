@@ -7,8 +7,9 @@ workers and the reviewer read it; an issue that disagrees with it is wrong until
 | File | Holds |
 |---|---|
 | this file | the goal, the rules, the roles, the decisions, the releases in outline |
-| [`0.2.md`](0.2.md) | release 0.2, package by package, in order |
-| [`contracts.md`](contracts.md) | the formats several packages share: owners, classes, the feed line, the ask form, new settings, new state fields, the actions log, review findings and the brake |
+| [`0.2.md`](0.2.md), [`0.2-release.md`](0.2-release.md) | release 0.2, package by package, in order; its release gate and release step |
+| [`contracts.md`](contracts.md) | the formats several packages share: owners, classes, the feed line, the ask form, new settings, new state fields, the actions log |
+| [`contracts-reviews.md`](contracts-reviews.md) | the rest of the shared formats: review findings, the review log and the brake |
 | [`issue-template.md`](issue-template.md) | the sections every work issue has |
 
 ## How the plan is used

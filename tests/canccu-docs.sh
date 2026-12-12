@@ -75,6 +75,9 @@ for t in $topics; do
   grep -qF "]($t)" "$R/README.md" || unlisted+=" $t"
 done
 ok "each reference topic stays under 15 KB" eq "${big# }" ""
+big=""
+for t in docs/plan/*.md; do (( $(wc -c < "$t") < 15000 )) || big+=" $t"; done
+ok "each page under docs/plan stays under 15 KB" eq "${big# }" ""
 ok "the reference index lists every topic" eq "${unlisted# }" ""
 unlisted=""
 for d in docs/*.md; do
@@ -96,7 +99,7 @@ ok "… and no worker adds a size exemption" grep -qF "A new exemption needs the
 # slug <heading>: GitHub's anchor of a heading
 slug() { tr '[:upper:]' '[:lower:]' <<<"$1" | sed -E 's/[^a-z0-9 _-]//g; s/ /-/g'; }
 broken=""
-for f in README.md CONTRIBUTING.md SECURITY.md CHANGELOG.md docs/*.md "$R"/*.md templates/*.md templates/repo/*.md; do
+for f in README.md CONTRIBUTING.md SECURITY.md CHANGELOG.md docs/*.md docs/plan/*.md "$R"/*.md templates/*.md templates/repo/*.md; do
   [ -f "$f" ] || continue
   while IFS= read -r l; do
     case $l in http*|mailto:*) continue ;; esac

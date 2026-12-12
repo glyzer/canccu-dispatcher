@@ -7,7 +7,7 @@ write this block are in [`reviews.md`](reviews.md).
 ## The finding block
 
 Every review and fix-check file ends with this block, in this order (the shape of
-`docs/plan/contracts.md` §8; the prompts quote it with its class lists and its `Pre-existing:` rule):
+`docs/plan/contracts-reviews.md` §8; the prompts quote it with its class lists and its `Pre-existing:` rule):
 
 ```
 Blocking:
