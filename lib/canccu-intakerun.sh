@@ -44,6 +44,7 @@ start_intake() {
     --name "intake#$m" --untrusted "$REPO_NAME" "$(intake_prompt "$m")" \
     "turns=$turns" "cost=$cost" "min=$mins" || return 1
   took_slot; step_key "$m" "intake-$m"
+  feed_settle "intake-new-$m" "a new run started"
   step_set "$m" intake_started="$(now)"
   intake_wave_put "$m" "$w"
   log "step $(step_title "$m"): intake started (wave $w, $(wc -w <<<"$(intake_followups)") follow-ups open)"
@@ -52,6 +53,14 @@ start_intake() {
 # intake_needs_you <m> <reason>: needs-you with the intake's own ask: the planner's "plan again" is
 # wrong for a run that failed, which no lifting of the label plans again
 intake_needs_you() {
+  # a new step has no issue whose label could be lifted, and needs-you would keep its empty
+  # milestone current: a feed line only, and the next request tries again
+  if intake_new_step "$1"; then
+    log "step $(step_title "$1"): the intake run of this new step failed: $2"
+    step_ask "intake-new-$1" "$1" "$(step_fit "$1" ": the intake run of this new step failed: " "$2" \
+      "; run canccu-dispatcher intake --project ${CANCCU_PROJECT:-$REPO_NAME} to try again")"
+    return 0
+  fi
   NY_TAIL='Remove `needs-you` from this issue to let the step go on; run `canccu-dispatcher intake` to try again.' \
     step_needs_you "$1" "The intake run of this step failed: $2."
 }
@@ -70,6 +79,8 @@ reap_intake() {
   intake_wt_remove "$m"
   if [ "$kind" = usage ]; then
     set_backoff "$(usage_reset "$(run_msg "intake-$m")")"; (( CANCCU_DRY )) || rm -f "$(intake_dir)/$m.wave"
+    # nothing finds a new step due on its own: its request is kept for after the back-off
+    ! intake_new_step "$m" || (( CANCCU_DRY )) || intake_cmd new >/dev/null
     log "step $(step_title "$m"): intake hit the usage limit; it runs again after the back-off"; return 0
   fi
   [ "$kind" = "done" ] || { intake_needs_you "$m" "the run ended without a result (${status:-$kind})"; return 0; }
@@ -117,11 +128,13 @@ intake_create() {
 # intake_file <m> <result json>: the issues, the ask for what is not ready, the follow-ups closed.
 # Ready needs intake_ready, a merged PR for a bug, and room under INTAKE_READY_MAX.
 intake_file() {
-  local m=$1 res=$2 it ready=0 n ref made="" ask="" lines="" c i aid f
+  local m=$1 res=$2 it ready=0 n ref made="" ask="" lines="" c i aid f max=${INTAKE_READY_MAX:-5}
+  # a new step starts only with the owner's OK
+  ! intake_new_step "$m" || max=0
   # ready is a dispatcher-side word here: 1 when it may label, else empty for the --label test
   while IFS= read -r it; do
     local r=""
-    if (( ready < ${INTAKE_READY_MAX:-5} )) && intake_ready "$it" &&
+    if (( ready < max )) && intake_ready "$it" &&
        { [ "$(jqr .kind <<<"$it")" != bug ] || intake_pr_merged "$(jqr .regression_of <<<"$it")"; }; then r=1 ready=$(( ready + 1 )); fi
     n=$(intake_create "$m" "$it" "$r") || { log "step $(step_title "$m"): intake could not file item $(jqr .id <<<"$it")"; return 1; }
     # a dry run files nothing, so it has no number to name
@@ -152,6 +165,7 @@ intake_file() {
     mut gh issue close "$c" -R "$REPO" --comment "Intake of step $(step_title "$m") turned this into ${made:-no issue}. $CANCCU_MARK" >/dev/null || continue
     intake_ledger_put "closed.$c" 1
   done
+  feed_settle "intake-new-$m" "filed"
   log "step $(step_title "$m"): intake filed ${made:-nothing}"
 }
 its_url_of() { [ -n "$1" ] && echo "https://github.com/$REPO/issues/$1" || echo -; }

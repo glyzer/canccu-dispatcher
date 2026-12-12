@@ -13,7 +13,7 @@
 #   canccu-dispatcher watch [--project <name>] [--settle <sec>] [--match <regex>] [--file <path>]...   the next event the leader acts on; exit 3: a stale heartbeat
 #   canccu-dispatcher stall [--project <name>]        one line per stuck PR, CI run or silent log, each once per 3 hours
 #   canccu-dispatcher plan [--project <name>] <milestone>   a step waiting for a plan (needs-you) plans again
-#   canccu-dispatcher intake [--project <name>]       asks the next pass for an intake run on the current step, running or idle (docs/reference/intake.md)
+#   canccu-dispatcher intake [--project <name>]       asks the next pass for an intake run on the current step, running or idle, or on a new step when none is current (docs/reference/intake.md)
 #   canccu-dispatcher intake [--project <name>] [--step <m>] --accept <ids> --drop <ids>   answers the waiting intake items (<wave>.<item>, or all), for a step with no epic
 #   canccu-dispatcher migrate-labels [--dry-run] [--project <name>]   once: the dropped labels on open items rewritten
 #   canccu-dispatcher rollback [--prefix DIR]         current back to the previous release
@@ -154,8 +154,8 @@ case $cmd in
     # shellcheck source=../lib/canccu-common.sh
     . "$here/lib/canccu-common.sh"
     fetch && fetch_steps || _cmd_die "gh error reading $REPO"
-    [ -n "$(current_step_ids)" ] || _cmd_die "no current step in project $only: nothing to run intake on"
     if [ -n "$in_accept$in_drop" ]; then intake_answer_cmd "$in_accept" "$in_drop" "$in_step" || exit 1
+    elif [ -z "$(current_step_ids)" ]; then intake_cmd new
     else
       ph=""
       for m in $(current_step_ids); do

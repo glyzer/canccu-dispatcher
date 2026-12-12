@@ -8,6 +8,8 @@ Every release of canccu-dispatcher, newest first. The version is in `VERSION`;
 
 - `LOOKAHEAD_WAVES` counts per track: the main track's waiting waves never hold back a Parallel
   tracks step. `NOTIFY_KINDS` now defaults to include `intake`: add it to one you set yourself.
+- `canccu-dispatcher intake` with no current step no longer refuses: it opens a milestone
+  `<n> Intake` for the run. None of its items is `ready`; they all wait for your accept (#502).
 
 ## [1.1.1] — 2026-12-12
 
