@@ -65,12 +65,22 @@ intake_needs_you() {
     step_needs_you "$1" "The intake run of this step failed: $2."
 }
 
-# intake_result <final message> → the result object; a model may put a line of prose before it
+# intake_result <final message> → the result object; a model may put prose before it, and the last
+# result is its answer
 intake_result() {
-  local one='if type == "object" then . else error("not an object") end' line
-  line=$(sed -n 's/^[[:space:]]*{/{/p' <<<"$1" | tail -1)
+  local one='if type == "object" then . else error("not an object") end' line i
   # a message that is one JSON value is read whole: its last "{" line may be an item inside it
-  if [ -z "$line" ] || jq -se 'length == 1' <<<"$1" >/dev/null 2>&1; then line=$1; fi
+  if jq -se 'length == 1' <<<"$1" >/dev/null 2>&1; then line=$1
+  else
+    # from the last "{" line upwards: a result over several lines starts above its items
+    for i in $(grep -n '^[[:space:]]*{' <<<"$1" | cut -d: -f1 | tac); do
+      jq -sce 'if length == 1 and (.[0] | type) == "object" then .[0] else error("not one object") end' \
+        <<<"$(tail -n "+$i" <<<"$1")" 2>/dev/null && return 0
+    done
+    # text after the result: the last "{" line alone
+    line=$(sed -n 's/^[[:space:]]*{/{/p' <<<"$1" | tail -1)
+    [ -n "$line" ] || line=$1
+  fi
   jq -ce "$one" <<<"$line" 2>/dev/null
 }
 
@@ -111,7 +121,7 @@ reap_intake() {
   fi
   [ "$kind" = "done" ] || { intake_needs_you "$m" "the run ended without a result (${status:-$kind})"; return 0; }
   res=$(intake_result "$(run_msg "intake-$m")") ||
-    { intake_needs_you "$m" "the result is not JSON (the run's final message must be the result alone)"; return 0; }
+    { intake_needs_you "$m" "the result is not JSON (the run's final message must end with the result)"; return 0; }
   err=$(intake_validate "$res" "$(intake_followups all | tr '\n' ' ')")
   [ "$(jqr .step <<<"$res")" = "$m" ] || err+="${err:+; }step must be $m (milestone), not $(oneline 20 "$(jqr 'if (.step // "") == "" then "<missing>" else .step end' <<<"$res")")"
   [ -z "$err" ] || { intake_needs_you "$m" "the result is invalid: $(oneline 250 "$err")"; return 0; }

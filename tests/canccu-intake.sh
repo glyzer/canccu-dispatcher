@@ -66,6 +66,15 @@ ok "a result over several lines is still read whole" eq "$(creates) $(phase12)" 
 ienv nojson
 reaped $'Checks are done.\n\nNo result to give.'
 ok "a message with no JSON line: the result is not JSON" eq "$(phase12) $(grep '^issue comment 90 ' "$FAKE/gh.log" | grep -c 'the result is not JSON')" "needs-you 1"
+ok "… said as the rule is" grep -qF "The intake run of this step failed: the result is not JSON (the run's final message must end with the result)." <<<"$(grep '^issue comment 90 ' "$FAKE/gh.log")"
+
+ienv prosepretty
+reaped $'Checks are done; writing the result now.\n\n'"$(jq . <<<"$GOOD")"
+ok "prose, then a result over several lines: read whole (#527)" eq "$(creates) $(phase12)" "4 running"
+
+ienv twice
+reaped "$(result "$(item 1 feature product normal '')")"$'\n'"$(result "$(item 2 feature product normal '')")"
+ok "two results in a row: the last is filed" eq "$(creates) $(grep -c '^issue create .*--title Item 2 ' "$FAKE/gh.log")" "1 1"
 
 ienv off INTAKE=off
 dispatch --once
