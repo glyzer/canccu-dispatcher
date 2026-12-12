@@ -154,6 +154,10 @@ env_new claim-stray-nowarn
 lib eval '. "$root/lib/canccu-claim.sh"; unset -f warn_once; log() { echo "LOG $*"; }
   ghj() { echo "[{\"number\":7,\"title\":\"Notes\",\"body\":\"x\"}]"; }; claim_list example-org/web octo' > "$E/nowarn"
 ok "claim: the stray label is logged without canccu-runs.sh" grep -qF 'LOG claim: #7 has dispatcher-claim but is not a claim; ignored' "$E/nowarn"
+lib eval '. "$root/lib/canccu-claim.sh"; unset -f warn_once; log() { echo "LOG $*"; }
+  ghj() { echo "[{\"number\":7,\"title\":\"Notes\",\"body\":\"x\"}]"; }
+  claim_list example-org/web octo; claim_list example-org/web octo' > "$E/twice"
+ok "… once per issue and process (#529)" eq "$(grep -o 'LOG claim: #7' "$E/twice" | grep -c .)" 1
 
 env_new claim-takeover-ours
 dispatch --take-over

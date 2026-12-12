@@ -24,12 +24,13 @@ one `needs-you` feed line, and the next request reuses it. After a usage limit t
 
 ## The result
 
-`{"schema":1,"step":<m>,"items":[…],"consumes":[<follow-up numbers>]}`. It is the final message,
-or the last line of it that starts with `{` when prose comes before it. An item has `id`, `title`,
+`{"schema":1,"step":<m>,"items":[…],"consumes":[<follow-up numbers>]}`. It ends the final message:
+prose may come before it, it may span lines, and of several objects the last is taken. An item has `id`, `title`,
 `kind` (`fix`, `bug`, `feature`, `chore`), `scope` (`technical`, `product`), `risk`, `evidence`,
 `regression_of` (a PR number or null) and a `body` with the sections `## Goal`, `## Change`,
 `## Acceptance criteria`, `## Depends on / Risk`. More than `INTAKE_ISSUES_MAX` items, a missing
 section or a `consumes` number that is no open follow-up makes the result invalid: the step needs you.
+A later run in the same wave numbers its items on from the earlier run's (1 and 2, then 3 and 4).
 
 ## What becomes `ready`
 
@@ -58,19 +59,21 @@ the new issues. Another author's follow-ups are input only. A run that ended wit
 result is the lead's (`needs-you` on the step, with the epic comment `The intake run of this step failed: <reason>`; lifting the label lets the step go on, `canccu-dispatcher intake` tries again), and is not retried in the same wave.
 
 State: `intake/` under the project's home: `<m>.wave` (the wave a run started for), `<m>.ask`
-(items waiting, ids `<wave>.<item>`, kept across runs), `<m>.result` (a result not yet filed completely, filed again each pass), `<m>.read` (the last answer read), `ledger` (issues filed and follow-ups closed;
+(items waiting, ids `<wave>.<item>`, kept across runs), `<m>.result` (a result not yet filed completely, filed again each pass), `<m>.read` (the last answer read), `<m>.ask.lock`, `ledger` (issues filed and follow-ups closed;
 each filed issue also carries a `canccu-intake` marker, so a lost ledger never files twice),
 `request` (from `canccu-dispatcher intake`).
 
 ## Command
 
 `canccu-dispatcher intake [--project <name>]` asks the next pass for an intake run on the current
-step (phase `running` or `idle`), even with `INTAKE=off` or after the wave's run. With no current
-step at all it asks for a new one (above). With current steps, none running or idle, it says so (`no current step is running or idle (phase <phase>)`) and exits
+step (phase `running` or `idle`), even with `INTAKE=off` or after the wave's run. On an idle step whose
+packages still run, the request waits for them. With no current
+step at all it asks for a new one (above). With current steps, none running or idle, it says so (`no current step is running or idle (<title>: <phase>, …): intake waits until one is`) and exits
 non-zero. A request on an idle step that has not planned yet (wave 0) starts a run, and its prompt says so. The budget, the pause and the free slots
 still apply.
 
 `canccu-dispatcher intake [--project <name>] [--step <m>] --accept <ids> --drop <ids>` answers the
 waiting items of the step `<m>` (the current one with waiting items, if `--step` is left out) from the shell, the same as the comment: the ids are `<wave>.<item>`
-(space or comma separated, or `all`), `accept` labels the issue `ready`, `drop` closes it. It
-exits non-zero when no item waits or an id waits for nothing (the other ids are still applied).
+(space or comma separated, or `all`), `accept` labels the issue `ready`, `drop` closes it. `all`
+stands alone: with any other id, nothing is applied. It exits non-zero when no item waits, an id
+waits for nothing, or a GitHub call fails (that item keeps waiting); the other ids are still applied.

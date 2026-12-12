@@ -66,14 +66,16 @@ intake_due() {
 }
 # intake_tick <m> <go>: once per pass and current step. A person's request (canccu-dispatcher
 # intake) starts a run even with INTAKE=off or in a wave that had one; the budget, the pause and
-# the slots still apply.
+# the slots still apply. It waits for the wave's packages like the automatic run.
 intake_tick() {
   local m=$1 go=$2 req=0
   (( go )) || return 0
   [ -e "$(intake_dir)/request" ] && req=1
   step_get "$m" intake_started | grep -q . && return 0
   [ -s "$(intake_dir)/$m.result" ] && return 0
-  if (( req )); then step_get "$m" phase | grep -qxE 'running|idle' || return 0
+  if (( req )); then
+    # an idle step may still have rolling packages running (WAVE_ROLLING): the request stays
+    case $(step_get "$m" phase) in running) ;; idle) wave_over "$m" || return 0 ;; *) return 0 ;; esac
   else [ "${INTAKE:-on}" = on ] && intake_due "$m" || return 0; fi
   start_intake "$m" && (( ! CANCCU_DRY )) && rm -f "$(intake_dir)/request"
   return 0

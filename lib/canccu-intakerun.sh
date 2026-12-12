@@ -65,17 +65,45 @@ intake_needs_you() {
       "; run canccu-dispatcher intake --project ${CANCCU_PROJECT:-$REPO_NAME} to try again")"
     return 0
   fi
+  NY_ASK_TAIL="; no epic or checkpoint to answer on: canccu-dispatcher plan --project $CANCCU_PROJECT $1 lets the step go on, canccu-dispatcher intake tries again" \
   NY_TAIL='Remove `needs-you` from this issue to let the step go on; run `canccu-dispatcher intake` to try again.' \
     step_needs_you "$1" "The intake run of this step failed: $2."
 }
 
-# intake_result <final message> → the result object; a model may put a line of prose before it
+# intake_result <final message> → the result object; a model may put prose before it, and the last
+# result is its answer
 intake_result() {
-  local one='if type == "object" then . else error("not an object") end' line
-  line=$(sed -n 's/^[[:space:]]*{/{/p' <<<"$1" | tail -1)
+  local one='if type == "object" then . else error("not an object") end' line i
   # a message that is one JSON value is read whole: its last "{" line may be an item inside it
-  if [ -z "$line" ] || jq -se 'length == 1' <<<"$1" >/dev/null 2>&1; then line=$1; fi
+  if jq -se 'length == 1' <<<"$1" >/dev/null 2>&1; then line=$1
+  else
+    # from the last "{" line upwards: a result over several lines starts above its items
+    for i in $(grep -n '^[[:space:]]*{' <<<"$1" | cut -d: -f1 | tac); do
+      jq -sce 'if length == 1 and (.[0] | type) == "object" then .[0] else error("not one object") end' \
+        <<<"$(tail -n "+$i" <<<"$1")" 2>/dev/null && return 0
+    done
+    # text after the result: the last "{" line alone
+    line=$(sed -n 's/^[[:space:]]*{/{/p' <<<"$1" | tail -1)
+    [ -n "$line" ] || line=$1
+  fi
   jq -ce "$one" <<<"$line" 2>/dev/null
+}
+
+# intake_renumber <m> <result json> → the result, its item ids moved past the highest one this step
+# and wave already used. Every run numbers from 1, and the ledger, markers and ask are keyed by
+# <wave>.<id>: unmoved, a later run's item would be taken for the earlier run's issue.
+intake_renumber() {
+  local m=$1 res=$2 w used
+  w=$(intake_wave_get "$m")
+  used=$({ awk -F '\t' -v p="item.$m.$w." 'index($1, p) == 1 { print substr($1, length(p) + 1) }' "$(intake_dir)/ledger" 2>/dev/null
+    jqr '.[].body // ""' <<<"${ISSUES:-[]}" | grep -oE "canccu-intake:$m\.$w:[0-9]+ -->" | grep -oE '[0-9]+ ' ; } |
+    tr -d ' ' | grep -xE '[0-9]+' | sort -n | tail -1)
+  if (( used > 0 )); then
+    res=$(jq -c --argjson k "$used" '.items[].id += $k' <<<"$res")
+    # stderr: stdout is the result
+    log "step $(step_title "$m"): intake items of this run start at $w.$(jqr '[.items[].id] | min' <<<"$res"), an earlier run of wave $w used the ids before" >&2
+  fi
+  echo "$res"
 }
 
 # reap_intake <m>: the run ended. A result that is not a valid one is the lead's (needs-you on
@@ -98,10 +126,12 @@ reap_intake() {
   fi
   [ "$kind" = "done" ] || { intake_needs_you "$m" "the run ended without a result (${status:-$kind})"; return 0; }
   res=$(intake_result "$(run_msg "intake-$m")") ||
-    { intake_needs_you "$m" "the result is not JSON (the run's final message must be the result alone)"; return 0; }
+    { intake_needs_you "$m" "the result is not JSON (the run's final message must end with the result)"; return 0; }
   err=$(intake_validate "$res" "$(intake_followups all | tr '\n' ' ')")
   [ "$(jqr .step <<<"$res")" = "$m" ] || err+="${err:+; }step must be $m (milestone), not $(oneline 20 "$(jqr 'if (.step // "") == "" then "<missing>" else .step end' <<<"$res")")"
   [ -z "$err" ] || { intake_needs_you "$m" "the result is invalid: $(oneline 250 "$err")"; return 0; }
+  # before it is kept: a retry then files the same keys
+  res=$(intake_renumber "$m" "$res")
   (( CANCCU_DRY )) || { mkdir -p "$(intake_dir)"; printf '%s\n' "$res" > "$(intake_dir)/$m.result"; }
   if intake_file "$m" "$res"; then rm -f "$(intake_dir)/$m.result"
   else intake_needs_you "$m" "it could not file all items (the run is filed again next pass)"; fi
@@ -162,8 +192,7 @@ intake_file() {
   if [ -n "$ask" ]; then
     f="$(intake_dir)/$m.ask"
     # asks of an earlier run still waiting stay: ids are <wave>.<item>, and the read mark keeps its time
-    (( CANCCU_DRY )) || { mkdir -p "$(intake_dir)"; [ -s "$f" ] || iso "$(now)" > "$(intake_dir)/$m.read"
-      grep -vxF -f <(printf '%s' "$ask") "$f" 2>/dev/null > "$f.new"; printf '%s' "$ask" >> "$f.new"; mv "$f.new" "$f"; }
+    (( CANCCU_DRY )) || { mkdir -p "$(intake_dir)" && intake_ask_locked "$m" intake_ask_add "$m" "$ask"; } || return 1
     i=$(intake_ask_issue "$m")
     local ex1 ex2 ex3; read -r ex1 ex2 ex3 < <(cut -f1 <<<"${ask%$'\n'}" | tr '\n' ' ')
     ex1=${ex1:-1.1} ex2=${ex2:-1.2} ex3=${ex3:-1.3}
@@ -192,26 +221,50 @@ intake_ask_issue() {
   echo "$i"
 }
 
+# intake_ask_locked <m> <cmd…>: one read-modify-write of <m>.ask at a time; the CLI answers
+# while a dispatch pass files, and the slower writer would bring the other's lines back
+intake_ask_locked() {
+  local l; l="$(intake_dir)/$1.ask.lock"; shift
+  ( flock -w 30 9 || { echo "$l stayed locked" >&2; exit 1; }; "$@" ) 9>>"$l"
+}
+# intake_ask_add <m> <lines>: under the lock only
+intake_ask_add() {
+  local m=$1 ask=$2 f; f="$(intake_dir)/$m.ask"
+  [ -s "$f" ] || iso "$(now)" > "$(intake_dir)/$m.read"
+  grep -vxF -f <(printf '%s' "$ask") "$f" 2>/dev/null > "$f.new"
+  printf '%s' "$ask" >> "$f.new" && mv "$f.new" "$f"
+}
+# intake_ask_del <m> <id>: under the lock only
+intake_ask_del() {
+  local f; f="$(intake_dir)/$1.ask"
+  awk -F '\t' -v k="$2" '$1 != k' "$f" > "$f.new" && mv "$f.new" "$f"
+}
+
 # intake_apply <m> <accept|drop> <ids…>: the answer to the waiting items, from a comment or the
-# CLI; an id that waits for nothing is skipped and printed
+# CLI; an id that waits for nothing, or whose gh call failed, is printed
 intake_apply() {
   local m=$1 verb=$2 f id n nums; shift 2; nums=$*
   f="$(intake_dir)/$m.ask"
   [ "$nums" != all ] || nums=$(cut -f1 "$f" 2>/dev/null | tr '\n' ' ')
   for id in $nums; do
     n=$(awk -F '\t' -v k="$id" '$1 == k { print $2 }' "$f" 2>/dev/null); [ -n "$n" ] || { echo "$id"; continue; }
-    if [ "$verb" = accept ]; then mut gh issue edit "$n" -R "$REPO" --add-label ready >/dev/null || continue
-    else mut gh issue close "$n" -R "$REPO" --comment "Dropped at intake. $CANCCU_MARK" >/dev/null || continue; fi
-    (( CANCCU_DRY )) || sed -i "/^$id\t/d" "$f"
+    if [ "$verb" = accept ]; then mut gh issue edit "$n" -R "$REPO" --add-label ready >/dev/null || { echo "$id (gh failed)"; continue; }
+    else mut gh issue close "$n" -R "$REPO" --comment "Dropped at intake. $CANCCU_MARK" >/dev/null || { echo "$id (gh failed)"; continue; }; fi
+    (( CANCCU_DRY )) || intake_ask_locked "$m" intake_ask_del "$m" "$id"
   done
 }
 
 # intake_answer_cmd "<accept ids>" "<drop ids>" [<step>]: canccu-dispatcher intake --step <m> --accept …
 # --drop …, for a step whose epic cannot carry the answer; ids are resolved against that step's ask only.
 # Without --step it takes the one current step with waiting items, and refuses when several wait.
-# Exit 1 when none waits, the step is ambiguous, or an id waits for nothing.
+# Exit 1 when none waits, the step is ambiguous, or an id waits for nothing or could not be applied.
 intake_answer_cmd() {
-  local m=${3:-} miss="" f x waiting=""
+  local m=${3:-} miss="" f x waiting="" words=()
+  read -r -d '' -a words <<<"$1 $2"
+  # refused whole: applied in turn, `all` would take the ids the other list names
+  if (( ${#words[@]} > 1 )) && [[ " ${words[*]} " == *" all "* ]]; then
+    echo "all cannot be combined with other ids" >&2; return 1
+  fi
   if [ -z "$m" ]; then
     for x in $(current_step_ids); do [ -s "$(intake_dir)/$x.ask" ] && waiting+="${waiting:+ }$x"; done
     [ "${waiting#* }" = "$waiting" ] || { echo "several steps wait for an answer ($waiting): name one with --step <milestone>" >&2; return 1; }
@@ -221,7 +274,7 @@ intake_answer_cmd() {
   f="$(intake_dir)/$m.ask"
   miss="$(intake_apply "$m" accept $1) $(intake_apply "$m" drop $2)"
   [ -s "$f" ] || feed_settle "intake-$m" "answered"
-  miss=$(xargs <<<"$miss")
+  read -r -d '' -a words <<<"$miss"; miss="${words[*]}"
   [ -z "$miss" ] || { echo "no waiting item for: $miss" >&2; return 1; }
   echo "intake answered for step $(step_title "$m")"
 }

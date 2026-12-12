@@ -1,0 +1,213 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+# Review before 1.0: coverage
+
+Part of [`review-1.0.md`](review-1.0.md), read at the commit it names.
+
+## Coverage
+
+Every file under bin/, libexec/, lib/, templates/, .github/ and docs/ at `6a2b055`, one line
+each: `read` is read in full, in an area above or for this list (132 files); `skimmed` is its
+functions, headings or the part named (69 files), with the reason. The top-level files read
+(install.sh, hosts/) are in the areas' `Read:` lines.
+
+- `.github/ISSUE_TEMPLATE/bug.md`: skimmed, a form for issues opened by hand; no run reads it
+- `.github/ISSUE_TEMPLATE/feature.md`: skimmed, a form for issues opened by hand; no run reads it
+- `.github/ISSUE_TEMPLATE/idea.md`: skimmed, a form for issues opened by hand; no run reads it
+- `.github/dependabot.yml`: skimmed, dependency bumps of the actions; no run kind
+- `.github/pull_request_template.md`: skimmed, a form for PRs opened by hand; the worker writes the body AGENTS.md prescribes
+- `.github/scripts/release`: skimmed, the release check and build; read for the review-set gate (R5), not line by line
+- `.github/scripts/release-smoke`: skimmed, the tarball install test; no run kind
+- `.github/scripts/review-gate`: read
+- `.github/workflows/ci.yml`: read
+- `.github/workflows/nightly.yml`: skimmed, its jobs only: the full suite on Debian 12, which explains why CI (oldstable) runs short
+- `.github/workflows/release.yml`: skimmed, its jobs only: the release path, no run kind
+- `.github/workflows/review-gate.yml`: read
+- `bin/canccu-classify`: read
+- `bin/canccu-dispatch`: read
+- `bin/canccu-dispatcher`: read
+- `bin/canccu-init`: read
+- `bin/canccu-monitor`: read
+- `bin/canccu-notify`: read
+- `bin/canccu-pause`: read
+- `bin/canccu-resume`: read
+- `bin/canccu-review`: read
+- `bin/canccu-run`: read
+- `bin/canccu-ship`: read
+- `bin/canccu-status`: read
+- `bin/canccu-stop`: read
+- `bin/canccu-up`: read
+- `docs/README.md`: skimmed, an index
+- `docs/canccu-dispatch.md`: read
+- `docs/changelog-0.1.md`: skimmed, history
+- `docs/changelog-0.2.md`: skimmed, history
+- `docs/changelog-0.3.md`: skimmed, history
+- `docs/gates.md`: read
+- `docs/getting-started.md`: read
+- `docs/hosts.md`: skimmed, host examples; the keys are in docs/reference/hosts.md, read in full
+- `docs/how-it-works.md`: read
+- `docs/install-with-ai.md`: read
+- `docs/install.md`: read
+- `docs/kickoff.md`: read
+- `docs/plan/0.2.md`: skimmed, history: the 0.2 plan
+- `docs/plan/README.md`: skimmed, the roadmap; no behaviour
+- `docs/plan/contracts.md`: skimmed, the fixed names; §8 (the finding block) read through findings.md
+- `docs/plan/issue-template.md`: read
+- `docs/plans/issue-189.md`: skimmed, history: a past plan
+- `docs/plans/issue-216.md`: skimmed, history: a past plan
+- `docs/plans/issue-39.md`: skimmed, history: a past plan
+- `docs/plans/pkg-5-accept-and-host-profiles.md`: skimmed, history: a past plan
+- `docs/reference/README.md`: skimmed, an index
+- `docs/reference/commands.md`: skimmed, a command list; each command used in a finding was read in its code
+- `docs/reference/config-files.md`: skimmed, the load order, as in docs/install.md
+- `docs/reference/config-runs.md`: read
+- `docs/reference/config-steps.md`: read
+- `docs/reference/config.md`: skimmed, a key table; keys used in findings checked in lib/canccu-config.default
+- `docs/reference/engine.md`: read
+- `docs/reference/findings.md`: read
+- `docs/reference/hosts.md`: read
+- `docs/reference/lead-tools.md`: read
+- `docs/reference/leader.md`: read
+- `docs/reference/merging.md`: read
+- `docs/reference/monitor.md`: skimmed, display only
+- `docs/reference/notify.md`: skimmed, Telegram setup; the behaviour was read in lib/canccu-notify.sh
+- `docs/reference/packages.md`: read
+- `docs/reference/pings.md`: skimmed, the ping kinds; the behaviour was read in lib/canccu-ping.sh
+- `docs/reference/pipeline.md`: read
+- `docs/reference/project-dir.md`: skimmed, a list of the files in a project dir
+- `docs/reference/projects.md`: skimmed, adding and checking projects; the code (bin/canccu-init, lib/canccu-projects.sh) was read in full
+- `docs/reference/release-reds.md`: skimmed, the release-red path; its code (lib/canccu-releasered.sh) was read in full
+- `docs/reference/release.md`: skimmed, the release steps, for a person
+- `docs/reference/review-depth.md`: read
+- `docs/reference/review-set.md`: read
+- `docs/reference/reviews.md`: read
+- `docs/reference/rules.md`: read
+- `docs/reference/scenarios.md`: skimmed, the scenario runs of a release; no run kind of the dispatcher
+- `docs/reference/snapshot.md`: skimmed, display: the snapshot format
+- `docs/reference/state.md`: read
+- `docs/reference/steps.md`: read
+- `docs/reference/usage.md`: read
+- `docs/repo-contract.md`: read
+- `docs/reports/step-1-deep-review.md`: skimmed, a step's deep-review report; used for the evidence of the deep reviews and their polish items, not read line by line
+- `docs/reports/step-3-deep-review.md`: skimmed, a step's deep-review report; used for the evidence of the deep reviews and their polish items, not read line by line
+- `docs/reports/step-4-deep-review.md`: skimmed, a step's deep-review report; used for the evidence of the deep reviews and their polish items, not read line by line
+- `docs/reports/step-5-deep-review.md`: skimmed, a step's deep-review report; used for the evidence of the deep reviews and their polish items, not read line by line
+- `docs/reports/step-6-deep-review.md`: skimmed, a step's deep-review report; used for the evidence of the deep reviews and their polish items, not read line by line
+- `docs/reports/step-7-deep-review.md`: skimmed, a step's deep-review report; used for the evidence of the deep reviews and their polish items, not read line by line
+- `docs/roles.md`: read
+- `docs/security.md`: read
+- `docs/troubleshooting.md`: read
+- `docs/upgrading.md`: read
+- `lib/canccu-accepts.sh`: read
+- `lib/canccu-actions.sh`: read
+- `lib/canccu-actionslog.sh`: read
+- `lib/canccu-aftermerge.sh`: read
+- `lib/canccu-answer.sh`: read
+- `lib/canccu-ask.sh`: read
+- `lib/canccu-brake.sh`: read
+- `lib/canccu-brakestate.sh`: read
+- `lib/canccu-brief.sh`: read
+- `lib/canccu-checkpoint.sh`: read
+- `lib/canccu-cidigest.sh`: read
+- `lib/canccu-claim.sh`: read
+- `lib/canccu-colour.sh`: skimmed, the pane colours of issues
+- `lib/canccu-common.sh`: read
+- `lib/canccu-config.default`: read
+- `lib/canccu-config.sh`: read
+- `lib/canccu-configcmd.sh`: skimmed, `config show` and `config set` over the settings table; no run kind
+- `lib/canccu-containers.sh`: read
+- `lib/canccu-continue.sh`: read
+- `lib/canccu-costs.sh`: read
+- `lib/canccu-criteria.sh`: read
+- `lib/canccu-deep.sh`: read
+- `lib/canccu-deps.sh`: read
+- `lib/canccu-depth.sh`: read
+- `lib/canccu-doctor-host.sh`: read
+- `lib/canccu-doctor.sh`: read
+- `lib/canccu-engine.sh`: read
+- `lib/canccu-exits.sh`: read
+- `lib/canccu-feed.sh`: read
+- `lib/canccu-findings.sh`: read
+- `lib/canccu-fixbudget.sh`: read
+- `lib/canccu-followup.sh`: read
+- `lib/canccu-github.sh`: read
+- `lib/canccu-holds.sh`: read
+- `lib/canccu-install-cmds.sh`: read
+- `lib/canccu-install.sh`: read
+- `lib/canccu-jsonout.sh`: skimmed, the --json forms of doctor and init --check; they convert the text lines only
+- `lib/canccu-kpi.py`: skimmed, the per-day KPI printout; it spends nothing, and what it leaves out is L2
+- `lib/canccu-kv.sh`: read
+- `lib/canccu-leadtools.sh`: read
+- `lib/canccu-mainmerge.sh`: read
+- `lib/canccu-merge.sh`: read
+- `lib/canccu-mergecall.sh`: read
+- `lib/canccu-monitor.py`: skimmed, display only: it reads the snapshots, starts no run and spends no tokens
+- `lib/canccu-monitor.requirements.txt`: skimmed, the monitor's pinned packages
+- `lib/canccu-mqueue.sh`: read
+- `lib/canccu-norepeat.sh`: read
+- `lib/canccu-notify.sh`: read
+- `lib/canccu-notifyimg.sh`: read
+- `lib/canccu-notifyq.sh`: read
+- `lib/canccu-pace.sh`: read
+- `lib/canccu-pack.sh`: read
+- `lib/canccu-packages.sh`: read
+- `lib/canccu-ping.sh`: read
+- `lib/canccu-pipeline.sh`: read
+- `lib/canccu-plan.jq`: read
+- `lib/canccu-planner.sh`: read
+- `lib/canccu-prbody.sh`: read
+- `lib/canccu-projects.sh`: read
+- `lib/canccu-queue.sh`: read
+- `lib/canccu-recurring.sh`: read
+- `lib/canccu-releasered.sh`: read
+- `lib/canccu-repocheck.sh`: skimmed, GET calls of canccu-init --check; it fixes nothing (L6 is about the hand steps it names)
+- `lib/canccu-resume.sh`: read
+- `lib/canccu-reviewrun.sh`: read
+- `lib/canccu-runs.sh`: read
+- `lib/canccu-settings.tsv`: skimmed, the settings table; the keys used by findings were read in lib/canccu-config.default
+- `lib/canccu-share.sh`: read
+- `lib/canccu-skills.sh`: read
+- `lib/canccu-snapshot-steps.sh`: read
+- `lib/canccu-snapshot.sh`: read
+- `lib/canccu-spend.sh`: read
+- `lib/canccu-stateformat.sh`: read
+- `lib/canccu-steps.sh`: read
+- `lib/canccu-stream.py`: read
+- `lib/canccu-telegram.sh`: read
+- `lib/canccu-units.sh`: read
+- `lib/canccu-upgrade.sh`: read
+- `lib/canccu-usage.sh`: read
+- `lib/canccu-verdict.sh`: read
+- `lib/canccu-version.sh`: read
+- `lib/canccu_monitor/__init__.py`: skimmed, the monitor: display only, it reads the snapshots and spends no tokens
+- `lib/canccu_monitor/activity.py`: skimmed, the monitor: display only, it reads the snapshots and spends no tokens
+- `lib/canccu_monitor/data.py`: skimmed, the monitor: display only, it reads the snapshots and spends no tokens
+- `lib/canccu_monitor/draw.py`: skimmed, the monitor: display only, it reads the snapshots and spends no tokens
+- `lib/canccu_monitor/fit.py`: skimmed, the monitor: display only, it reads the snapshots and spends no tokens
+- `lib/canccu_monitor/inbox.py`: skimmed, the monitor: display only, it reads the snapshots and spends no tokens
+- `lib/canccu_monitor/keys.py`: skimmed, the monitor: display only, it reads the snapshots and spends no tokens
+- `lib/canccu_monitor/keytest.py`: skimmed, the monitor: display only, it reads the snapshots and spends no tokens
+- `lib/canccu_monitor/now.py`: skimmed, the monitor: display only, it reads the snapshots and spends no tokens
+- `lib/canccu_monitor/parts.py`: skimmed, the monitor: display only, it reads the snapshots and spends no tokens
+- `lib/canccu_monitor/projects.py`: skimmed, the monitor: display only, it reads the snapshots and spends no tokens
+- `lib/canccu_monitor/queue.py`: skimmed, the monitor: display only, it reads the snapshots and spends no tokens
+- `lib/canccu_monitor/recent.py`: skimmed, the monitor: display only, it reads the snapshots and spends no tokens
+- `lib/canccu_monitor/roadmap.py`: skimmed, the monitor: display only, it reads the snapshots and spends no tokens
+- `lib/canccu_monitor/screen.py`: skimmed, the monitor: display only, it reads the snapshots and spends no tokens
+- `lib/canccu_monitor/selftest.py`: skimmed, the monitor: display only, it reads the snapshots and spends no tokens
+- `lib/canccu_monitor/summary.py`: skimmed, the monitor: display only, it reads the snapshots and spends no tokens
+- `lib/canccu_monitor/views.py`: skimmed, the monitor: display only, it reads the snapshots and spends no tokens
+- `lib/canccu_monitor/viewtest.py`: skimmed, the monitor: display only, it reads the snapshots and spends no tokens
+- `libexec/canccu-brief`: read
+- `libexec/canccu-guard-hook`: read
+- `libexec/canccu-nudge-hook`: read
+- `libexec/canccu-pre-push`: read
+- `libexec/canccu-worker`: read
+- `templates/LICENSE`: skimmed, the 0BSD text
+- `templates/README.md`: skimmed, the gate's contract; the gate itself was read in full
+- `templates/leader/CLAUDE.leader.md`: read
+- `templates/leader/settings.json`: read
+- `templates/repo/.github/scripts/review-gate`: read
+- `templates/repo/.github/workflows/review-gate.yml`: read
+- `templates/repo/AGENTS.snippet.md`: read
+- `templates/repo/CLAUDE.snippet.md`: read
+- `templates/repo/REVIEW.snippet.md`: read

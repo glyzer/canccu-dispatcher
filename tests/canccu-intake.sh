@@ -66,6 +66,15 @@ ok "a result over several lines is still read whole" eq "$(creates) $(phase12)" 
 ienv nojson
 reaped $'Checks are done.\n\nNo result to give.'
 ok "a message with no JSON line: the result is not JSON" eq "$(phase12) $(grep '^issue comment 90 ' "$FAKE/gh.log" | grep -c 'the result is not JSON')" "needs-you 1"
+ok "… said as the rule is" grep -qF "The intake run of this step failed: the result is not JSON (the run's final message must end with the result)." <<<"$(grep '^issue comment 90 ' "$FAKE/gh.log")"
+
+ienv prosepretty
+reaped $'Checks are done; writing the result now.\n\n'"$(jq . <<<"$GOOD")"
+ok "prose, then a result over several lines: read whole (#527)" eq "$(creates) $(phase12)" "4 running"
+
+ienv twice
+reaped "$(result "$(item 1 feature product normal '')")"$'\n'"$(result "$(item 2 feature product normal '')")"
+ok "two results in a row: the last is filed" eq "$(creates) $(grep -c '^issue create .*--title Item 2 ' "$FAKE/gh.log")" "1 1"
 
 ienv off INTAKE=off
 dispatch --once
@@ -134,8 +143,15 @@ ok "… with no current step it asks for a new one (#502)" eq "$rc $(grep -c 'op
 for ph in planning checkpoint; do
   idle_env "cli-$ph"; sed -i "s/^phase=idle/phase=$ph/" "$CANCCU_HOME/steps/12"
   out=$(PATH="$fb:$PATH" "$root/bin/canccu-dispatcher" intake --project web 2>&1); rc=$?
-  ok "the CLI refuses a step in $ph and writes nothing" eq "$([ "$rc" -ne 0 ] && echo fail) $(grep -c "no current step is running or idle (phase $ph): intake waits until it is" <<<"$out") $([ -e "$CANCCU_HOME/intake/request" ] && echo found)" "fail 1 "
+  ok "the CLI refuses a step in $ph and writes nothing" eq "$([ "$rc" -ne 0 ] && echo fail) $(grep -c "no current step is running or idle (3 Events: $ph): intake waits until one is" <<<"$out") $([ -e "$CANCCU_HOME/intake/request" ] && echo found)" "fail 1 "
 done
+
+idle_env cli-two
+{ ms 12 "3 Events"; ms 14 "Parallel tracks"; } | jq -s . > "$FAKE/ms.json"
+sed -i 's/^phase=idle/phase=checkpoint/' "$CANCCU_HOME/steps/12"
+printf 'phase=health\nwave=1\nstarted_at=%s\ntitle=Parallel tracks\ntrack=parallel\n' "$((NOW - 3600))" > "$CANCCU_HOME/steps/14"
+out=$(PATH="$fb:$PATH" "$root/bin/canccu-dispatcher" intake --project web 2>&1); rc=$?
+ok "two current steps: both phases are named (#529)" eq "$([ "$rc" -ne 0 ] && echo fail) $(grep -c "no current step is running or idle (3 Events: checkpoint, Parallel tracks: health): intake waits until one is" <<<"$out")" "fail 1"
 
 # WAVE_ROLLING sets a step idle while its packages run: no intake until they are done
 idle_env idle-running
@@ -143,6 +159,8 @@ state pkg-12-a pkg=a step=12 wave=3 "members=101 102" branch=pkg-12-a phase=work
 { issue 90 epic "" "3 Events"; issue 101 in-progress "" "3 Events"; issue 102 in-progress "" "3 Events"; } | issues
 dispatch --once
 ok "an idle step with a package still running is not due" eq "$(runs_of)" 0
+lib intake_cmd >/dev/null; dispatch --once
+ok "… and a request waits for the package too (#529)" eq "$(runs_of) $([ -e "$CANCCU_HOME/intake/request" ] && echo left)" "0 left"
 
 # wave 0: the step has not planned yet
 P0=$(lib eval 'MILESTONES=$(cat '"$FAKE"'/ms.json); step_get() { [ "$2" = wave ] && echo 0; }; intake_prompt 12')
@@ -414,6 +432,87 @@ rm -f "$WORKERS_DIR/web-intake-30.lock"; sed -i '/^intake_started=/d' "$CANCCU_H
 : > "$FAKE/worker.log"; : > "$FAKE/gh.log"; dispatch --once; dispatch --once
 ok "a new step with every item dropped is over: no health pass, no checkpoint" \
   eq "$(sed -n 's/^phase=//p' "$CANCCU_HOME/steps/30" | tail -1) $(grep -c . "$FAKE/worker.log") $(grep -c '^issue create' "$FAKE/gh.log")" "idle 0 0"
+
+# ---------------------------------------------------------------- a second run in the same wave (#525)
+FEATS=$(result "$(item 1 feature product normal '')
+$(item 2 feature product normal '')")
+filed_ids() { cut -f1 "$CANCCU_HOME/intake/12.ask" | tr '\n' ' '; }
+# first_run <name>: a run of wave 1 filed issues 900 and 901, unanswered
+first_run() {
+  ienv "$1"; printf '900\n901\n902\n903\n' > "$FAKE/new-issues"
+  reaped "$FEATS"
+  lib intake_cmd >/dev/null; dispatch --once
+}
+first_run again
+: > "$FAKE/gh.log"; ended "$FEATS"; dispatch --once
+ok "a second run in the same wave files its own two items" eq "$(creates)" 2
+ok "… numbered on from the first run's" eq "$(filed_ids)" "1.1 1.2 1.3 1.4 "
+ok "… with markers of the same format" grep -qF 'canccu-intake:12.1:3 -->' "$FAKE/gh.log"
+ok "… the log says where the ids start" grep -qF 'intake items of this run start at 1.3, an earlier run of wave 1 used the ids before' "$CANCCU_HOME/dispatch.log"
+
+first_run markers
+rm -f "$CANCCU_HOME/intake/ledger"
+{ issue 90 epic "" "3 Events"; issue 101 in-progress "" "3 Events"; issue 102 in-progress "" "3 Events"
+  issue 900 "" "<!-- canccu-intake:12.1:1 -->" "3 Events"; issue 901 "" "<!-- canccu-intake:12.1:2 -->" "3 Events"; } | issues
+: > "$FAKE/gh.log"; ended "$FEATS"; dispatch --once
+ok "a lost ledger: the markers number the second run on" eq "$(creates) $(filed_ids)" "2 1.1 1.2 1.3 1.4 "
+
+first_run again-retry
+echo 'fail:issue create' >> "$FAKE/routes"; ended "$FEATS"; dispatch --once
+ok "a failed second filing keeps the shifted ids" eq "$(jq -c '[.items[].id]' "$CANCCU_HOME/intake/12.result")" '[3,4]'
+sed -i '/^fail:issue create$/d' "$FAKE/routes"
+printf 'item.12.1.3\t902\n' >> "$CANCCU_HOME/intake/ledger"; printf '903\n' > "$FAKE/new-issues"
+: > "$FAKE/gh.log"; dispatch --once; dispatch --once
+ok "… the retry files no issue twice" eq "$(creates) $(filed_ids)" "1 1.1 1.2 1.3 1.4 "
+
+first_run nextwave
+sed -i 's/^wave=1/wave=2/' "$CANCCU_HOME/steps/12"; echo 2 > "$CANCCU_HOME/intake/12.wave"
+: > "$FAKE/gh.log"; ended "$FEATS"; dispatch --once
+ok "a run in a new wave keeps ids 1 and 2" eq "$(creates) $(filed_ids)" "2 1.1 1.2 2.1 2.2 "
+
+# ---------------------------------------------------------------- every unanswered id is reported (#526)
+answer() { out=$(PATH="$fb:$PATH" "$root/bin/canccu-dispatcher" intake --project web "$@" 2>&1); rc=$?; }
+ienv unanswered
+mkdir -p "$CANCCU_HOME/intake"; printf '1.3\t900\n1.4\t901\n' > "$CANCCU_HOME/intake/12.ask"
+: > "$FAKE/gh.log"; echo 'fail:issue edit' >> "$FAKE/routes"
+answer --accept 1.3
+ok "a failed gh call: exit 1, the id is named" eq "$rc $(grep -c 'no waiting item for: 1.3 (gh failed)' <<<"$out")" "1 1"
+ok "… and it keeps waiting" eq "$(cut -f1 "$CANCCU_HOME/intake/12.ask" | tr '\n' ' ')" "1.3 1.4 "
+sed -i '/^fail:issue edit$/d' "$FAKE/routes"
+answer --accept "1'4"
+ok "an id with a quote: exit 1, named" eq "$rc $(grep -cF "no waiting item for: 1'4" <<<"$out")" "1 1"
+for both in "--accept all --drop 1.4" "--accept 1.3 --drop all" "--accept all,1.3"; do
+  : > "$FAKE/gh.log"
+  # shellcheck disable=SC2086
+  answer $both
+  ok "$both: refused before anything is applied" eq "$rc $(grep -c 'all cannot be combined with other ids' <<<"$out") $(grep -cE '^issue (edit|close)' "$FAKE/gh.log") $(cut -f1 "$CANCCU_HOME/intake/12.ask" | tr '\n' ' ')" "1 1 0 1.3 1.4 "
+done
+
+# the lock intake_file rewrites the ask under: an answer waits for it
+exec 7>>"$CANCCU_HOME/intake/12.ask.lock"; flock 7
+: > "$FAKE/gh.log"
+lib intake_apply 12 accept 1.3 7>&- & applying=$!
+for _ in $(seq 100); do grep -q '^issue edit 900 ' "$FAKE/gh.log" && break; sleep 0.1; done
+sleep 1
+ok "intake_apply waits on the ask's lock" eq "$(kill -0 "$applying" 2>/dev/null && echo waiting) $(cut -f1 "$CANCCU_HOME/intake/12.ask" | tr '\n' ' ')" "waiting 1.3 1.4 "
+exec 7>&-; wait "$applying"
+ok "… and takes the id out once it is free" eq "$(cut -f1 "$CANCCU_HOME/intake/12.ask" | tr '\n' ' ')" "1.4 "
+# … and intake_file takes the same one
+exec 7>>"$CANCCU_HOME/intake/12.ask.lock"; flock 7
+echo 2 > "$CANCCU_HOME/intake/12.wave"; : > "$FAKE/gh.log"
+lib intake_file 12 "$(result "$(item 2 feature product normal '')")" >/dev/null 7>&- & filing=$!
+for _ in $(seq 100); do grep -q '^issue create ' "$FAKE/gh.log" && break; sleep 0.1; done
+sleep 1
+ok "intake_file waits on the ask's lock" eq "$(kill -0 "$filing" 2>/dev/null && echo waiting) $(cut -f1 "$CANCCU_HOME/intake/12.ask" | tr '\n' ' ')" "waiting 1.4 "
+exec 7>&-; wait "$filing"
+ok "… and adds its item once it is free" eq "$(cut -f1 "$CANCCU_HOME/intake/12.ask" | tr '\n' ' ')" "1.4 2.2 "
+
+# ---------------------------------------------------------------- a failed run with no epic (#529)
+ienv noepic-failed
+sed -i '/^epic=/d; /^checkpoint=/d' "$CANCCU_HOME/steps/12"
+{ issue 101 in-progress "" "3 Events"; issue 201 follow-up "a follow-up"; } | issues
+reaped "not json"
+ok "no epic: the feed ask names a way out that fits" grep -qF '; no epic or checkpoint to answer on: canccu-dispatcher plan --project web 12 lets the step go on, canccu-dispatcher intake tries again' <<<"$(awk -F '\t' '$5 == "needs-you"' "$CANCCU_HOME/events")"
 
 echo "canccu-intake tests: $npass passed, $nfail failed"
 (( nfail == 0 ))

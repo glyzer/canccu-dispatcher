@@ -157,12 +157,13 @@ case $cmd in
     if [ -n "$in_accept$in_drop" ]; then intake_answer_cmd "$in_accept" "$in_drop" "$in_step" || exit 1
     elif [ -z "$(current_step_ids)" ]; then intake_cmd new
     else
-      ph=""
+      waits=""
       for m in $(current_step_ids); do
         ph=$(step_get "$m" phase)
-        case $ph in running|idle) break ;; esac
+        case $ph in running|idle) waits=""; break ;; esac
+        waits+="${waits:+, }$(step_title "$m"): ${ph:-unknown}"
       done
-      case $ph in running|idle) ;; *) _cmd_die "no current step is running or idle (phase ${ph:-unknown}): intake waits until it is" ;; esac
+      [ -z "$waits" ] || _cmd_die "no current step is running or idle ($waits): intake waits until one is"
       intake_cmd
     fi ;;
   leader)
