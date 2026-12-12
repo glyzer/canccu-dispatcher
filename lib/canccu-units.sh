@@ -10,12 +10,15 @@ is_pkg() { [[ $1 == pkg-* ]]; }
 is_health() { is_pkg "$1" && [ "$(st_get "$1" health)" = 1 ]; }
 # is_step_run <K>: a run of the step's end (the health pass, the deep review), not a package of its issues
 is_step_run() { is_health "$1" || is_deep "$1"; }
+# is_intake <K>: the key of a step's intake run (intake-<m>): a run with no unit and no issue, so
+# it has no member and no lead, and never reaches jq as an issue number
+is_intake() { [[ $1 == intake-* ]]; }
 # _issue_open <n>: the issue is in this pass's open list
 _issue_open() { jqr --argjson n "$1" 'any(.[]; .number == $n)' <<<"$ISSUES" | grep -qx true; }
 
 # members_of <K>: the unit's issues in plan order (none for the health pass)
 members_of() {
-  if is_pkg "$1"; then st_get "$1" members | tr ' ' '\n' | grep .; else echo "$1"; fi
+  if is_pkg "$1"; then st_get "$1" members | tr ' ' '\n' | grep .; elif ! is_intake "$1"; then echo "$1"; fi
   return 0
 }
 # lead_of <K>: the issue that stands for the unit on GitHub (labels, comments, the user's
@@ -23,6 +26,7 @@ members_of() {
 # epic, else its checkpoint
 lead_of() {
   local k=$1 m
+  is_intake "$k" && return 0
   is_pkg "$k" || { echo "$k"; return 0; }
   if is_step_run "$k"; then step_issue "$(st_get "$k" step)"; return 0; fi
   for m in $(members_of "$k"); do _issue_open "$m" && { echo "$m"; return 0; }; done
@@ -72,11 +76,13 @@ ensure_unit_wt() {
   mut git -C "$CLONE" fetch -q origin || { log "#$1: git fetch failed"; return 1; }
   mut git -C "$CLONE" worktree add -q --detach "$wt" origin/$BASE_BRANCH || { log "#$1: worktree $wt failed"; return 1; }
 }
-# unit_title <K>: the issue's title; "package <name>: <lead's title> (+k)"; "health pass: <step>".
+# unit_title <K>: the issue's title; "package <name>: <lead's title> (+k)"; "health pass: <step>";
+# "intake: <step>".
 # Through safe_title: a step's title in the state may predate it.
 unit_title() { safe_title "$(_unit_title "$1")"; }
 _unit_title() {
   local k=$1 l c
+  if is_intake "$k"; then echo "intake: $(step_title "${k#intake-}")"; return; fi
   is_pkg "$k" || { jqr --argjson n "$k" '.[] | select(.number == $n) | .title' <<<"$ISSUES"; return; }
   if is_health "$k"; then echo "health pass: $(step_get "$(st_get "$k" step)" title)"; return; fi
   if is_deep "$k"; then echo "deep review: $(step_get "$(st_get "$k" step)" title)"; return; fi
