@@ -51,6 +51,22 @@ ok "an answer that is not JSON: the step needs you, no second run in that wave" 
 ok "… its epic comment has the intake text, not the planner's" eq "$(grep '^issue comment 90 ' "$FAKE/gh.log" | grep -c 'The intake run of this step failed') $(grep '^issue comment 90 ' "$FAKE/gh.log" | grep -c 'plan again')" "1 0"
 ok "… and says how to go on" eq "$(grep '^issue comment 90 ' "$FAKE/gh.log" | grep -c 'canccu-dispatcher intake. to try again')" 1
 
+# reaped <final message>: the intake run of step 12 ends with it, and a pass reaps it
+reaped() { dispatch --once; ended "$1"; dispatch --once; }
+phase12() { sed -n 's/^phase=//p' "$CANCCU_HOME/steps/12"; }
+
+ienv prose
+reaped $'Checks are done; writing the result now.\n\n  '"$GOOD"
+ok "a result after a line of prose is filed" eq "$(creates) $(phase12)" "4 running"
+
+ienv pretty
+reaped "$(jq . <<<"$GOOD")"
+ok "a result over several lines is still read whole" eq "$(creates) $(phase12)" "4 running"
+
+ienv nojson
+reaped $'Checks are done.\n\nNo result to give.'
+ok "a message with no JSON line: the result is not JSON" eq "$(phase12) $(grep '^issue comment 90 ' "$FAKE/gh.log" | grep -c 'the result is not JSON')" "needs-you 1"
+
 ienv off INTAKE=off
 dispatch --once
 ok "INTAKE=off: no run" eq "$(runs_of)" 0
