@@ -74,6 +74,23 @@ intake_result() {
   jq -ce "$one" <<<"$line" 2>/dev/null
 }
 
+# intake_renumber <m> <result json> → the result, its item ids moved past the highest one this step
+# and wave already used. Every run numbers from 1, and the ledger, markers and ask are keyed by
+# <wave>.<id>: unmoved, a later run's item would be taken for the earlier run's issue.
+intake_renumber() {
+  local m=$1 res=$2 w used
+  w=$(intake_wave_get "$m")
+  used=$({ awk -F '\t' -v p="item.$m.$w." 'index($1, p) == 1 { print substr($1, length(p) + 1) }' "$(intake_dir)/ledger" 2>/dev/null
+    jqr '.[].body // ""' <<<"${ISSUES:-[]}" | grep -oE "canccu-intake:$m\.$w:[0-9]+ -->" | grep -oE '[0-9]+ ' ; } |
+    tr -d ' ' | grep -xE '[0-9]+' | sort -n | tail -1)
+  if (( used > 0 )); then
+    res=$(jq -c --argjson k "$used" '.items[].id += $k' <<<"$res")
+    # stderr: stdout is the result
+    log "step $(step_title "$m"): intake items of this run start at $w.$(jqr '[.items[].id] | min' <<<"$res"), an earlier run of wave $w used the ids before" >&2
+  fi
+  echo "$res"
+}
+
 # reap_intake <m>: the run ended. A result that is not a valid one is the lead's (needs-you on
 # the step), never retried in the same wave: one wave, one run.
 reap_intake() {
@@ -98,6 +115,8 @@ reap_intake() {
   err=$(intake_validate "$res" "$(intake_followups all | tr '\n' ' ')")
   [ "$(jqr .step <<<"$res")" = "$m" ] || err+="${err:+; }step must be $m (milestone), not $(oneline 20 "$(jqr 'if (.step // "") == "" then "<missing>" else .step end' <<<"$res")")"
   [ -z "$err" ] || { intake_needs_you "$m" "the result is invalid: $(oneline 250 "$err")"; return 0; }
+  # before it is kept: a retry then files the same keys
+  res=$(intake_renumber "$m" "$res")
   (( CANCCU_DRY )) || { mkdir -p "$(intake_dir)"; printf '%s\n' "$res" > "$(intake_dir)/$m.result"; }
   if intake_file "$m" "$res"; then rm -f "$(intake_dir)/$m.result"
   else intake_needs_you "$m" "it could not file all items (the run is filed again next pass)"; fi

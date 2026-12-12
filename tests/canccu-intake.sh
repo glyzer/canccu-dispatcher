@@ -381,5 +381,42 @@ rm -f "$WORKERS_DIR/web-intake-30.lock"; sed -i '/^intake_started=/d' "$CANCCU_H
 ok "a new step with every item dropped is over: no health pass, no checkpoint" \
   eq "$(sed -n 's/^phase=//p' "$CANCCU_HOME/steps/30" | tail -1) $(grep -c . "$FAKE/worker.log") $(grep -c '^issue create' "$FAKE/gh.log")" "idle 0 0"
 
+# ---------------------------------------------------------------- a second run in the same wave (#525)
+FEATS=$(result "$(item 1 feature product normal '')
+$(item 2 feature product normal '')")
+filed_ids() { cut -f1 "$CANCCU_HOME/intake/12.ask" | tr '\n' ' '; }
+# first_run <name>: a run of wave 1 filed issues 900 and 901, unanswered
+first_run() {
+  ienv "$1"; printf '900\n901\n902\n903\n' > "$FAKE/new-issues"
+  reaped "$FEATS"
+  lib intake_cmd >/dev/null; dispatch --once
+}
+first_run again
+: > "$FAKE/gh.log"; ended "$FEATS"; dispatch --once
+ok "a second run in the same wave files its own two items" eq "$(creates)" 2
+ok "… numbered on from the first run's" eq "$(filed_ids)" "1.1 1.2 1.3 1.4 "
+ok "… with markers of the same format" grep -qF 'canccu-intake:12.1:3 -->' "$FAKE/gh.log"
+ok "… the log says where the ids start" grep -qF 'intake items of this run start at 1.3, an earlier run of wave 1 used the ids before' "$CANCCU_HOME/dispatch.log"
+
+first_run markers
+rm -f "$CANCCU_HOME/intake/ledger"
+{ issue 90 epic "" "3 Events"; issue 101 in-progress "" "3 Events"; issue 102 in-progress "" "3 Events"
+  issue 900 "" "<!-- canccu-intake:12.1:1 -->" "3 Events"; issue 901 "" "<!-- canccu-intake:12.1:2 -->" "3 Events"; } | issues
+: > "$FAKE/gh.log"; ended "$FEATS"; dispatch --once
+ok "a lost ledger: the markers number the second run on" eq "$(creates) $(filed_ids)" "2 1.1 1.2 1.3 1.4 "
+
+first_run again-retry
+echo 'fail:issue create' >> "$FAKE/routes"; ended "$FEATS"; dispatch --once
+ok "a failed second filing keeps the shifted ids" eq "$(jq -c '[.items[].id]' "$CANCCU_HOME/intake/12.result")" '[3,4]'
+sed -i '/^fail:issue create$/d' "$FAKE/routes"
+printf 'item.12.1.3\t902\n' >> "$CANCCU_HOME/intake/ledger"; printf '903\n' > "$FAKE/new-issues"
+: > "$FAKE/gh.log"; dispatch --once; dispatch --once
+ok "… the retry files no issue twice" eq "$(creates) $(filed_ids)" "1 1.1 1.2 1.3 1.4 "
+
+first_run nextwave
+sed -i 's/^wave=1/wave=2/' "$CANCCU_HOME/steps/12"; echo 2 > "$CANCCU_HOME/intake/12.wave"
+: > "$FAKE/gh.log"; ended "$FEATS"; dispatch --once
+ok "a run in a new wave keeps ids 1 and 2" eq "$(creates) $(filed_ids)" "2 1.1 1.2 2.1 2.2 "
+
 echo "canccu-intake tests: $npass passed, $nfail failed"
 (( nfail == 0 ))

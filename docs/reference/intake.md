@@ -26,6 +26,7 @@ or the last line of it that starts with `{` when prose comes before it. An item 
 `regression_of` (a PR number or null) and a `body` with the sections `## Goal`, `## Change`,
 `## Acceptance criteria`, `## Depends on / Risk`. More than `INTAKE_ISSUES_MAX` items, a missing
 section or a `consumes` number that is no open follow-up makes the result invalid: the step needs you.
+A later run in the same wave numbers its items on from the earlier run's (1 and 2, then 3 and 4).
 
 ## What becomes `ready`
 
