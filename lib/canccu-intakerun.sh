@@ -13,7 +13,9 @@ intake_prompt() {
   fu=$(for n in $(intake_followups); do printf '#%s, ' "$n"; done)
   other=$(jqr --arg u "$USER_LOGIN" '[.[] | select(any(.labels[]; .name == "follow-up") and .author.login != $u) | "#\(.number)"] | join(", ")' <<<"${ISSUES:-[]}")
   # a follow-up is left out: it is what the run drafts from
-  filed=$(jqr --arg t "$(step_title "$m")" '[.[] | select(.milestone.title == $t and all(.labels[]; .name != "follow-up")) | "#\(.number) \(.title)"] | join("; ")' <<<"${ISSUES:-[]}")
+  filed=$(jqr --arg t "$(step_title "$m")" '[.[] | select(.milestone.title == $t and all(.labels[]; .name != "follow-up")) | "#\(.number) \(.title[0:100])"] | join("; ")' <<<"${ISSUES:-[]}")
+  # the prompt is one argument, which Linux limits to 128 KiB
+  (( ${#filed} <= 20000 )) || filed="$(oneline 20000 "$filed") (cut; list the rest with gh issue list -R $REPO --milestone \"$(step_title "$m")\" -L 1000)"
   notes=$(oneline 3000 "$(cat "$CANCCU_HOME/steps/$m".notes 2>/dev/null)")
   # the fixed example's step number is another step's; a run copies what it sees, and the title's
   # own number ("17 …") is not the milestone's, which reap_intake checks

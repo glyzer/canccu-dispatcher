@@ -181,6 +181,13 @@ ok "prompt: the step's open issues are listed by number and title" grep -qF '#30
 ok "… not another step's" not grep -qF '#302' <<<"$filed"
 ok "… not a follow-up, which the run is to draft from" not grep -qF '#201' <<<"$filed"
 
+# one argument to a command is at most 128 KiB, and the prompt is one
+ienv filed-many
+jq -nc '[range(1; 301) | {number: (100 + .), title: ("Issue \(.) " + ("t" * 512)), labels: [], milestone: {title: "3 Events"}}]' > "$FAKE/issues.json"
+P=$(lib eval 'MILESTONES=$(cat '"$FAKE"'/ms.json); ISSUES=$(cat '"$FAKE"'/issues.json); intake_prompt 12')
+ok "prompt: many long titles stay under the argument limit" eq "$(( $(wc -c <<<"$P") < 65536 ))" 1
+ok "… and a cut list says how to read the rest" grep -qF "gh issue list -R example-org/web --milestone \"3 Events\"" <<<"$P"
+
 # ---------------------------------------------------------------- the readiness rule and the ask
 ienv file
 dispatch --once

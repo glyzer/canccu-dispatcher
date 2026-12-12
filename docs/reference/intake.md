@@ -7,7 +7,8 @@ read-only, untrusted session (`INTAKE_MODEL`, default `opus`; `BUDGET_INTAKE`; w
 that reads the owner's open follow-up issues, the step's notes, the wave's findings and
 `docs/plan/`, and ends with one JSON result. Only the dispatcher writes to GitHub.
 Its prompt lists the step's open issues (follow-ups aside) as already filed, not to be drafted
-again. While an item of an earlier run waits for your answer, the step is not due: only a request
+again (titles and the list are cut to fit one argument; a cut list tells the run how to read the
+rest). While an item of an earlier run waits for your answer, the step is not due: only a request
 (`canccu-dispatcher intake`) starts a run.
 
 ## No current step
