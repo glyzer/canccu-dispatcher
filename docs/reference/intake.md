@@ -56,21 +56,25 @@ refuses (exit 1) when more than one current step has waiting items.
 
 The follow-up issues the owner wrote and the result consumed are closed with a comment naming
 the new issues. Another author's follow-ups are input only. A run that ended without a valid
-result is the lead's (`needs-you` on the step, with the epic comment `The intake run of this step failed: <reason>`; lifting the label lets the step go on, `canccu-dispatcher intake` tries again), and is not retried in the same wave.
+result is the lead's (`needs-you` on the step, with the epic comment `The intake run of this step failed: <reason>`; lifting the label lets the step go on, `canccu-dispatcher intake --step <m>` tries again), and is not retried in the same wave. A later run of the step whose result is filed ends that `needs-you`.
 
 State: `intake/` under the project's home: `<m>.wave` (the wave a run started for), `<m>.ask`
 (items waiting, ids `<wave>.<item>`, kept across runs), `<m>.result` (a result not yet filed completely, filed again each pass), `<m>.read` (the last answer read), `<m>.ask.lock`, `ledger` (issues filed and follow-ups closed;
 each filed issue also carries a `canccu-intake` marker, so a lost ledger never files twice),
-`request` (from `canccu-dispatcher intake`).
+`request` and `<m>.request` (from `canccu-dispatcher intake`, without and with `--step`).
 
 ## Command
 
-`canccu-dispatcher intake [--project <name>]` asks the next pass for an intake run on the current
-step (phase `running` or `idle`), even with `INTAKE=off` or after the wave's run. On an idle step whose
-packages still run, the request waits for them. With no current
-step at all it asks for a new one (above). With current steps, none running or idle, it says so (`no current step is running or idle (<title>: <phase>, …): intake waits until one is`) and exits
-non-zero. A request on an idle step that has not planned yet (wave 0) starts a run, and its prompt says so. The budget, the pause and the free slots
-still apply.
+`canccu-dispatcher intake [--project <name>] [--step <m>]` asks the next pass for an intake run,
+even with `INTAKE=off` or after the wave's run: on the step of milestone `<m>`, else on the only
+current step. The step is in phase `running` or `idle`, or its last intake run failed (its
+`needs-you`). On an idle step whose packages still run, the request waits for them. With no current
+step at all it asks for a new one (above). It writes nothing and exits non-zero when `--step` names
+a step that is not current or cannot take a run; without `--step`, when several steps are current
+(`several steps are current (<m> <title>: <phase>, …): name one with --step <milestone>`) or none
+can take a run (`no current step is running or idle (<title>: <phase>, …): intake waits until one is`).
+A request on an idle step that has not planned yet (wave 0) starts a run, and its prompt says so.
+The budget, the pause and the free slots still apply.
 
 `canccu-dispatcher intake [--project <name>] [--step <m>] --accept <ids> --drop <ids>` answers the
 waiting items of the step `<m>` (the current one with waiting items, if `--step` is left out) from the shell, the same as the comment: the ids are `<wave>.<item>`

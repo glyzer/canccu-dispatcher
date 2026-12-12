@@ -65,9 +65,9 @@ intake_needs_you() {
       "; run canccu-dispatcher intake --project ${CANCCU_PROJECT:-$REPO_NAME} to try again")"
     return 0
   fi
-  NY_ASK_TAIL="; no epic or checkpoint to answer on: canccu-dispatcher plan --project $CANCCU_PROJECT $1 lets the step go on, canccu-dispatcher intake tries again" \
-  NY_TAIL='Remove `needs-you` from this issue to let the step go on; run `canccu-dispatcher intake` to try again.' \
-    step_needs_you "$1" "The intake run of this step failed: $2."
+  NY_ASK_TAIL="; no epic or checkpoint to answer on: canccu-dispatcher plan --project $CANCCU_PROJECT $1 lets the step go on, canccu-dispatcher intake --step $1 tries again" \
+  NY_TAIL="Remove \`needs-you\` from this issue to let the step go on; run \`canccu-dispatcher intake --step $1\` to try again." \
+    step_needs_you "$1" "$INTAKE_NY$2."
 }
 
 # intake_result <final message> → the result object; a model may put prose before it, and the last
@@ -208,6 +208,7 @@ intake_file() {
     intake_ledger_put "closed.$c" 1
   done
   feed_settle "intake-new-$m" "filed"
+  intake_ny_clear "$m"
   log "step $(step_title "$m"): intake filed ${made:-nothing}"
 }
 its_url_of() { [ -n "$1" ] && echo "https://github.com/$REPO/issues/$1" || echo -; }

@@ -40,6 +40,7 @@ tests_for() {
   case $1 in
     tests/lib/harness.sh|tests/fixtures/rules/*) echo all ;;
     tests/lib/install.sh) echo tests/canccu-install.sh tests/canccu-install2.sh tests/canccu-doctor.sh ;;
+    tests/lib/intake.sh) echo tests/canccu-intake.sh tests/canccu-intake2.sh ;;
     tests/run) echo tests/canccu-cost.sh ;;
     tests/review-set/*) echo tests/canccu-brake.sh tests/canccu-repo.sh ;;
     tests/fixtures/compat/*) echo tests/canccu-compat.sh ;;
