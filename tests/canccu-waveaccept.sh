@@ -86,7 +86,17 @@ ok "… and the ask does not list it" not grep -qF 'PR #72' "$FAKE/comment-90"
 # a row appended while wave_mark rewrites the file is kept (the appender and the rewrite share a lock)
 wenv wave-race
 state pkg-12-x pkg=x step=12 wave=2 members=102 visible=web/x.html
-lib eval 'awk() { command awk "$@"; ( visible_record pkg-12-x 73 "Raced page" "Try: open /x" ) 9>&- & sleep 1; }; wave_mark 12 new asked; wait'
+mkfifo "$E/blocked-or-done" "$E/done"
+# between awk and the rename, the rewrite waits until the appender is blocked on the lock (or, with no
+# lock to block it, has appended); then the test waits for the append, a grandchild `wait` cannot see
+lib eval 'exec 7<>"$E/blocked-or-done" 8<>"$E/done"
+  awk() {
+    command awk "$@"
+    ( flock() { command flock -n "${@: -1}" && return; echo >&7; command flock "$@"; }
+      visible_record pkg-12-x 73 "Raced page" "Try: open /x"; echo >&7; echo >&8 ) 9>&- &
+    read -r -t 30 -u 7
+  }
+  wave_mark 12 new asked; read -r -t 30 -u 8'
 ok "a row appended during the rewrite is kept" eq "$(row)" "asked,new"
 
 # an accepted label an earlier wave accept left on the checkpoint goes when the next is asked
