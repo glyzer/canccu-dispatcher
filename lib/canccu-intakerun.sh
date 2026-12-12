@@ -43,7 +43,7 @@ start_intake() {
   # normally gone after the reap; a crash between the run's end and the reap leaves it
   if [ -e "$wt" ]; then mut git -C "$CLONE" worktree remove --force "$wt" || { log "step $m: cannot remove the old intake worktree"; return 1; }; fi
   mut git -C "$CLONE" worktree add -q --detach "$wt" origin/$BASE_BRANCH || { log "step $m: intake worktree failed"; return 1; }
-  read -r turns cost mins <<<"${BUDGET_INTAKE:-60 10 30}"
+  read -r turns cost mins <<<"${BUDGET_INTAKE:-120 10 30}"
   MODEL=${INTAKE_MODEL:-$MODEL} RUN_TYPE=intake engine "intake intake#$m" "intake-$m" --key "intake-$m" --dir "$wt" \
     --name "intake#$m" --untrusted "$REPO_NAME" "$(intake_prompt "$m")" \
     "turns=$turns" "cost=$cost" "min=$mins" || return 1
