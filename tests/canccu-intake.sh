@@ -66,6 +66,13 @@ st=$(PATH="$fb:$PATH" "$root/bin/canccu-status" 2>&1)
 ok "… canccu-status names it by that title, under running" \
   grep -qE '^  intake: 3 Events +[0-9]+[smhd]' <<<"$st"
 ok "… the digest's and the alert's run label too" eq "$(lib run_label intake-12)" "intake: 3 Events"
+# a review of a PR that closes no issue has no issue either, and its key is no number
+PR_BRANCH=side pr 60 1 "$HA" | jq '.closingIssuesReferences = []' | prs
+live_lock review-60; : > "$CANCCU_HOME/dispatch.log"; dispatch --once
+ok "#545: a pass with a live review of a PR closing no issue logs no jq error" \
+  not grep -h 'jq:' "$CANCCU_HOME/dispatch.log" "$E/out"
+ok "… the snapshot shows it, with no title and no issue" \
+  eq "$(jq -r '.running[] | select(.key == "review-60") | "[\(.title)] \(.issue)"' "$CANCCU_HOME/status.json")" "[] null"
 
 # reaped <final message>: the intake run of step 12 ends with it, and a pass reaps it
 reaped() { dispatch --once; ended "$1"; dispatch --once; }

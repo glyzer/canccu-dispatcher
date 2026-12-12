@@ -74,7 +74,7 @@ snap_running() {
     read -r t tc mc <<<"$(run_progress "$k")"
     last=$(grep -E '^\[t[0-9]+\]' "$WORKERS_DIR/$REPO_NAME-$k.log" 2>/dev/null | tail -1)
     snap_item --arg key "$k" --arg n "$n" --arg pr "$pr" --arg kind "$kind" --arg phase "$phase" --arg stage "$stage" \
-      --arg pipe "$pipe" --arg title "$(if [ -n "$n" ]; then title_of "$n"; elif [ "$kind" = planner ]; then echo "planner: step $(step_title "${k#plan-}")"; else unit_title "$k"; fi)" --arg started "${s:-}" \
+      --arg pipe "$pipe" --arg title "$(if [ -n "$n" ]; then title_of "$n"; elif [ "$kind" = planner ]; then echo "planner: step $(step_title "${k#plan-}")"; elif is_intake "$k"; then unit_title "$k"; fi)" --arg started "${s:-}" \
       --arg min "$(( ($(now) - ${s:-$(now)}) / 60 ))" --arg mc "$mc" --arg t "$t" --arg tc "$tc" \
       --arg last "$(oneline 300 "$last")" --arg color "$( [ -n "$n" ] && color_code "$n")" \
       --arg ci "$(snap_ci "$pr")" --arg rv "$( [ -n "$n" ] && is_managed "$n" && snap_verdict "$n")" | snap_unit "$n"
