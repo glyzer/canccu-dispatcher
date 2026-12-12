@@ -10,6 +10,36 @@ Every release of canccu-dispatcher, newest first. The version is in `VERSION`;
   hold back a Parallel tracks step.
 - `NOTIFY_KINDS` now also defaults to `intake`, so the owner's intake ask is pushed: add `intake`
   to a `NOTIFY_KINDS` you set yourself, and `wave-accept queue-empty` too if they are missing.
+## [1.1.1] — 2026-12-12
+
+Release 1.1.1: the intake fixes since 1.1.0, so a tagged build has a working intake.
+
+**Upgrade:**
+
+- The usual upgrade ([`docs/upgrading.md`](docs/upgrading.md)). No new settings, and the state
+  format stays `5`: no migration.
+- A new answer command for an intake ask: `canccu-dispatcher intake --step <milestone> --accept
+  <ids> --drop <ids>` (#505). Nothing to change in a project that answers in the epic's comment.
+- Going back to 1.1.0: run `canccu-dispatcher rollback` in
+  [the sequence](docs/upgrading.md#going-back); the state needs no change.
+
+**Fixed:**
+
+- Intake runs on an idle step once a wave has run, and the `intake` command is loaded (#491).
+  With no current step it prints `no current step in project <p>` and exits 1.
+- The intake prompt carries the step's milestone number as `step`, and the error for a wrong
+  `step` names both numbers (#493).
+- Intake result checks: a repeated item id is one error per id, and the intake worktree is
+  removed once the run ends (#496). The scenario reset checks are stricter (#500).
+- The CI workflow files are checked to parse, the fake `gh` in the CI-report tests stops
+  instead of looping, and the CI texts say what they do (#501).
+
+**New:**
+
+- A step with no epic or checkpoint can be answered (#505): its intake ask goes to the owner as
+  a feed line that names the step, and `canccu-dispatcher intake --step <milestone> --accept
+  <ids> --drop <ids>` answers the waiting items of that step. Without `--step` it answers the
+  only current step with waiting items, and exits 1 when more than one waits.
 
 ## [1.1.0] — 2026-12-11
 
