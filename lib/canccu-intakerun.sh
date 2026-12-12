@@ -65,6 +65,15 @@ intake_needs_you() {
     step_needs_you "$1" "The intake run of this step failed: $2."
 }
 
+# intake_result <final message> → the result object; a model may put a line of prose before it
+intake_result() {
+  local one='if type == "object" then . else error("not an object") end' line
+  line=$(sed -n 's/^[[:space:]]*{/{/p' <<<"$1" | tail -1)
+  # a message that is one JSON value is read whole: its last "{" line may be an item inside it
+  if [ -z "$line" ] || jq -se 'length == 1' <<<"$1" >/dev/null 2>&1; then line=$1; fi
+  jq -ce "$one" <<<"$line" 2>/dev/null
+}
+
 # reap_intake <m>: the run ended. A result that is not a valid one is the lead's (needs-you on
 # the step), never retried in the same wave: one wave, one run.
 reap_intake() {
@@ -84,7 +93,7 @@ reap_intake() {
     log "step $(step_title "$m"): intake hit the usage limit; it runs again after the back-off"; return 0
   fi
   [ "$kind" = "done" ] || { intake_needs_you "$m" "the run ended without a result (${status:-$kind})"; return 0; }
-  res=$(run_msg "intake-$m" | jq -ce 'if type == "object" then . else error("not an object") end' 2>/dev/null) ||
+  res=$(intake_result "$(run_msg "intake-$m")") ||
     { intake_needs_you "$m" "the result is not JSON (the run's final message must be the result alone)"; return 0; }
   err=$(intake_validate "$res" "$(intake_followups all | tr '\n' ' ')")
   [ "$(jqr .step <<<"$res")" = "$m" ] || err+="${err:+; }step must be $m (milestone), not $(oneline 20 "$(jqr 'if (.step // "") == "" then "<missing>" else .step end' <<<"$res")")"
