@@ -154,6 +154,40 @@ ienv ready
 dispatch --once
 ok "work is ready: no run" eq "$(runs_of)" 0
 
+# ---------------------------------------------------------------- items still waiting for the owner (#542)
+# a later wave than the one that filed them, so only the waiting ask holds the run back
+waiting_env() {
+  ienv "$1" "${@:2}"
+  sed -i 's/^wave=1/wave=2/' "$CANCCU_HOME/steps/12"
+  mkdir -p "$CANCCU_HOME/intake"; echo 1 > "$CANCCU_HOME/intake/12.wave"; printf '1.3\t900\n' > "$CANCCU_HOME/intake/12.ask"
+}
+waiting_env waiting
+dispatch --once
+ok "an item still waits for the owner: a queue-low pass starts no run" eq "$(runs_of)" 0
+lib intake_cmd >/dev/null; dispatch --once
+ok "… a person's request still runs" eq "$(runs_of)" 1
+
+waiting_env answered
+: > "$CANCCU_HOME/intake/12.ask"
+dispatch --once
+ok "every item answered: the step is due again" eq "$(runs_of)" 1
+
+ienv filed
+{ issue 90 epic "" "3 Events"; issue 201 follow-up "" "3 Events"; issue 301 "" "" "3 Events" | jq '.title = "Fix the export date"'
+  issue 302 "" "" "4 Later"; } | issues
+P=$(lib eval 'MILESTONES=$(cat '"$FAKE"'/ms.json); ISSUES=$(cat '"$FAKE"'/issues.json); intake_prompt 12')
+filed=${P#*already filed: do not draft these again}; filed=${filed%%. At most*}
+ok "prompt: the step's open issues are listed by number and title" grep -qF '#301 Fix the export date' <<<"$filed"
+ok "… not another step's" not grep -qF '#302' <<<"$filed"
+ok "… not a follow-up, which the run is to draft from" not grep -qF '#201' <<<"$filed"
+
+# one argument to a command is at most 128 KiB, and the prompt is one
+ienv filed-many
+jq -nc '[range(1; 301) | {number: (100 + .), title: ("Issue \(.) " + ("t" * 512)), labels: [], milestone: {title: "3 Events"}}]' > "$FAKE/issues.json"
+P=$(lib eval 'MILESTONES=$(cat '"$FAKE"'/ms.json); ISSUES=$(cat '"$FAKE"'/issues.json); intake_prompt 12')
+ok "prompt: many long titles stay under the argument limit" eq "$(( $(wc -c <<<"$P") < 65536 ))" 1
+ok "… and a cut list says how to read the rest" grep -qF "gh issue list -R example-org/web --milestone \"3 Events\"" <<<"$P"
+
 # ---------------------------------------------------------------- the readiness rule and the ask
 ienv file
 dispatch --once

@@ -49,7 +49,8 @@ intake_ready() {
 intake_pr_merged() { [ "$(ghj pr view "$1" -R "$REPO" --json state 2>/dev/null | jqr -r '.state // empty')" = MERGED ]; }
 
 # intake_due <m>: the queue is low on this step: its wave runs and nothing ready is left behind
-# it (the condition of the queue-low line), and no run was started for this wave. An idle step
+# it (the condition of the queue-low line), no run was started for this wave, and no item of an
+# earlier run waits for the owner (the run would draft the same work again). An idle step
 # is due too once a wave has run (wave > 0): its packages are merged and nothing is left to
 # start, the step where the queue is lowest. Wave 0 is a step that has not planned yet.
 intake_due() {
@@ -60,6 +61,7 @@ intake_due() {
   # WAVE_ROLLING sets a step idle while the packages of its plan still run
   [ "$ph" != idle ] || wave_over "$m" || return 1
   [ -z "$(ready_left)" ] || return 1
+  [ ! -s "$(intake_dir)/$m.ask" ] || return 1
   [ "$(intake_wave_get "$m")" != "$w" ]
 }
 # intake_tick <m> <go>: once per pass and current step. A person's request (canccu-dispatcher
