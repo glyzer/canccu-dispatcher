@@ -6,6 +6,10 @@ Every release of canccu-dispatcher, newest first. The version is in `VERSION`;
 
 ## Unreleased
 
+- The default of `BUDGET_INTAKE` is now `120 10 30` (turns, USD, minutes), up from `60 10 30`:
+  intake runs were cut off at 60 turns, with money and time to spare, and left no result (#546).
+  A host that sets its own `BUDGET_INTAKE` keeps its value.
+
 ## [1.1.2] — 2026-12-12
 
 Release 1.1.2: the step 17 work since 1.1.1. Intake can open a new step, with fixes to intake,
