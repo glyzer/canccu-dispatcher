@@ -3,7 +3,7 @@
 # Part of lib/canccu-common.sh (sourced by it, never run): auto-intake (#471), the part that
 # decides: when a run starts, whether its result is valid, which item may be `ready`. The run
 # itself, the filing and the answer are lib/canccu-intakerun.sh. docs/reference/intake.md.
-# State: $CANCCU_HOME/intake/ (<m>.wave, <m>.ask, <m>.read, ledger, request); intake_new in a
+# State: $CANCCU_HOME/intake/ (<m>.wave, <m>.ask, <m>.read, ledger, request, <m>.request); intake_new in a
 # step's state marks a step intake opened itself (#502).
 
 INTAKE_SECTIONS='["Goal","Change","Acceptance criteria","Depends on / Risk"]'
@@ -70,23 +70,76 @@ intake_due() {
 intake_tick() {
   local m=$1 go=$2 req=0
   (( go )) || return 0
-  [ -e "$(intake_dir)/request" ] && req=1
+  [ -e "$(intake_dir)/request" ] || [ -e "$(intake_dir)/$m.request" ] && req=1
   step_get "$m" intake_started | grep -q . && return 0
   [ -s "$(intake_dir)/$m.result" ] && return 0
   if (( req )); then
     # an idle step may still have rolling packages running (WAVE_ROLLING): the request stays
-    case $(step_get "$m" phase) in running) ;; idle) wave_over "$m" || return 0 ;; *) return 0 ;; esac
+    intake_can_run "$m" || return 0
+    [ "$(step_get "$m" phase)" != idle ] || wave_over "$m" || return 0
   else [ "${INTAKE:-on}" = on ] && intake_due "$m" || return 0; fi
-  start_intake "$m" && (( ! CANCCU_DRY )) && rm -f "$(intake_dir)/request"
+  start_intake "$m" && (( ! CANCCU_DRY )) && rm -f "$(intake_dir)/request" "$(intake_dir)/$m.request"
   return 0
 }
 
-# intake_cmd [new]: canccu-dispatcher intake: asks the next pass for a run; new: no step is current
+# the start of a failed run's ny_reason: what tells its needs-you from every other one
+INTAKE_NY="The intake run of this step failed: "
+# intake_ny <m>: the step needs you because its intake run failed, and for no other reason
+intake_ny() {
+  [ "$(step_get "$1" phase)" = needs-you ] && [ "$(step_get "$1" ny_kind)" != stop ] &&
+    [[ $(step_get "$1" ny_reason) == "$INTAKE_NY"* ]]
+}
+# intake_can_run <m>: a person's request may start a run on the step
+intake_can_run() { case $(step_get "$1" phase) in running|idle) return 0 ;; esac; intake_ny "$1"; }
+
+# intake_request [<m>]: canccu-dispatcher intake: asks for a run on the step <m>, else on the only
+# current one; with none current, on a new step. Exit 1 when the step cannot take a run, or
+# several are current and none is named: the pass would pick one on its own.
+intake_request() {
+  local m=${1:-} cur x ph all="" can=0
+  cur=$(current_step_ids)
+  if [ -n "$m" ]; then
+    grep -qx "$m" <<<"$cur" || { echo "step $m is not current${cur:+ (current: ${cur//$'\n'/, })}" >&2; return 1; }
+    ph=$(step_get "$m" phase)
+    intake_can_run "$m" || { echo "step $(step_title "$m") is ${ph:-unknown}: intake runs on a step that is running or idle, or whose last intake run failed" >&2; return 1; }
+    intake_cmd "$m"; return
+  fi
+  [ -n "$cur" ] || { intake_cmd new; return; }
+  for x in $cur; do ! intake_can_run "$x" || can=1; done
+  if (( ! can )); then
+    for x in $cur; do ph=$(step_get "$x" phase); all+="${all:+, }$(step_title "$x"): ${ph:-unknown}"; done
+    echo "no current step is running or idle ($all): intake waits until one is" >&2; return 1
+  fi
+  if [[ $cur == *$'\n'* ]]; then
+    for x in $cur; do ph=$(step_get "$x" phase); all+="${all:+, }$x $(step_title "$x"): ${ph:-unknown}"; done
+    echo "several steps are current ($all): name one with --step <milestone>" >&2; return 1
+  fi
+  intake_cmd
+}
+# intake_cmd [new|<m>]: writes the request the next pass reads; new: no step is current
 intake_cmd() {
-  local what="starts a run for the current step"
-  [ "${1:-}" != new ] || what="opens a new step and starts a run for it; its items wait for your accept"
-  mkdir -p "$(intake_dir)" && date +%s > "$(intake_dir)/request" &&
+  local what="starts a run for the current step" f=request
+  case ${1:-} in
+    new) what="opens a new step and starts a run for it; its items wait for your accept" ;;
+    ?*) what="starts a run for step $(step_title "$1")" f=$1.request ;;
+  esac
+  mkdir -p "$(intake_dir)" && date +%s > "$(intake_dir)/$f" &&
     echo "intake requested: the next pass $what"
+}
+
+# intake_ny_clear <m>: a run's result is filed: the needs-you of an earlier failed run is over.
+# running after a wave has started, whatever ran before: step_tick sets idle again if it should.
+intake_ny_clear() {
+  local m=$1 to=idle
+  (( $(step_get "$m" wave) > 0 )) 2>/dev/null && to=running
+  if intake_ny "$m"; then step_set "$m" phase="$to" ny_reason=
+  # a stop came on top of it: the step goes back to <to>, not to the needs-you, once resolved
+  elif [ "$(step_get "$m" ny_kind)" = stop ] && [ "$(step_get "$m" ny_from)" = needs-you ] &&
+       [[ $(step_get "$m" ny_next) == "$INTAKE_NY"* ]]; then step_set "$m" ny_from="$to" ny_next=
+  else return 0; fi
+  step_ny_clear "$m"
+  feed_settle "step-ny-$m" "the intake run succeeded"
+  log "step $(step_title "$m"): the intake run succeeded; its needs-you is over"
 }
 
 # intake_new_step <m>: a step intake opened that has not planned yet, so the owner has OK'd

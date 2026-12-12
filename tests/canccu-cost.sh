@@ -115,6 +115,8 @@ tname=tests-run
 ok "tests/run: a test file is linted and run" eq "$(tr_ --list tests/canccu-usage.sh)" $'lint: tests/canccu-usage.sh\ntests/canccu-usage.sh'
 ok "tests/run: a pattern picks the test files it matches" eq "$(tr_ --list dispatch | LC_ALL=C sort)" $'tests/canccu-dispatch.sh\ntests/canccu-dispatch2.sh'
 ok "tests/run: monitor is the monitor's self-test" eq "$(tr_ --list monitor)" "monitor"
+ok "tests/run: the intake tests' helpers map to the tests that source them" \
+  eq "$(tr_ --list tests/lib/intake.sh)" $'lint: tests/lib/intake.sh\ntests/canccu-intake.sh\ntests/canccu-intake2.sh'
 ok "tests/run: a lib file is linted and its tests listed (the docs test: it cites a section)" \
   eq "$(tr_ --list lib/canccu-usage.sh)" $'lint: lib/canccu-usage.sh\ntests/canccu-usage.sh\ntests/canccu-dispatch.sh\ntests/canccu-docs.sh'
 ok "tests/run: every file that cites docs/canccu-dispatch.md maps to the docs test" \
