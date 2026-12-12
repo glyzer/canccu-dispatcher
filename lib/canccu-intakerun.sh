@@ -61,6 +61,7 @@ intake_needs_you() {
       "; run canccu-dispatcher intake --project ${CANCCU_PROJECT:-$REPO_NAME} to try again")"
     return 0
   fi
+  NY_ASK_TAIL="; no epic or checkpoint to answer on: canccu-dispatcher plan --project $CANCCU_PROJECT $1 lets the step go on, canccu-dispatcher intake tries again" \
   NY_TAIL='Remove `needs-you` from this issue to let the step go on; run `canccu-dispatcher intake` to try again.' \
     step_needs_you "$1" "The intake run of this step failed: $2."
 }

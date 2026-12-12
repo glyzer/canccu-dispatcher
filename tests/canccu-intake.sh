@@ -143,8 +143,15 @@ ok "… with no current step it asks for a new one (#502)" eq "$rc $(grep -c 'op
 for ph in planning checkpoint; do
   idle_env "cli-$ph"; sed -i "s/^phase=idle/phase=$ph/" "$CANCCU_HOME/steps/12"
   out=$(PATH="$fb:$PATH" "$root/bin/canccu-dispatcher" intake --project web 2>&1); rc=$?
-  ok "the CLI refuses a step in $ph and writes nothing" eq "$([ "$rc" -ne 0 ] && echo fail) $(grep -c "no current step is running or idle (phase $ph): intake waits until it is" <<<"$out") $([ -e "$CANCCU_HOME/intake/request" ] && echo found)" "fail 1 "
+  ok "the CLI refuses a step in $ph and writes nothing" eq "$([ "$rc" -ne 0 ] && echo fail) $(grep -c "no current step is running or idle (3 Events: $ph): intake waits until one is" <<<"$out") $([ -e "$CANCCU_HOME/intake/request" ] && echo found)" "fail 1 "
 done
+
+idle_env cli-two
+{ ms 12 "3 Events"; ms 14 "Parallel tracks"; } | jq -s . > "$FAKE/ms.json"
+sed -i 's/^phase=idle/phase=checkpoint/' "$CANCCU_HOME/steps/12"
+printf 'phase=health\nwave=1\nstarted_at=%s\ntitle=Parallel tracks\ntrack=parallel\n' "$((NOW - 3600))" > "$CANCCU_HOME/steps/14"
+out=$(PATH="$fb:$PATH" "$root/bin/canccu-dispatcher" intake --project web 2>&1); rc=$?
+ok "two current steps: both phases are named (#529)" eq "$([ "$rc" -ne 0 ] && echo fail) $(grep -c "no current step is running or idle (3 Events: checkpoint, Parallel tracks: health): intake waits until one is" <<<"$out")" "fail 1"
 
 # WAVE_ROLLING sets a step idle while its packages run: no intake until they are done
 idle_env idle-running
@@ -152,6 +159,8 @@ state pkg-12-a pkg=a step=12 wave=3 "members=101 102" branch=pkg-12-a phase=work
 { issue 90 epic "" "3 Events"; issue 101 in-progress "" "3 Events"; issue 102 in-progress "" "3 Events"; } | issues
 dispatch --once
 ok "an idle step with a package still running is not due" eq "$(runs_of)" 0
+lib intake_cmd >/dev/null; dispatch --once
+ok "… and a request waits for the package too (#529)" eq "$(runs_of) $([ -e "$CANCCU_HOME/intake/request" ] && echo left)" "0 left"
 
 # wave 0: the step has not planned yet
 P0=$(lib eval 'MILESTONES=$(cat '"$FAKE"'/ms.json); step_get() { [ "$2" = wave ] && echo 0; }; intake_prompt 12')
@@ -463,6 +472,13 @@ sleep 1
 ok "intake_file waits on the ask's lock" eq "$(kill -0 "$filing" 2>/dev/null && echo waiting) $(cut -f1 "$CANCCU_HOME/intake/12.ask" | tr '\n' ' ')" "waiting 1.4 "
 exec 7>&-; wait "$filing"
 ok "… and adds its item once it is free" eq "$(cut -f1 "$CANCCU_HOME/intake/12.ask" | tr '\n' ' ')" "1.4 2.2 "
+
+# ---------------------------------------------------------------- a failed run with no epic (#529)
+ienv noepic-failed
+sed -i '/^epic=/d; /^checkpoint=/d' "$CANCCU_HOME/steps/12"
+{ issue 101 in-progress "" "3 Events"; issue 201 follow-up "a follow-up"; } | issues
+reaped "not json"
+ok "no epic: the feed ask names a way out that fits" grep -qF '; no epic or checkpoint to answer on: canccu-dispatcher plan --project web 12 lets the step go on, canccu-dispatcher intake tries again' <<<"$(awk -F '\t' '$5 == "needs-you"' "$CANCCU_HOME/events")"
 
 echo "canccu-intake tests: $npass passed, $nfail failed"
 (( nfail == 0 ))

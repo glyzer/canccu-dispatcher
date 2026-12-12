@@ -52,6 +52,8 @@ claim_parse() {
   CLAIM_AT=$(iso_epoch "$at")
   return 0
 }
+declare -gA _claim_stray   # stray labels this process has logged, for claim_list without warn_once
+
 # claim_list <repo> <login>: the open claim issues as [{number, body}]: the login's own with the
 # title and the marker; one with the old label (read for one release) that carries the marker or the
 # claim title, as a stray label must not hand a person's issue body to the claim parser (it is logged
@@ -63,7 +65,7 @@ claim_list() {
   if [ -n "$ig" ]; then
     while read -r c; do
       if declare -F warn_once >/dev/null; then warn_once "claim-stray-$c" "claim: #$c has $CLAIM_LABEL but is not a claim; ignored" >/dev/null
-      else log "claim: #$c has $CLAIM_LABEL but is not a claim; ignored"; fi
+      elif [ -z "${_claim_stray[$c]:-}" ]; then _claim_stray[$c]=1; log "claim: #$c has $CLAIM_LABEL but is not a claim; ignored"; fi
     done <<<"$ig"
   fi
   j=$(_claim_jq -c --arg t "$CLAIM_TITLE" --arg m "$CLAIM_MARK" '[.[] | select(.title == $t or (.body // "" | contains($m))) | {number, body}]' <<<"$j") || return 1

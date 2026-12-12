@@ -62,8 +62,9 @@ each filed issue also carries a `canccu-intake` marker, so a lost ledger never f
 ## Command
 
 `canccu-dispatcher intake [--project <name>]` asks the next pass for an intake run on the current
-step (phase `running` or `idle`), even with `INTAKE=off` or after the wave's run. With no current
-step at all it asks for a new one (above). With current steps, none running or idle, it says so (`no current step is running or idle (phase <phase>)`) and exits
+step (phase `running` or `idle`), even with `INTAKE=off` or after the wave's run. On an idle step whose
+packages still run, the request waits for them. With no current
+step at all it asks for a new one (above). With current steps, none running or idle, it says so (`no current step is running or idle (<title>: <phase>, …): intake waits until one is`) and exits
 non-zero. A request on an idle step that has not planned yet (wave 0) starts a run, and its prompt says so. The budget, the pause and the free slots
 still apply.
 

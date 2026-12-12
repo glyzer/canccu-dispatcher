@@ -149,10 +149,11 @@ step_fit() {
 }
 
 # step_ny_ask <m> <reason>: a step's needs-you with no epic or checkpoint to say it on: a feed ask
-# (the lead's only sign of it) naming the command that frees it (lead_plan)
+# (the lead's only sign of it) naming the command that frees it (lead_plan); NY_ASK_TAIL for a
+# caller that "plan again" does not fit
 step_ny_ask() {
   step_ask "step-ny-$1" "$1" "$(step_fit "$1" ": " "$2" \
-    "; no epic or checkpoint to answer on: run canccu-dispatcher plan --project $CANCCU_PROJECT $1 to plan again")"
+    "${NY_ASK_TAIL:-; no epic or checkpoint to answer on: run canccu-dispatcher plan --project $CANCCU_PROJECT $1 to plan again}")"
 }
 
 # step_ask <key> <m> <text>: the feed ask of a step with no epic or checkpoint, once while open
