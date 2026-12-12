@@ -22,7 +22,7 @@ change a setting and the settings table are in [`config.md`](config.md); the rul
 | `BUDGET_PACK` | `30 1 15` | The context pack run: turns, USD, minutes |
 | `INTAKE` | `on` | `on`: when a step's wave runs and nothing is ready behind it, one intake run drafts the next issues ([`intake.md`](intake.md)); `off`: only `canccu-dispatcher intake` starts one |
 | `INTAKE_MODEL` | `opus` | The intake run's model; empty: `MODEL` |
-| `BUDGET_INTAKE` | `60 10 30` | Turns, USD and minutes of one intake run; its cost counts toward `STEP_BUDGET` |
+| `BUDGET_INTAKE` | `120 10 30` | Turns, USD and minutes of one intake run; its cost counts toward `STEP_BUDGET` |
 | `INTAKE_READY_MAX` | `5` | Issues one intake run may label `ready` on its own; the rest wait for the owner |
 | `INTAKE_ISSUES_MAX` | `8` | Issues one intake run may file; a longer result is invalid |
 | `PLAN_MODEL` | empty | The planner's model; empty: `MODEL` |
