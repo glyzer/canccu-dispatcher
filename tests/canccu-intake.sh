@@ -113,7 +113,7 @@ out=$(PATH="$fb:$PATH" "$root/bin/canccu-dispatcher" intake --project web 2>&1);
 ok "canccu-dispatcher intake writes the request" eq "$rc $([ -e "$CANCCU_HOME/intake/request" ] && echo found)" "0 found"
 rm -f "$CANCCU_HOME/intake/request"; echo '[]' > "$FAKE/ms.json"
 out=$(PATH="$fb:$PATH" "$root/bin/canccu-dispatcher" intake --project web 2>&1); rc=$?
-ok "… with no current step it says so, exits non-zero and writes nothing" eq "$([ "$rc" -ne 0 ] && echo fail) $(grep -c 'no current step' <<<"$out") $([ -e "$CANCCU_HOME/intake/request" ] && echo found)" "fail 1 "
+ok "… with no current step it asks for a new one (#502)" eq "$rc $(grep -c 'opens a new step' <<<"$out") $([ -e "$CANCCU_HOME/intake/request" ] && echo found)" "0 1 found"
 
 for ph in planning checkpoint; do
   idle_env "cli-$ph"; sed -i "s/^phase=idle/phase=$ph/" "$CANCCU_HOME/steps/12"
@@ -281,6 +281,89 @@ ok "not ready: no evidence" not lib intake_ready "$(item 1 fix technical low '')
 ok "not ready: a product scope" not lib intake_ready "$(item 1 fix product low e)"
 ok "not ready: high risk" not lib intake_ready "$(item 1 fix technical high e)"
 ok "not ready: a feature" not lib intake_ready "$(item 1 feature technical low e)"
+
+# ---------------------------------------------------------------- no current step (#502)
+# every milestone is done: the highest number, 20, is on a closed one that the open list lacks
+nenv() {
+  ienv "$1" "${@:2}"
+  rm -f "$CANCCU_HOME/steps/12"* "$CANCCU_HOME/state/pkg-12-a" "$WORKERS_DIR/web-pkg-12-a.lock"
+  echo '[]' > "$FAKE/ms.json"; echo '[]' > "$FAKE/cps.json"
+  { issue 201 follow-up "a follow-up"; } | issues
+  json allms.json '[{"number":11,"title":"20 Old work","state":"closed"},{"number":12,"title":"3 Events","state":"closed"},{"number":13,"title":"Parallel tracks","state":"open"}]'
+  route 'api --paginate repos/example-org/web/milestones?state=all*' allms.json
+  json newms.json '{"number": 30, "title": "21 Intake"}'
+  route 'api -X POST repos/example-org/web/milestones *' newms.json
+}
+posts() { grep -c '^api -X POST repos/example-org/web/milestones ' "$FAKE/gh.log"; }
+runs30() { grep -c -- '--key intake-30' "$FAKE/worker.log"; }
+# the milestone as GitHub lists it once it exists
+listed() { jq -nc --argjson o "$1" '[{number: 30, title: "21 Intake", open_issues: $o, closed_issues: 0}]' > "$FAKE/ms.json"; }
+ended30() { rm -f "$WORKERS_DIR/web-intake-30.lock"; last intake-30 done "$1"; }
+NEW=$(jq -c '.step = 30 | .consumes = [201]' <<<"$GOOD")
+
+nenv new-idle
+dispatch --once
+ok "no current step and no request: no milestone, no run" eq "$(posts) $(grep -c -- '--key intake-' "$FAKE/worker.log")" "0 0"
+
+nenv new-paused
+lib intake_cmd >/dev/null; touch "$CANCCU_HOME/paused"; dispatch --once
+ok "paused: the request waits, no milestone is made" eq "$(posts) $([ -e "$CANCCU_HOME/intake/request" ] && echo left)" "0 left"
+
+nenv new-noslot CAP=0
+lib intake_cmd >/dev/null; dispatch --once
+ok "no free slot: no milestone is made" eq "$(posts)" 0
+
+nenv new-step
+lib intake_cmd >/dev/null; dispatch --once
+ok "a request with no current step makes one milestone, numbered after the highest of all" eq "$(posts) $(grep -c '^api -X POST .*title=21 Intake' "$FAKE/gh.log")" "1 1"
+ok "… and starts its run" eq "$(runs30)" 1
+ok "… the request is used up" not test -e "$CANCCU_HOME/intake/request"
+listed 0; live_lock intake-30; dispatch --once
+ok "… one milestone, one run while it runs" eq "$(posts) $(runs30)" "1 1"
+route 'api repos/example-org/web/pulls/*' empty.json
+ended30 "$NEW"; : > "$FAKE/gh.log"
+dispatch --once
+ok "its items are filed in the new milestone" eq "$(grep '^issue create' "$FAKE/gh.log" | grep -c -- '--milestone 21 Intake')" 4
+ok "… none is ready, not even a technical fix with evidence" eq "$(creates) $(grep '^issue create' "$FAKE/gh.log" | grep -c -- '--label ready')" "4 0"
+ok "… all four wait for the owner" eq "$(cut -f1 "$CANCCU_HOME/intake/30.ask" | tr '\n' ' ')" "0.1 0.2 0.3 0.4 "
+ok "… the feed line names the CLI answer for the new step" eq "$(awk -F '\t' '$5 == "intake"' "$CANCCU_HOME/events" | grep -c -- '--step 30 --accept')" 1
+ok "… the consumed follow-up is closed" grep -q '^issue close 201 ' "$FAKE/gh.log"
+
+# a failed run: the empty milestone does not become a step that needs you; the next request takes it
+nenv new-failed
+lib intake_cmd >/dev/null; dispatch --once
+listed 0; ended30 "not json"; dispatch --once
+ok "a failed run of a new step: one needs-you line for the owner" eq "$(awk -F '\t' '$5 == "needs-you" && /intake run/' "$CANCCU_HOME/events" | grep -c .)" 1
+ok "… the step is not stuck in needs-you" eq "$(sed -n 's/^phase=//p' "$CANCCU_HOME/steps/30" | tail -1)" idle
+: > "$FAKE/gh.log"; dispatch --once
+ok "… and no run without a new request" eq "$(runs30)" 1
+lib intake_cmd >/dev/null; dispatch --once
+ok "a new request reuses the empty milestone" eq "$(posts) $(runs30)" "0 2"
+ok "… and closes the failed run's line" eq "$(awk -F '\t' '$5 == "closed" && $9 ~ /^closes/' "$CANCCU_HOME/events" | grep -c .)" 1
+
+# the usage limit ends the run: the request is kept for after the back-off
+nenv new-usage
+lib intake_cmd >/dev/null; dispatch --once
+listed 0; rm -f "$WORKERS_DIR/web-intake-30.lock"; last intake-30 usage_limit "usage limit reached"; dispatch --once
+ok "a usage limit: the request comes back" test -e "$CANCCU_HOME/intake/request"
+
+# a filing that fails before the first issue is retried, though the step is not current
+nenv new-retry
+lib intake_cmd >/dev/null; dispatch --once
+route 'api repos/example-org/web/pulls/*' empty.json
+listed 0; ended30 "$NEW"; echo 'fail:issue create' >> "$FAKE/routes"; dispatch --once
+sed -i '/^fail:issue create$/d' "$FAKE/routes"
+: > "$FAKE/gh.log"; dispatch --once
+ok "a failed filing of a new step is filed on the next pass, still not ready" eq "$(creates) $(grep '^issue create' "$FAKE/gh.log" | grep -c -- '--label ready')" "4 0"
+
+# every item dropped: the step had no work, so no health pass and no checkpoint
+nenv new-dropped
+lib intake_cmd >/dev/null; dispatch --once
+jq -nc '[{number: 30, title: "21 Intake", open_issues: 0, closed_issues: 4}]' > "$FAKE/ms.json"
+rm -f "$WORKERS_DIR/web-intake-30.lock"; sed -i '/^intake_started=/d' "$CANCCU_HOME/steps/30"
+: > "$FAKE/worker.log"; : > "$FAKE/gh.log"; dispatch --once; dispatch --once
+ok "a new step with every item dropped is over: no health pass, no checkpoint" \
+  eq "$(sed -n 's/^phase=//p' "$CANCCU_HOME/steps/30" | tail -1) $(grep -c . "$FAKE/worker.log") $(grep -c '^issue create' "$FAKE/gh.log")" "idle 0 0"
 
 echo "canccu-intake tests: $npass passed, $nfail failed"
 (( nfail == 0 ))
