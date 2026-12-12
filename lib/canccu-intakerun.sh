@@ -177,8 +177,7 @@ intake_file() {
   if [ -n "$ask" ]; then
     f="$(intake_dir)/$m.ask"
     # asks of an earlier run still waiting stay: ids are <wave>.<item>, and the read mark keeps its time
-    (( CANCCU_DRY )) || { mkdir -p "$(intake_dir)"; [ -s "$f" ] || iso "$(now)" > "$(intake_dir)/$m.read"
-      grep -vxF -f <(printf '%s' "$ask") "$f" 2>/dev/null > "$f.new"; printf '%s' "$ask" >> "$f.new"; mv "$f.new" "$f"; }
+    (( CANCCU_DRY )) || { mkdir -p "$(intake_dir)" && intake_ask_locked "$m" intake_ask_add "$m" "$ask"; } || return 1
     i=$(intake_ask_issue "$m")
     local ex1 ex2 ex3; read -r ex1 ex2 ex3 < <(cut -f1 <<<"${ask%$'\n'}" | tr '\n' ' ')
     ex1=${ex1:-1.1} ex2=${ex2:-1.2} ex3=${ex3:-1.3}
@@ -207,26 +206,50 @@ intake_ask_issue() {
   echo "$i"
 }
 
+# intake_ask_locked <m> <cmd…>: one read-modify-write of <m>.ask at a time; the CLI answers
+# while a dispatch pass files, and the slower writer would bring the other's lines back
+intake_ask_locked() {
+  local l; l="$(intake_dir)/$1.ask.lock"; shift
+  ( flock -w 30 9 || { echo "$l stayed locked" >&2; exit 1; }; "$@" ) 9>>"$l"
+}
+# intake_ask_add <m> <lines>: under the lock only
+intake_ask_add() {
+  local m=$1 ask=$2 f; f="$(intake_dir)/$m.ask"
+  [ -s "$f" ] || iso "$(now)" > "$(intake_dir)/$m.read"
+  grep -vxF -f <(printf '%s' "$ask") "$f" 2>/dev/null > "$f.new"
+  printf '%s' "$ask" >> "$f.new" && mv "$f.new" "$f"
+}
+# intake_ask_del <m> <id>: under the lock only
+intake_ask_del() {
+  local f; f="$(intake_dir)/$1.ask"
+  awk -F '\t' -v k="$2" '$1 != k' "$f" > "$f.new" && mv "$f.new" "$f"
+}
+
 # intake_apply <m> <accept|drop> <ids…>: the answer to the waiting items, from a comment or the
-# CLI; an id that waits for nothing is skipped and printed
+# CLI; an id that waits for nothing, or whose gh call failed, is printed
 intake_apply() {
   local m=$1 verb=$2 f id n nums; shift 2; nums=$*
   f="$(intake_dir)/$m.ask"
   [ "$nums" != all ] || nums=$(cut -f1 "$f" 2>/dev/null | tr '\n' ' ')
   for id in $nums; do
     n=$(awk -F '\t' -v k="$id" '$1 == k { print $2 }' "$f" 2>/dev/null); [ -n "$n" ] || { echo "$id"; continue; }
-    if [ "$verb" = accept ]; then mut gh issue edit "$n" -R "$REPO" --add-label ready >/dev/null || continue
-    else mut gh issue close "$n" -R "$REPO" --comment "Dropped at intake. $CANCCU_MARK" >/dev/null || continue; fi
-    (( CANCCU_DRY )) || sed -i "/^$id\t/d" "$f"
+    if [ "$verb" = accept ]; then mut gh issue edit "$n" -R "$REPO" --add-label ready >/dev/null || { echo "$id (gh failed)"; continue; }
+    else mut gh issue close "$n" -R "$REPO" --comment "Dropped at intake. $CANCCU_MARK" >/dev/null || { echo "$id (gh failed)"; continue; }; fi
+    (( CANCCU_DRY )) || intake_ask_locked "$m" intake_ask_del "$m" "$id"
   done
 }
 
 # intake_answer_cmd "<accept ids>" "<drop ids>" [<step>]: canccu-dispatcher intake --step <m> --accept …
 # --drop …, for a step whose epic cannot carry the answer; ids are resolved against that step's ask only.
 # Without --step it takes the one current step with waiting items, and refuses when several wait.
-# Exit 1 when none waits, the step is ambiguous, or an id waits for nothing.
+# Exit 1 when none waits, the step is ambiguous, or an id waits for nothing or could not be applied.
 intake_answer_cmd() {
-  local m=${3:-} miss="" f x waiting=""
+  local m=${3:-} miss="" f x waiting="" words=()
+  read -r -d '' -a words <<<"$1 $2"
+  # refused whole: applied in turn, `all` would take the ids the other list names
+  if (( ${#words[@]} > 1 )) && [[ " ${words[*]} " == *" all "* ]]; then
+    echo "all cannot be combined with other ids" >&2; return 1
+  fi
   if [ -z "$m" ]; then
     for x in $(current_step_ids); do [ -s "$(intake_dir)/$x.ask" ] && waiting+="${waiting:+ }$x"; done
     [ "${waiting#* }" = "$waiting" ] || { echo "several steps wait for an answer ($waiting): name one with --step <milestone>" >&2; return 1; }
@@ -236,7 +259,7 @@ intake_answer_cmd() {
   f="$(intake_dir)/$m.ask"
   miss="$(intake_apply "$m" accept $1) $(intake_apply "$m" drop $2)"
   [ -s "$f" ] || feed_settle "intake-$m" "answered"
-  miss=$(xargs <<<"$miss")
+  read -r -d '' -a words <<<"$miss"; miss="${words[*]}"
   [ -z "$miss" ] || { echo "no waiting item for: $miss" >&2; return 1; }
   echo "intake answered for step $(step_title "$m")"
 }

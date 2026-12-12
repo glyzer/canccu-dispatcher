@@ -418,5 +418,42 @@ sed -i 's/^wave=1/wave=2/' "$CANCCU_HOME/steps/12"; echo 2 > "$CANCCU_HOME/intak
 : > "$FAKE/gh.log"; ended "$FEATS"; dispatch --once
 ok "a run in a new wave keeps ids 1 and 2" eq "$(creates) $(filed_ids)" "2 1.1 1.2 2.1 2.2 "
 
+# ---------------------------------------------------------------- every unanswered id is reported (#526)
+answer() { out=$(PATH="$fb:$PATH" "$root/bin/canccu-dispatcher" intake --project web "$@" 2>&1); rc=$?; }
+ienv unanswered
+mkdir -p "$CANCCU_HOME/intake"; printf '1.3\t900\n1.4\t901\n' > "$CANCCU_HOME/intake/12.ask"
+: > "$FAKE/gh.log"; echo 'fail:issue edit' >> "$FAKE/routes"
+answer --accept 1.3
+ok "a failed gh call: exit 1, the id is named" eq "$rc $(grep -c 'no waiting item for: 1.3 (gh failed)' <<<"$out")" "1 1"
+ok "… and it keeps waiting" eq "$(cut -f1 "$CANCCU_HOME/intake/12.ask" | tr '\n' ' ')" "1.3 1.4 "
+sed -i '/^fail:issue edit$/d' "$FAKE/routes"
+answer --accept "1'4"
+ok "an id with a quote: exit 1, named" eq "$rc $(grep -cF "no waiting item for: 1'4" <<<"$out")" "1 1"
+for both in "--accept all --drop 1.4" "--accept 1.3 --drop all" "--accept all,1.3"; do
+  : > "$FAKE/gh.log"
+  # shellcheck disable=SC2086
+  answer $both
+  ok "$both: refused before anything is applied" eq "$rc $(grep -c 'all cannot be combined with other ids' <<<"$out") $(grep -cE '^issue (edit|close)' "$FAKE/gh.log") $(cut -f1 "$CANCCU_HOME/intake/12.ask" | tr '\n' ' ')" "1 1 0 1.3 1.4 "
+done
+
+# the lock intake_file rewrites the ask under: an answer waits for it
+exec 7>>"$CANCCU_HOME/intake/12.ask.lock"; flock 7
+: > "$FAKE/gh.log"
+lib intake_apply 12 accept 1.3 7>&- & applying=$!
+for _ in $(seq 100); do grep -q '^issue edit 900 ' "$FAKE/gh.log" && break; sleep 0.1; done
+sleep 1
+ok "intake_apply waits on the ask's lock" eq "$(kill -0 "$applying" 2>/dev/null && echo waiting) $(cut -f1 "$CANCCU_HOME/intake/12.ask" | tr '\n' ' ')" "waiting 1.3 1.4 "
+exec 7>&-; wait "$applying"
+ok "… and takes the id out once it is free" eq "$(cut -f1 "$CANCCU_HOME/intake/12.ask" | tr '\n' ' ')" "1.4 "
+# … and intake_file takes the same one
+exec 7>>"$CANCCU_HOME/intake/12.ask.lock"; flock 7
+echo 2 > "$CANCCU_HOME/intake/12.wave"; : > "$FAKE/gh.log"
+lib intake_file 12 "$(result "$(item 2 feature product normal '')")" >/dev/null 7>&- & filing=$!
+for _ in $(seq 100); do grep -q '^issue create ' "$FAKE/gh.log" && break; sleep 0.1; done
+sleep 1
+ok "intake_file waits on the ask's lock" eq "$(kill -0 "$filing" 2>/dev/null && echo waiting) $(cut -f1 "$CANCCU_HOME/intake/12.ask" | tr '\n' ' ')" "waiting 1.4 "
+exec 7>&-; wait "$filing"
+ok "… and adds its item once it is free" eq "$(cut -f1 "$CANCCU_HOME/intake/12.ask" | tr '\n' ' ')" "1.4 2.2 "
+
 echo "canccu-intake tests: $npass passed, $nfail failed"
 (( nfail == 0 ))

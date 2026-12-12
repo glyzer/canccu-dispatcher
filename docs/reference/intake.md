@@ -55,7 +55,7 @@ the new issues. Another author's follow-ups are input only. A run that ended wit
 result is the lead's (`needs-you` on the step, with the epic comment `The intake run of this step failed: <reason>`; lifting the label lets the step go on, `canccu-dispatcher intake` tries again), and is not retried in the same wave.
 
 State: `intake/` under the project's home: `<m>.wave` (the wave a run started for), `<m>.ask`
-(items waiting, ids `<wave>.<item>`, kept across runs), `<m>.result` (a result not yet filed completely, filed again each pass), `<m>.read` (the last answer read), `ledger` (issues filed and follow-ups closed;
+(items waiting, ids `<wave>.<item>`, kept across runs), `<m>.result` (a result not yet filed completely, filed again each pass), `<m>.read` (the last answer read), `<m>.ask.lock`, `ledger` (issues filed and follow-ups closed;
 each filed issue also carries a `canccu-intake` marker, so a lost ledger never files twice),
 `request` (from `canccu-dispatcher intake`).
 
@@ -69,5 +69,6 @@ still apply.
 
 `canccu-dispatcher intake [--project <name>] [--step <m>] --accept <ids> --drop <ids>` answers the
 waiting items of the step `<m>` (the current one with waiting items, if `--step` is left out) from the shell, the same as the comment: the ids are `<wave>.<item>`
-(space or comma separated, or `all`), `accept` labels the issue `ready`, `drop` closes it. It
-exits non-zero when no item waits or an id waits for nothing (the other ids are still applied).
+(space or comma separated, or `all`), `accept` labels the issue `ready`, `drop` closes it. `all`
+stands alone: with any other id, nothing is applied. It exits non-zero when no item waits, an id
+waits for nothing, or a GitHub call fails (that item keeps waiting); the other ids are still applied.
