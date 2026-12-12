@@ -46,6 +46,14 @@ ok "… on the intake model, untrusted" grep -qE -- '--key intake-12 .*--untrust
 ok "… marked for the wave" eq "$(cat "$CANCCU_HOME/intake/12.wave")" 1
 live_lock intake-12; dispatch --once
 ok "… not twice while it runs" eq "$(runs_of)" 1
+
+# the run's budget as the worker got it: turns, USD, minutes
+budget_of() { grep -- '--key intake-12' "$FAKE/worker.log" | grep -oE '(turns|cost|min)=[0-9]+' | tr '\n' ' '; }
+# 120 turns: a run that had spent 3 of its 10 USD was cut off at 60 and left no result (#546)
+budget() { local n=$1 want=$2; shift 2; ienv "$n" "$@"; dispatch --once; ok "the intake budget ($n)" eq "$(budget_of)" "$want"; }
+budget budget-unset "turns=120 cost=10 min=30 "
+budget budget-empty "turns=120 cost=10 min=30 " BUDGET_INTAKE=
+budget budget-own "turns=60 cost=5 min=20 " 'BUDGET_INTAKE="60 5 20"'
 rm -f "$WORKERS_DIR/web-intake-12.lock"; last intake-12 done "not json"; dispatch --once
 ok "an answer that is not JSON: the step needs you, no second run in that wave" eq "$(runs_of) $(sed -n 's/^phase=//p' "$CANCCU_HOME/steps/12")" "1 needs-you"
 ok "… its epic comment has the intake text, not the planner's" eq "$(grep '^issue comment 90 ' "$FAKE/gh.log" | grep -c 'The intake run of this step failed') $(grep '^issue comment 90 ' "$FAKE/gh.log" | grep -c 'plan again')" "1 0"
