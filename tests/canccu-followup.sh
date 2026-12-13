@@ -363,7 +363,7 @@ h=$( ( PATH="$fb:$PATH"; CANCCU_WORKER="$fb/worker"; . "$root/lib/canccu-common.
 ok "handoff K limited under set -u: it runs to its last line" grep -qF "This run is on issue #5, branch" <<<"$h"
 ok "… nothing on stderr" eq "$(cat "$E/err")" ""
 
-# ---------------------------------------------------------------- a rerun of the failed jobs (#21)
+# ---------------------------------------------------------------- a rerun of the red workflow (#21, #560)
 
 # rrenv <name> [config...]: red CI on HA with main in; its failed check is job 77 of run 700
 rrenv() {
@@ -377,9 +377,9 @@ redat() {
 }
 rrenv rerun-once
 dispatch --once
-ok "red CI with main in → the failed jobs rerun once" eq "$(grep -c '^run rerun 700 --failed -R example-org/web' "$FAKE/gh.log")" 1
+ok "red CI with main in → the whole workflow rerun once" eq "$(grep -c '^run rerun 700 -R example-org/web' "$FAKE/gh.log")" 1
 ok "… no fix run" eq "$(wc -l < "$FAKE/worker.log")" 0
-ok "… logged with the failed check" grep -qF "#5 PR #50: CI red on ${HA:0:7} (test); failed jobs rerun once before any fix run" "$CANCCU_HOME/dispatch.log"
+ok "… logged with the failed check" grep -qF "#5 PR #50: CI red on ${HA:0:7} (test); whole workflow rerun once before any fix run" "$CANCCU_HOME/dispatch.log"
 ok "… noted for the head" eq "$(st 5 ci_rerun)" "$HA"
 dispatch --once
 ok "… GitHub still lists the old result → wait, no second rerun, no fix run" eq "$(grep -c '^run rerun' "$FAKE/gh.log") $(wc -l < "$FAKE/worker.log")" "1 0"
@@ -390,7 +390,7 @@ ok "red again on the same head after the rerun → the fix run" eq "$(grep -c '^
 rrenv rerun-new-head
 state 5 phase=check pr=50 "check_at=$NOW" ci_rerun=$HB
 dispatch --once
-ok "a red head other than the one rerun → a new rerun" eq "$(grep -c '^run rerun 700 --failed' "$FAKE/gh.log") $(st 5 ci_rerun)" "1 $HA"
+ok "a red head other than the one rerun → a new rerun" eq "$(grep -c '^run rerun 700 ' "$FAKE/gh.log") $(st 5 ci_rerun)" "1 $HA"
 
 rrenv rerun-no-actions
 redat "$HA" 2030-11-05T10:00:00Z https://ci.example.com/build/9
@@ -440,8 +440,8 @@ toenv() {
 toenv timeout-rerun
 dispatch --once
 ok "CI cancelled by its timeout, review-gate red → the CI run reruns once, review-gate's never" \
-  eq "$(grep -c '^run rerun 700 --failed' "$FAKE/gh.log") $(grep -c '^run rerun 701' "$FAKE/gh.log") $(wc -l < "$FAKE/worker.log")" "1 0 0"
-ok "… logged as timed out, review-gate not named" grep -qF "#5 PR #50: CI red on ${HA:0:7} (CI (timed out)); failed jobs rerun once" "$CANCCU_HOME/dispatch.log"
+  eq "$(grep -c '^run rerun 700 ' "$FAKE/gh.log") $(grep -c '^run rerun 701' "$FAKE/gh.log") $(wc -l < "$FAKE/worker.log")" "1 0 0"
+ok "… logged as timed out, review-gate not named" grep -qF "#5 PR #50: CI red on ${HA:0:7} (CI (timed out)); whole workflow rerun once" "$CANCCU_HOME/dispatch.log"
 toenv timeout-fix
 # a timed-out-only red gets a second rerun (#369): both are spent here
 state 5 phase=check pr=50 "check_at=$NOW" ci_rerun=$HA ci_rerun2=$HA
@@ -482,7 +482,7 @@ pr 50 5 $HA red | jq '.statusCheckRollup = [
 : > "$FAKE/routes"; route 'run rerun 701*' RERUN_REFUSED; route 'run rerun *' ok.json
 dispatch --once
 ok "one rerun through, a later one refused → the head stays marked, no fix run" \
-  eq "$(grep -c '^run rerun 700 --failed' "$FAKE/gh.log") $(wc -l < "$FAKE/worker.log") [$(st 5 ci_rerun)] $([ -n "$(st 5 ci_rerun_at)" ] && echo at)" "1 0 [$HA] at"
+  eq "$(grep -c '^run rerun 700 ' "$FAKE/gh.log") $(wc -l < "$FAKE/worker.log") [$(st 5 ci_rerun)] $([ -n "$(st 5 ci_rerun_at)" ] && echo at)" "1 0 [$HA] at"
 ok "… the refused run is the second one, named in the log" grep -qF 'rerun of run 701 refused (still running)' "$CANCCU_HOME/dispatch.log"
 
 # a health pass's fresh follow-up names the pass and its limits, not an empty package

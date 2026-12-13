@@ -54,8 +54,9 @@ Every `INTERVAL` seconds, under the project's lock:
        green) → wait up to `NO_CHECKS_MIN`, then `needs-you`; CI red → main is merged into the
        branch by script (`git merge origin/main`, a normal push, no AI run), CI runs again; a
        merge that conflicts is aborted and a fresh session resolves it; still red with main in →
-       failed Actions jobs rerun once per head (twice when not the PR's fault:
-       [`engine.md`](engine.md)); still red → a fresh fix session with the failing jobs' digest
+       failed Actions runs rerun whole once per head (twice when not the PR's fault or
+       only known flaky checks failed: [`engine.md`](engine.md)); still red → known flaky checks
+       only: `needs-you`; else a fresh fix session with the failing jobs' digest
        ([`config-runs.md`](config-runs.md)), at most
        `FIX_ATTEMPTS` red-CI fix runs per PR, then `needs-you`. A job its
        time limit ended reads "timed out"; `REVIEW_CHECKS` are ignored. A `needs-you`

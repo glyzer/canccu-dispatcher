@@ -6,6 +6,14 @@ Every release of canccu-dispatcher, newest first. The version is in `VERSION`;
 
 ## Unreleased
 
+**Changed:**
+
+- A red CI head's whole workflow is rerun before any fix run, no longer only its failed jobs: a
+  job fed by a job that was not rerun stayed red (#560). This costs more CI minutes.
+- A known flaky check never costs a fix run (#560): when every failed check is one, the head gets a
+  second whole rerun, then `needs-you`. Known: `CI_FLAKY_CHECKS` (new, default empty) matches its
+  name, or it turned green on a rerun at least twice in 14 days (the new `flakes.log`).
+
 ## [1.1.3] — 2026-12-13
 
 Release 1.1.3: the intake fixes since 1.1.2, so hosts run a tagged build. A request can name its

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# tests/canccu-cirerun.sh — the rerun of a red head's failed jobs: its waits are bounded and logged
-# once, and only a GitHub Actions job URL gives a job id (the harness: tests/lib/harness.sh).
+# tests/canccu-cirerun.sh — the rerun of a red head's workflow: its waits are bounded and logged
+# once, only a GitHub Actions job URL gives a job id, and a known flaky check never spends a fix run
+# (the harness: tests/lib/harness.sh).
 . "$(dirname "$0")/lib/harness.sh"
 
 wt5() { mkdir -p "$WORKERS_DIR/worktrees/web/issue-5" && touch "$WORKERS_DIR/worktrees/web/issue-5/.git"; }
@@ -67,12 +68,12 @@ cancelled() {   # cancelled <name> [lookup fail]
 cancelled cancel-lookup-fails fail
 dispatch --once
 ok "a cancelled check, its annotation lookup failing → rerun, named as cancelled" \
-  eq "$(grep -c '^run rerun 700 --failed' "$FAKE/gh.log") $(grep -c 'CI red on .* (CI (cancelled)); failed jobs rerun' "$CANCCU_HOME/dispatch.log")" "1 1"
+  eq "$(grep -c '^run rerun 700 ' "$FAKE/gh.log") $(grep -c 'CI red on .* (CI (cancelled)); whole workflow rerun' "$CANCCU_HOME/dispatch.log")" "1 1"
 ok "… the fix run says nothing of a time limit" not grep -q 'time limit' "$FAKE/worker.log"
 cancelled cancel-by-hand
 dispatch --once
 ok "a hand cancel (an annotation without the time limit) → rerun, named as cancelled" \
-  eq "$(grep -c '^run rerun 700 --failed' "$FAKE/gh.log") $(grep -c 'CI red on .* (CI (cancelled)); failed jobs rerun' "$CANCCU_HOME/dispatch.log")" "1 1"
+  eq "$(grep -c '^run rerun 700 ' "$FAKE/gh.log") $(grep -c 'CI red on .* (CI (cancelled)); whole workflow rerun' "$CANCCU_HOME/dispatch.log")" "1 1"
 ok "… the result is false, kept for the job" \
   eq "$(lib eval 'PRS='"'"'[{"number": 50, "statusCheckRollup": [{"name": "CI", "status": "COMPLETED", "conclusion": "CANCELLED", "detailsUrl": "https://github.com/example-org/web/actions/runs/700/job/77"}]}]'"'"'; ci_timeouts_load 50; echo "${CI_TIMEDOUT[77]:-unset}"')" false
 
@@ -87,7 +88,7 @@ reredenv() {
   route 'api repos/example-org/web/commits/main/check-runs*' main.json
 }
 second() {   # second <name> <reason in the log>: one second rerun of run 700, logged, no fix run
-  ok "$1 → a second rerun of the failed jobs" eq "$(grep -c '^run rerun 700 --failed' "$FAKE/gh.log")" 1
+  ok "$1 → a second rerun of the whole workflow" eq "$(grep -c '^run rerun 700 ' "$FAKE/gh.log")" 1
   ok "… no fix run" eq "$(wc -l < "$FAKE/worker.log")" 0
   ok "… logged" grep -qF "#5 PR #50: CI red on ${HA:0:7} looks like no fault of the PR ($2" "$CANCCU_HOME/dispatch.log"
   ok "… saying it reruns first" grep -qF "rerun again before any fix run" "$CANCCU_HOME/dispatch.log"
@@ -133,6 +134,90 @@ ok "… logged as waiting on the run" grep -qF '#5 PR #50: CI red; run 700 still
 state 5 phase=check pr=50 "check_at=$((NOW - 91 * 60))" "ci_wait_at=$HA:$((NOW - 700))"
 dispatch --once
 ok "… still running after CI_WAIT_MIN → needs-you" eq "$(grep -c 'still has jobs running after 90 min' "$FAKE/gh.log")" 1
+
+# ---------------------------------------------------------------- the whole workflow, and known flaky checks (#560)
+
+# flenv <name> [config...]: rrenv with checks test and lint red in run 700
+flenv() {
+  rrenv "$@"
+  redboth 2030-11-05T10:00:00Z
+}
+redboth() {   # redboth <completedAt>: test and lint of run 700 ended red then
+  pr 50 5 $HA red | jq --arg t "$1" '.statusCheckRollup = [("test", "lint") | {name: ., status: "COMPLETED", conclusion: "FAILURE", completedAt: $t,
+    detailsUrl: "https://github.com/example-org/web/actions/runs/700/job/77"}]' | prs
+}
+reruns() { grep -c '^run rerun' "$FAKE/gh.log"; }
+later() { echo "ci_rerun_at=$((NOW - 700))" >> "$CANCCU_HOME/state/5"; }
+flakes() { cut -f2- "$CANCCU_HOME/flakes.log" 2>/dev/null | tr '\t\n' ' ;'; }
+seed() {   # seed <check> <days ago>...: flakes.log lines of rerun-green heads
+  local c=$1 d; shift
+  for d; do printf '%s\t9\t%s\t%s\trerun-green\n' "$((NOW - d * 86400))" "$HB" "$c" >> "$CANCCU_HOME/flakes.log"; done
+}
+
+flenv whole
+dispatch --once; dispatch --once
+ok "the rerun is of the whole workflow (no --failed), once per head" \
+  eq "$(grep '^run rerun' "$FAKE/gh.log")" "run rerun 700 -R example-org/web"
+ok "… logged so" grep -qF "#5 PR #50: CI red on ${HA:0:7} (lint, test); whole workflow rerun once before any fix run" "$CANCCU_HOME/dispatch.log"
+pr 50 5 $HA green | prs
+dispatch --once; dispatch --once
+ok "green after the rerun → flakes.log gets one line per formerly red check, once" \
+  eq "$(flakes)" "50 $HA lint rerun-green;50 $HA test rerun-green;"
+ok "… each with its time" eq "$(cut -f1 "$CANCCU_HOME/flakes.log" | sort -u)" "$NOW"
+
+flenv green-without-rerun
+pr 50 5 $HA green | prs
+dispatch --once
+ok "a green head nothing was rerun on records no flake" eq "$(flakes)" ""
+
+flenv known-setting "CI_FLAKY_CHECKS='^(test|lint)\$'"
+dispatch --once; later
+dispatch --once
+ok "all red checks known by CI_FLAKY_CHECKS → a second whole rerun, no fix run" \
+  eq "$(reruns) $(grep -c -- --failed "$FAKE/gh.log") $(wc -l < "$FAKE/worker.log") $(st 5 ci_rerun2)" "2 0 0 $HA"
+ok "… logged" grep -qF "#5 PR #50: CI red on ${HA:0:7}: every failed check is a known flaky one (lint, test); rerun again, no fix run" "$CANCCU_HOME/dispatch.log"
+later
+dispatch --once
+ok "… still red → needs-you naming them, no fix run, no third rerun" \
+  eq "$(grep -c 'known flaky check(s) lint, test still red after two whole reruns' "$FAKE/gh.log") $(wc -l < "$FAKE/worker.log") $(reruns) $(st 5 phase)" "1 0 2 needs-you"
+ok "… and no FIX_ATTEMPTS counted" eq "[$(st 5 fixes)]" "[]"
+
+flenv known-history
+seed test 1 13; seed lint 2 3
+dispatch --once; later; dispatch --once
+ok "2 lines in 14 days per check → known: the second rerun" eq "$(reruns) $(wc -l < "$FAKE/worker.log")" "2 0"
+later; dispatch --once
+ok "… then needs-you, no fix run" eq "$(st 5 phase) $(wc -l < "$FAKE/worker.log")" "needs-you 0"
+
+# one line, or a line older than 14 days, is not enough, and one unknown check beside a known one
+# leaves the head unknown
+flenv unknown
+seed test 1 2; seed lint 1 15
+dispatch --once; later; dispatch --once
+ok "an unknown red check after the rerun → the fix run, as before; no second rerun" \
+  eq "$(reruns) $(grep -c 'CI is red on PR #50' "$FAKE/worker.log") [$(st 5 ci_rerun2)]" "1 1 []"
+
+# the second rerun's green records the checks of both rounds, each once
+flenv second-green CI_FLAKY_CHECKS='lint'
+seed test 1 2
+dispatch --once; later
+pr 50 5 $HA red | jq '.statusCheckRollup = [{name: "lint", status: "COMPLETED", conclusion: "FAILURE", completedAt: "2030-11-05T10:00:00Z",
+  detailsUrl: "https://github.com/example-org/web/actions/runs/700/job/77"}]' | prs
+dispatch --once
+pr 50 5 $HA green | prs
+dispatch --once
+ok "green after the second rerun → a line for each check red before either" \
+  eq "$(grep -c "$HA.test.rerun-green" "$CANCCU_HOME/flakes.log") $(grep -c "$HA.lint.rerun-green" "$CANCCU_HOME/flakes.log")" "1 1"
+
+# a known flaky check failed while another job of the run still runs: judged once the run ended
+flenv known-busy CI_FLAKY_CHECKS='^test$'
+dispatch --once; later
+pr 50 5 $HA red | jq '.statusCheckRollup = [{name: "test", status: "COMPLETED", conclusion: "FAILURE", completedAt: "2030-11-05T10:00:00Z",
+  detailsUrl: "https://github.com/example-org/web/actions/runs/700/job/77"},
+  {name: "lint", status: "IN_PROGRESS", conclusion: "", detailsUrl: "https://github.com/example-org/web/actions/runs/700/job/78"}]' | prs
+dispatch --once
+ok "a job still running → no verdict on the head yet: no needs-you, no second rerun spent" \
+  eq "$(reruns) $(grep -c needs-you "$FAKE/gh.log") [$(st 5 ci_rerun2)]" "1 0 []"
 
 echo "canccu-cirerun tests: $npass passed, $nfail failed"
 (( nfail == 0 ))
