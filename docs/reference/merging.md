@@ -38,7 +38,8 @@ A queue entry still waiting for checks `NO_CHECKS_MIN` after it was queued, with
 again once per head, which starts them; the log says so. Still stuck, `MERGE_WAIT_MIN` applies.
 Armed on a passed head whose newest `REVIEW_CHECKS` run was cancelled, that run is rerun once per
 head (`gate_rerun`; the log says so). The gate job has no concurrency group.
-A PR whose enqueue fails leaves the queue: `needs-you`.
+A PR whose enqueue fails leaves the queue: `needs-you`. So does one the queue drops for failed
+checks, unless [they are flaky or not its own](engine.md#merge-queue-removals).
 ### Contract PRs
 
 A contract-first PR (on the unit's branch plus `-contract`) closes none of the unit's issues

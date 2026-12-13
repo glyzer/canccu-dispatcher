@@ -89,18 +89,24 @@ ci_digest_jobs() {
   return 0
 }
 
-# ci_failed_jobs <pr>: ci_digest_jobs' input for the PR's failed GitHub Actions jobs
-ci_failed_jobs() { ci_failed "$1" | awk -F'\t' -v r="$REPO" '$4 != "" { print $2 "\t" $4 "\thttps://github.com/" r "/actions/runs/" $1 "/job/" $4 }'; }
+# ci_jobs_of: ci_digest_jobs' input from ci_failed's lines (stdin); ci_failed_jobs <pr>: for the
+# PR's failed GitHub Actions jobs
+ci_jobs_of() { awk -F'\t' -v r="$REPO" '$4 != "" { print $2 "\t" $4 "\thttps://github.com/" r "/actions/runs/" $1 "/job/" $4 }'; }
+ci_failed_jobs() { ci_failed "$1" | ci_jobs_of; }
 
 # ci_not_own <pr>: NOT_OWN (not run in $(…)) says why the head's red looks like no fault of the PR
 # (a log phrase); empty when the PR may have caused it. Checked from the cheapest: every failed
 # check timed out or was cancelled (a hung or lost runner); a failed check is red on main's head too
 # (its newest run there); a failed job's log has an infra line (DIGEST_INFRA). A main that cannot be
 # read counts as not red. The digest read for the infra line is left for ci_digest (DIGEST_OF).
-ci_not_own() {
-  local pr=$1 failed main name
+ci_not_own() { ci_not_own_of "$(ci_failed "$1")" "$1"; }
+
+# ci_not_own_of <failed> [pr]: ci_not_own's judgement of any failed checks, in ci_failed's lines (a
+# merge group's too). <pr>: they are its head's, so the digest read is kept for it
+ci_not_own_of() {
+  local failed=$1 main name
   NOT_OWN=""
-  failed=$(ci_failed "$pr"); [ -n "$failed" ] || return 0
+  [ -n "$failed" ] || return 0
   if awk -F'\t' '$3 != "TIMED_OUT" && $3 != "CANCELLED" { exit 1 }' <<<"$failed"; then
     NOT_OWN="every failed job timed out or was cancelled"; return 0
   fi
@@ -110,7 +116,7 @@ ci_not_own() {
   while IFS=$'\t' read -r _ name _ _; do
     [ -n "$main" ] && grep -qxF -- "$name" <<<"$main" && { NOT_OWN="$name is red on main too"; return 0; }
   done <<<"$failed"
-  ci_digest_jobs < <(ci_failed_jobs "$pr"); DIGEST_OF=$pr
+  ci_digest_jobs < <(ci_jobs_of <<<"$failed"); DIGEST_OF=${2:-}
   [ -z "$DIGEST_INFRA" ] || NOT_OWN="infra: $(oneline 160 "$DIGEST_INFRA")"
   return 0
 }
