@@ -113,6 +113,23 @@ step_done() {
   [ -e "$wt" ] && { mut git -C "$CLONE" worktree remove --force "$wt" || log "step $1: cannot remove the planner worktree $wt"; }
   close_step_epic "$1"
 }
+# step_closed <m>: its milestone is not among the open ones this pass read. Never on a failed read,
+# nor on a full page: a milestone past it would look closed.
+step_closed() {
+  (( ${STEPS_OK:-0} )) &&
+    [ "$(jqr --argjson m "$1" 'length < 100 and all(.[]; .number != $m)' <<<"$MILESTONES")" = true ]
+}
+# steps_closed_tick: a step whose milestone was closed by hand is done: it is never current again,
+# so no step_tick would move it on (#556)
+steps_closed_tick() {
+  local m
+  for m in $(step_ids); do
+    [ "$(step_get "$m" phase)" != "done" ] && step_closed "$m" || continue
+    [ -n "$(step_get "$m" done_at)" ] || step_set "$m" done_at="$(now)"
+    step_set "$m" phase=done
+    log "step $(step_title "$m"): milestone closed, state set to done"
+  done
+}
 # close_step_epic <m>: close the step's epic once its step is done and every sub-issue is closed
 # (close_epics leaves a step's epic open until then: it is where the step talks to the lead)
 close_step_epic() {

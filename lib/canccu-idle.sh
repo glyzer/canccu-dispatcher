@@ -28,6 +28,8 @@ idle_owed() {
     case $(st_get "$k" phase) in accept|needs-you|stopped) echo "#$k waits ($(st_get "$k" phase))"; return 0 ;; esac
   done
   for f in $(step_ids); do
+    # a done step's leftover phase asks nobody (#556)
+    [ -z "$(step_get "$f" done_at)" ] && ! step_closed "$f" || continue
     case $(step_get "$f" phase) in checkpoint|needs-you) echo "step $(step_get "$f" title) waits"; return 0 ;; esac
   done
   for f in $(wave_steps); do [ -n "$(wave_rows "$f" asked)" ] && { echo "a wave accept is open"; return 0; }; done
@@ -55,12 +57,52 @@ queue_low() {
   fi
 }
 
+# ready_why <n...>: the first reason the pass did not start these ready issues. The per-issue
+# reasons must cover every one of them: a single unexplained issue is what the alarm is for.
+ready_why() {
+  local n c busy blocked=0 stepped=0
+  paused && { echo paused; return 0; }
+  backing_off && { echo "backing off"; return 0; }
+  upgrade_holds && { echo "upgrade pending"; return 0; }
+  [ -e "$CANCCU_HOME/.disk-low" ] && { echo "disk low"; return 0; }
+  c=$(usage_cap)
+  { draining || (( c < TOTAL_CAP && $(total_running) >= c )); } && { echo "usage hold"; return 0; }
+  (( ${#WANT_KEYS[@]} || $(free_slots) <= 0 )) && { echo "worker cap"; return 0; }
+  busy=$(exclusive_busy)
+  for n; do
+    if [ -n "$(blockers_open "$n" | tr -d ' \n')" ] || { [ -n "$busy" ] && is_exclusive "$n"; }; then blocked=1
+    elif [ "$(jqr --argjson n "$n" 'any(.[]; .number == $n and .milestone != null and all(.labels[]; .name != "fast"))' <<<"$ISSUES")" = true ]; then stepped=1
+    else echo "no reason found"; return 0; fi
+  done
+  if (( blocked && ! stepped )); then echo blocked; else echo "waiting for a wave or plan"; fi
+}
+
+# ready_stall <now> <min>: ready work no run was started for. Its own clock: a pause or back-off
+# explains the other lines, but here it is the reason to give.
+ready_stall() {
+  local t=$1 min=$2 list from shown text
+  list=$(ready_left | sort -n)
+  if [ -n "$(live_runs)" ]; then feed_settle ready-stall "work started"; idle_put ready_since=; return 0; fi
+  if [ -z "$list" ]; then feed_settle ready-stall "no ready work left"; idle_put ready_since=; return 0; fi
+  from=$(idle_get ready_since); [ -n "$from" ] || { from=$t; idle_put ready_since="$t"; }
+  (( t - from >= min * 60 )) || return 0
+  [ -z "$(kv_get "$(feed_open_file)" feed ready-stall)" ] || return 0
+  # cut: the feed keeps 200 characters, and the reason comes after the list
+  shown=$(head -n 12 <<<"$list" | sed 's/^/#/' | paste -sd, | sed 's/,/, /g')
+  (( $(wc -l <<<"$list") <= 12 )) || shown+=" +$(( $(wc -l <<<"$list") - 12 )) more"
+  # shellcheck disable=SC2086  # one argument per issue number
+  text="ready work has not started for $(( (t - from) / 60 )) min: $shown; $(ready_why $list)"
+  log "$text"
+  feed_open ready-stall "$(idle_owner)" ask idle - - - "$text"
+}
+
 # idle_tick: once per pass. A spell starts when no run lives and ends when one does; each of its
 # lines is written once. Paused or backing off, the stillness is explained.
 idle_tick() {
   local min=${IDLE_ALARM_MIN:-60} t since from un why
   t=$(now)
   queue_low
+  ready_stall "$t" "$min"
   if paused || backing_off || [ -n "$(live_runs)" ]; then
     feed_settle queue-empty "work started"; feed_settle project-stall "work started"
     idle_put since= empty_since= reason=

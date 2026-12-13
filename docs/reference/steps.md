@@ -10,7 +10,9 @@ A step is a milestone; its work issues are the ones that are neither an epic (`T
 The **current step** is the first *pending* milestone in milestone order (the leading number of
 its title): it has open work issues, or an open checkpoint, or its step is planning, running,
 in its deep review, at its checkpoint, or needs the leader.
-Earlier steps are done.
+Earlier steps are done. A step whose milestone was closed is set to `done` once (log: `step
+<title>: milestone closed, state set to done`), whatever its phase was, and a done step's leftover
+phase never holds back the idle alarm ([`leader.md`](leader.md#the-feed)).
 A milestone named "Parallel tracks" is a second current step whenever it is pending; its
 checkpoint gates nothing else. Only current steps run packages. An empty step with an open
 checkpoint is current and idle: later steps wait. An idle step with closed work issues and no

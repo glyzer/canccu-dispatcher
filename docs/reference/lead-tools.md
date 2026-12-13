@@ -47,6 +47,15 @@ that kind; the others still print. With `LEADER=on` the pass runs the same check
 and writes each item as a leader feed line of kind `stall`, keeping its own record in
 `stall.fed`: a person's `stall` or `watch` still prints what the leader was told.
 
+## ready-stall
+
+`ready` work not started for `IDLE_ALARM_MIN` minutes with no run writes one `idle` feed line
+([`leader.md`](leader.md#the-feed)) per spell, and the same into `dispatch.log`:
+`ready work has not started for <n> min: #a, #b; <why>`. It closes when a run starts or no `ready`
+work is left. `<why>` is the first that holds of `paused`, `backing off`, `upgrade pending`,
+`disk low`, `usage hold`, `worker cap`, `blocked` (every issue), `waiting for a wave or plan`
+(every issue is blocked, or has a milestone and no `fast` label), else `no reason found`.
+
 ## plan
 
 `canccu-dispatcher plan [--project <name>] <milestone>` frees a step that waits for a plan
