@@ -6,9 +6,52 @@ Every release of canccu-dispatcher, newest first. The version is in `VERSION`;
 
 ## Unreleased
 
+## [1.1.3] — 2026-12-13
+
+Release 1.1.3: the intake fixes since 1.1.2, so hosts run a tagged build. A request can name its
+step, and the idle alarm says why ready work does not start.
+
+**Upgrade:**
+
+- The usual upgrade ([`docs/upgrading.md`](docs/upgrading.md)). No new settings, and the state
+  format stays `6`: no migration.
+- `NOTIFY_KINDS` includes `intake` by default since 1.1.2. A host that sets its own `NOTIFY_KINDS`
+  adds `intake` to it to get the intake ask pushed.
+- `canccu-dispatcher intake` with no current step opens a new milestone (since 1.1.2).
+- Going back to 1.1.2: run `canccu-dispatcher rollback` in
+  [the sequence](docs/upgrading.md#going-back); the state needs no change. A step set to `done`
+  stays done, and a `--step` request no run has started for is ignored: ask again.
+
+**New:**
+
+- `canccu-dispatcher intake --step <milestone>` asks for a run on that step, also on one whose last
+  intake run failed (#547). Without `--step`, several current steps are refused and named. A
+  result that is filed ends the failed run's `needs-you`.
+- `ready` work not started for `IDLE_ALARM_MIN` minutes with no run writes one `ready-stall` feed
+  line, which says why (#556, [`docs/reference/lead-tools.md`](docs/reference/lead-tools.md)).
+
+**Fixed:**
+
 - The default of `BUDGET_INTAKE` is now `120 10 30` (turns, USD, minutes), up from `60 10 30`:
   intake runs were cut off at 60 turns, with money and time to spare, and left no result (#546).
   A host that sets its own `BUDGET_INTAKE` keeps its value.
+- A queue-low intake run no longer drafts again what waits for your answer: the step is not due
+  while an item of an earlier run waits, and the run is told the step's open issues (#542). An item
+  you close or label `ready` by hand still counts as waiting until you answer it with `--accept`
+  or `--drop`.
+- A second intake run in the same wave files its own items: their ids continue after those already
+  used (#525).
+- `canccu-dispatcher intake --accept`/`--drop` exits 1 and names every id it could not apply, also
+  after a failed GitHub call, and refuses `all` together with other ids. An answer given while a
+  dispatch pass files items no longer brings answered items back (#526).
+- An intake result over several lines after a line of prose is read whole (#527).
+- An intake request on an idle step waits while its packages still run. The `needs-you` ask of a
+  failed run on a step with no epic names the commands that fit, and a stray claim label is logged
+  once per process (#529).
+- An intake run shows as `intake: <step>` in `canccu-status`, the digest, run alerts and the
+  snapshot, no longer under "other runs", and causes no `jq` errors (#545).
+- The idle alarm is no longer silenced by a done step or a closed milestone, and a step whose
+  milestone was closed is set to `done` (#556).
 
 ## [1.1.2] — 2026-12-12
 
@@ -36,9 +79,9 @@ notifications and the look-ahead gate.
 **Fixed:**
 
 - A failed intake run asks with its own text, not the planner's `plan again` (#497).
-- `canccu-dispatcher intake` refuses when the current step is neither running nor idle, and an idle step
-  is not due for intake while packages of its plan still run. A run on a step that has not
-  planned yet says so in its prompt (#497).
+- `canccu-dispatcher intake` refuses when the current step is neither running nor idle, and an
+  idle step is not due for intake while packages of its plan still run. A run on a step that has
+  not planned yet says so in its prompt (#497).
 - An intake result with a line of prose before the JSON is read, not sent to `needs-you` (#516).
 - `LOOKAHEAD_WAVES` counts per track: the main track's waiting waves never hold back a Parallel
   tracks step. A unit whose step is no longer current keeps its track (#498).
@@ -152,8 +195,8 @@ autonomy and waves) and the Parallel tracks step.
 - The review brake counts recurring findings as no escaped defect (#451, #468): a `Recurring
   finding:` issue with a `Regression of:` line is not counted; a 0.00 baseline engages the brake
   from 2 escaped defects, not 1. `canccu-dispatcher regressions` lists what it counts.
-- A step's needs-you with no epic or checkpoint reaches the owner: a feed ask, and a `needs you:` line
-  in `canccu-status` (#401, #409). A red main files one issue (#469, #484).
+- A step's needs-you with no epic or checkpoint reaches the owner: a feed ask, and a
+  `needs you:` line in `canccu-status` (#401, #409). A red main files one issue (#469, #484).
 - A merged `Part <n> of #<issue>` PR with `Refs #<issue>` queues the issue again (`ready`) instead
   of `needs-you`; the feed gets a `part-merged` line (#318).
 - Cost report (#390): `canccu-status --costs` ends with the cost per merged unit by run type, with
