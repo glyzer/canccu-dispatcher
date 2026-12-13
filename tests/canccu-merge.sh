@@ -83,7 +83,7 @@ ok "a failed merge: needs-you carries gh's own error" has gh.log "Merge method m
 # ---------------------------------------------------------------- auto-merge gone: merged already?
 
 merging_off() {   # merging_off <name> <PR view json>: auto-merge off, not queued, 10 min after it was armed
-  env_new "$1"
+  env_new "$1" "${@:3}"
   { issue 5 in-progress; } | issues
   pr 50 5 $HA green | prs
   state 5 phase=merging pr=50 merge_sha=$HA how=auto "merge_at=$((NOW - 600))"
@@ -787,10 +787,11 @@ ok "fetch_prs reads mergeStateStatus" grep -q 'mergeStateStatus' "$root/lib/canc
 # qrenv <name> <reason> <createdAt>: auto-merge off, not queued, 10 min after it was armed (11:50),
 # and the PR's newest RemovedFromMergeQueueEvent; merge_group runs of PR 50 and of another PR
 qrenv() {
-  merging_off "$1" '{"state": "OPEN"}'
+  local qname=$1 qwhy=$2 qat=$3; shift 3
+  merging_off "$qname" '{"state": "OPEN"}' "$@"
   mkdir -p "$WORKERS_DIR/worktrees/web/issue-5" && touch "$WORKERS_DIR/worktrees/web/issue-5/.git"
   echo 5-thing > "$FAKE/branch"; echo 2 > "$FAKE/behind"
-  jq -n --arg r "$2" --arg t "$3" '{data: {repository: {pullRequest: {timelineItems: {nodes: [{reason: $r, createdAt: $t}]}}}}}' > "$FAKE/qr.json"
+  jq -n --arg r "$qwhy" --arg t "$qat" '{data: {repository: {pullRequest: {id: "PR_50", timelineItems: {nodes: [{reason: $r, createdAt: $t}]}}}}}' > "$FAKE/qr.json"
   route 'api graphql *RemovedFromMergeQueueEvent*' qr.json
   json mgruns.json '{"workflow_runs": [
     {"name": "CI", "html_url": "https://github.com/example-org/web/actions/runs/901", "head_branch": "gh-readonly-queue/main/pr-50-abc", "conclusion": "failure"},
@@ -816,6 +817,78 @@ qrenv qr-old FAILED_CHECKS 2030-11-05T11:40:00Z
 dispatch --once
 ok "a removal from before merge_at → today's needs-you" has gh.log "auto-merge was disabled or the merge queue rejected PR #50"
 ok "… not the removal's" hasnt gh.log "checks failed in its merge group"
+
+# ---------------------------------------------------------------- a removal on known flaky or not-own checks (#561)
+
+# rqenv <name> [config...]: the queue removed PR 50 for failed checks at 11:55; its merge group of
+# mqsha (built after the 11:50 arm) has CI run 901 failed (job "test") and a green Lint run
+rqenv() {
+  local name=$1; shift
+  qrenv "$name" FAILED_CHECKS 2030-11-05T11:55:00Z "$@"
+  rq_runs completed
+  rq_jobs '{"name": "test", "conclusion": "failure", "databaseId": 71}'
+  json ok.json '{"data": {}}'; route 'api graphql *enqueuePullRequest*' ok.json
+}
+# rq_runs <status of CI run 901> [created_at]
+rq_runs() {
+  json mgruns.json '{"workflow_runs": [
+    {"id": 901, "name": "CI", "html_url": "https://github.com/example-org/web/actions/runs/901", "head_branch": "gh-readonly-queue/main/pr-50-abc", "head_sha": "mqsha", "created_at": "'"${2:-2030-11-05T11:52:00Z}"'", "status": "'"$1"'", "conclusion": '"$([ "$1" = completed ] && echo '"failure"' || echo null)"'},
+    {"id": 902, "name": "Lint", "html_url": "https://github.com/example-org/web/actions/runs/902", "head_branch": "gh-readonly-queue/main/pr-50-abc", "head_sha": "mqsha", "created_at": "'"${2:-2030-11-05T11:52:00Z}"'", "status": "completed", "conclusion": "success"}]}'
+}
+rq_jobs() {   # rq_jobs <job json>...: run 901's jobs
+  local IFS=,
+  json jobs901.json "{\"jobs\": [{\"name\": \"build\", \"conclusion\": \"success\", \"databaseId\": 70}, $*]}"
+  route 'run view 901 -R example-org/web --json jobs*' jobs901.json
+}
+enqueues() { grep -c '^api graphql .*enqueuePullRequest' "$FAKE/gh.log"; }
+today='the merge queue removed PR #50 because checks failed in its merge group: CI https://github.com/example-org/web/actions/runs/901. Not enqueued again: a failure there can be a real bug that only shows with the other PRs of the group'
+
+rqenv rq-flaky "CI_FLAKY_CHECKS='^test\$'"
+dispatch --once
+ok "removal, every failed check known flaky → one enqueue, no needs-you" eq "$(enqueues) $(grep -c needs-you "$FAKE/gh.log")" "1 0"
+ok "… pinned to the passed head" grep -q "^api graphql .*id=PR_50 .*head=$HA .*expectedHeadOid" "$FAKE/gh.log"
+ok "… logged" grep -qF '#5 PR #50: merge queue removed it on test (known flaky); enqueued again once' "$CANCCU_HOME/dispatch.log"
+ok "… recorded in flakes.log with the merge group's sha" grep -qF "$(printf '50\tmqsha\ttest\trequeued')" "$CANCCU_HOME/flakes.log"
+ok "… the head marked, still merging" eq "$(st 5 mq_requeue) $(st 5 phase)" "$HA merging"
+dispatch --once
+ok "… the same removal is not acted on twice" eq "$(enqueues) $(grep -c needs-you "$FAKE/gh.log")" "1 0"
+jq '.data.repository.pullRequest.timelineItems.nodes[0].createdAt = "2030-11-05T12:05:00Z"' "$FAKE/qr.json" > "$FAKE/qr.tmp" && mv "$FAKE/qr.tmp" "$FAKE/qr.json"
+CANCCU_NOW=$((NOW + 600)) dispatch --once
+ok "a second removal on the same head → needs-you, no second enqueue" eq "$(enqueues)" "1"
+ok "… today's text" has gh.log "$today"
+
+rqenv rq-real "CI_FLAKY_CHECKS='^lint\$'"
+dispatch --once
+ok "removal on a check not known to flake → needs-you with today's text" has gh.log "$today"
+ok "… no enqueue" eq "$(enqueues) [$(st 5 mq_requeue)]" "0 []"
+
+rqenv rq-mixed "CI_FLAKY_CHECKS='^test\$'"
+rq_jobs '{"name": "test", "conclusion": "failure", "databaseId": 71}' '{"name": "e2e", "conclusion": "failure", "databaseId": 72}'
+dispatch --once
+ok "one failed check of two not known flaky → needs-you" eq "$(enqueues) $(grep -c "$today" "$FAKE/gh.log")" "0 1"
+
+rqenv rq-main-red
+json mainruns.json '{"check_runs": [{"name": "test", "conclusion": "failure", "completed_at": "2030-11-05T11:00:00Z"}]}'
+route 'api repos/example-org/web/commits/main/check-runs*' mainruns.json
+dispatch --once
+ok "removal on a check red on main too → enqueued again" eq "$(enqueues) $(grep -c needs-you "$FAKE/gh.log")" "1 0"
+ok "… as not its own" grep -qF '#5 PR #50: merge queue removed it on test (not its own); enqueued again once' "$CANCCU_HOME/dispatch.log"
+
+rqenv rq-gh-fails "CI_FLAKY_CHECKS='^test\$'"
+sed -i '1i api graphql *enqueuePullRequest*\tFAIL' "$FAKE/routes"
+dispatch --once
+ok "the enqueue fails → needs-you that says so" has gh.log "$today: enqueuing again failed (gh)"
+ok "… nothing recorded as a flake" not grep -qs mqsha "$CANCCU_HOME/flakes.log"
+
+rqenv rq-running "CI_FLAKY_CHECKS='^test\$'"
+rq_runs in_progress
+dispatch --once
+ok "a run of the merge group still running → waits: no enqueue, no needs-you" eq "$(enqueues) $(grep -c needs-you "$FAKE/gh.log")" "0 0"
+
+rqenv rq-stale "CI_FLAKY_CHECKS='^test\$'"
+rq_runs completed 2030-11-05T11:40:00Z
+dispatch --once
+ok "only a merge group from before this arm → needs-you" eq "$(enqueues) $(grep -c "$today" "$FAKE/gh.log")" "0 1"
 
 # ---------------------------------------------------------------- a GitHub error on the merge (#130)
 
