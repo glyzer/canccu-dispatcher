@@ -797,7 +797,7 @@ qrenv() {
     {"name": "CI", "html_url": "https://github.com/example-org/web/actions/runs/901", "head_branch": "gh-readonly-queue/main/pr-50-abc", "conclusion": "failure"},
     {"name": "Lint", "html_url": "https://github.com/example-org/web/actions/runs/902", "head_branch": "gh-readonly-queue/main/pr-50-abc", "conclusion": "success"},
     {"name": "CI", "html_url": "https://github.com/example-org/web/actions/runs/903", "head_branch": "gh-readonly-queue/main/pr-51-def", "conclusion": "failure"}]}'
-  route 'api repos/example-org/web/actions/runs?event=merge_group&per_page=20*' mgruns.json
+  route 'api repos/example-org/web/actions/runs?event=merge_group&per_page=100*' mgruns.json
 }
 qrenv qr-conflict MERGE_CONFLICT 2030-11-05T11:55:00Z
 dispatch --once

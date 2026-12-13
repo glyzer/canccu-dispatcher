@@ -33,7 +33,7 @@ fields are in [`state.md`](state.md). Every file in `~/.canccu/projects/<name>/`
 | `workers/spend.log` | One tab-separated line per run, written when it ends ([`state.md`](state.md#the-spend-log)) |
 | `accepts.log` | One tab-separated line per `canccu-ship` accept, written before it merges: the epoch, the unit (`<n>` or `pkg-<m>-<name>`), the PR, the head sha it accepts, the actor (`po`, or `leader` with `CANCCU_ACTOR=leader`) ([`merging.md`](merging.md#the-accept-channels)) |
 | `answers.log` | One line per question an answerer answered, with the link to its comment |
-| `flakes.log` | One line per check that turned green on a rerun: epoch, PR, head, check, `rerun-green`, tab-separated ([`engine.md`](engine.md#red-ci-and-flaky-checks)) |
+| `flakes.log` | One line per check that turned green on a rerun (`rerun-green`) or that was enqueued again after it dropped a PR from the merge queue (`requeued`): epoch, PR, sha, check, which, tab-separated ([`engine.md`](engine.md#red-ci-and-flaky-checks)) |
 | `want` | The project's wait for a shared slot, rewritten by every pass: `n` (the runs it could not start for want of a slot of `TOTAL_CAP`; 0: none), `cap` (its `CAP`), `until` (the epoch the wait holds to); removed when the dispatcher exits ([`projects.md`](projects.md#fair-share-of-total_cap)) |
 | `last_start` | When the project's engine last started a run (ns since the epoch): the fair share's tie rule |
 | `state.format` | The format of `state/` and `steps/`: one number ([`state.md`](state.md#the-state-format)) |

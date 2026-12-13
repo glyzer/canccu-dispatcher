@@ -175,8 +175,21 @@ them.
 
 Every check that was red and turns green on a head's rerun (the first or the second) is a flake,
 recorded in `flakes.log` in the project's dir: `<epoch>\t<pr>\t<sha>\t<check>\trerun-green`. A
-check is **known flaky** when `CI_FLAKY_CHECKS` (`grep -E`, anchor it yourself) matches its name, or
+check that dropped a PR from the merge queue and was enqueued again (below) gets the same line
+with `requeued` and the merge group's sha.
+
+A check is **known flaky** when `CI_FLAKY_CHECKS` (`grep -E`, anchor it yourself) matches its name, or
 `flakes.log` has at least 2 lines for it in the last 14 days. A head still red after the rerun with
 every failed check known flaky gets one more whole rerun (the one a red that is not the PR's would
 get), then `needs-you` ("known flaky check(s) … still red after two whole reruns"): never a fix run,
 and nothing counts against `FIX_ATTEMPTS`. It is judged once no job of the failed runs still runs.
+
+### Merge queue removals
+
+A PR the queue removed for failed checks is enqueued again (`enqueuePullRequest`, pinned to the
+passed head) once per head (`mq_requeue`), when every failed job of its newest merge group built
+since the merge was armed is known flaky, or the red looks like no fault of the PR (as for a red
+CI head). The log says `#<n> PR #<pr>: merge queue removed it on <checks> (known flaky|not its
+own); enqueued again once`, each check gets its `flakes.log` line, and `MERGE_WAIT_MIN` starts
+over. It is judged once no run of that group still goes. Else, and on a second removal of the same
+head, `needs-you` names the failed runs; a failed enqueue adds `: enqueuing again failed (gh)`.

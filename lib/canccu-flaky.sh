@@ -6,10 +6,11 @@
 
 FLAKY_MIN=2 FLAKY_DAYS=14
 
-# flaky_record <pr> <sha> <check>: the check was red on that head and a rerun turned it green
+# flaky_record <pr> <sha> <check> [how]: the check was red on that head and a rerun turned it green
+# (how "requeued": it dropped the PR from the merge queue, which took it back)
 flaky_record() {
   (( CANCCU_DRY )) && return 0
-  printf '%s\t%s\t%s\t%s\trerun-green\n' "$(now)" "$1" "$2" "$3" >> "$CANCCU_HOME/flakes.log" || log "PR #$1: cannot write flakes.log"
+  printf '%s\t%s\t%s\t%s\t%s\n' "$(now)" "$1" "$2" "$3" "${4:-rerun-green}" >> "$CANCCU_HOME/flakes.log" || log "PR #$1: cannot write flakes.log"
 }
 
 # flaky_known <check>
