@@ -245,8 +245,8 @@ check_pr() {
         st_set "$n" ny_wait=ci
       return ;;
   esac
-  # ci=rerun-green: a rerun of failed jobs turned the head green (a flaky check)
-  c=green; [ "$(st_get "$n" ci_rerun)" = "$(pr_get "$pr" .headRefOid)" ] && c=rerun-green
+  # ci=rerun-green: a rerun turned the head green (a flaky check)
+  c=green; [ "$(st_get "$n" ci_rerun)" = "$(pr_get "$pr" .headRefOid)" ] && { c=rerun-green; flaky_green "$n" "$pr"; }
   ci_note "$n" "$at" "ci=$c"
   j=$(pr_detail "$pr") || { log "#$n PR #$pr: gh error; retrying next pass"; return; }
   contract_closes "$n" "$pr" "$j" && return

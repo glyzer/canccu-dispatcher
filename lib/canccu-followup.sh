@@ -278,8 +278,8 @@ busy_wait() {
   return 0
 }
 
-# ci_rerun <K> <pr> <head>: the failed GitHub Actions runs of a red head rerun (--failed), once per
-# head, before any fix run: a flaky check costs no AI run. 0 also while a job of such a run still
+# ci_rerun <K> <pr> <head>: the failed GitHub Actions runs of a red head rerun whole (a job of
+# --failed alone misses what the green jobs hand it), once per head, before any fix run: a flaky check costs no AI run. 0 also while a job of such a run still
 # runs, or GitHub refuses the rerun as already running (it waits, spending nothing: busy_wait, bounded by
 # CI_WAIT_MIN; a refused rerun at most 600 s: rerun_wait). 1: none rerun (none to rerun, done for this head, or every rerun call
 # failed), the fix run goes on in this pass.
@@ -288,7 +288,7 @@ ci_rerun() {
   [ "$(st_get "$k" ci_rerun)" != "$head" ] || return 1
   ids=$(ci_failed "$pr" | cut -f1 | grep -E '^[0-9]+$' | sort -u)
   [ -n "$ids" ] || return 1
-  # GitHub refuses `rerun --failed` while a job of the run still runs: waiting spends no rerun
+  # GitHub refuses a rerun while a job of the run still runs: waiting spends no rerun
   for id in $ids; do
     ci_run_busy "$pr" "$id" || continue
     busy_wait "$k" "$pr" "$id"; return 0
@@ -296,7 +296,7 @@ ci_rerun() {
   ca=$(st_get "$k" check_at)
   st_set "$k" ci_rerun="$head" ci_rerun_at= check_at="$(now)"
   for id in $ids; do
-    if mut_out gh run rerun "$id" --failed -R "$REPO"; then done=1
+    if mut_out gh run rerun "$id" -R "$REPO"; then (( done )) || flaky_note_red "$k" "$pr" "$head"; done=1
     elif [[ $MUT_OUT == *"already running"* ]]; then
       # a job the rollup did not list yet still runs: judge the run once it ends, spend nothing
       # (a run already rerun in this pass keeps the once-per-head mark: ci_red waits for its result;
@@ -307,13 +307,13 @@ ci_rerun() {
   done
   (( done )) || return 1
   st_set "$k" ci_rerun_at="$(now)"
-  log "#$k PR #$pr: CI red on ${head:0:7} ($(ci_names "$pr")); failed jobs rerun once before any fix run"
+  log "#$k PR #$pr: CI red on ${head:0:7} ($(ci_names "$pr")); whole workflow rerun once before any fix run"
 }
 
 # ci_red <K> <pr>: CI is red on the PR. Main is merged in first (by script: another merged PR may
-# have caused the failure) and CI runs again; still red with main in, its failed jobs are rerun once
-# (ci_rerun), and once more when the red looks like no fault of the PR (ci_not_own); still red, a
-# fresh fix session gets the failing jobs' digest (ci_digest). At most FIX_ATTEMPTS automatic fix
+# have caused the failure) and CI runs again; still red with main in, its workflow is rerun once
+# (ci_rerun), and once more when every failed check is known flaky (flaky_red: never a fix run) or
+# the red looks like no fault of the PR (ci_not_own); still red, a fresh fix session gets the failing jobs' digest (ci_digest). At most FIX_ATTEMPTS automatic fix
 # runs per PR, one conflict run and two reruns per head and 3 failed merges in a row (a fixed bound,
 # not a setting), then needs-you (naming the failed checks): nothing repeats unbounded.
 ci_red() {
@@ -325,7 +325,7 @@ ci_red() {
   # rerun, but GitHub still lists the result from before it: bounded like the wait above
   ra=$(st_get "$k" ci_rerun_at)
   if [ -n "$ra" ] && [ "$(st_get "$k" ci_rerun)" = "$head" ] && (( $(now) - ra < 600 )) && ! ci_fresh "$pr" "$ra"; then
-    log "#$k PR #$pr: failed jobs rerun; waiting for their result"; return 0
+    log "#$k PR #$pr: CI rerun; waiting for its result"; return 0
   fi
   ci_timeouts_load "$pr"
   f=$(ci_names "$pr"); f=${f:+; failed: $f}
@@ -348,6 +348,7 @@ ci_red() {
       st_set "$k" mm_err="$err"; log "#$k PR #$pr: CI red; merging main failed ($MERGE_WHY), again next pass"; return 0 ;;
   esac
   ci_rerun "$k" "$pr" "$head" && return 0
+  flaky_red "$k" "$pr" "$head" && return 0
   # a red the PR did not cause gets one more rerun per head, never a loop: a second red pays the fix run
   DIGEST_OF=""
   if [ "$(st_get "$k" ci_rerun2)" != "$head" ] && ci_not_own "$pr" && [ -n "$NOT_OWN" ]; then
@@ -391,5 +392,7 @@ finish_once() {
 . "$_canccu_lib/canccu-fixbudget.sh"
 # shellcheck source=canccu-cidigest.sh
 . "$_canccu_lib/canccu-cidigest.sh"
+# shellcheck source=canccu-flaky.sh
+. "$_canccu_lib/canccu-flaky.sh"
 # shellcheck source=canccu-releasered.sh
 . "$_canccu_lib/canccu-releasered.sh"

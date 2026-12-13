@@ -190,6 +190,12 @@ on the checkpoint; `no #<pr> <why>` as a comment (or `canccu-ship --wave --no <p
 fix issue. No step tag is made while a change is unanswered. An issue labelled `security` keeps its
 own accept; `hosts/` and a package PR closing extra issues are the leader's. `pr`: each PR waits.
 
+## Red CI
+
+A red head's workflow is rerun before any fix run; every check that turns green on a rerun is
+recorded in `flakes.log`, and a known flaky check never spends a fix run
+([`engine.md`](engine.md#red-ci-and-flaky-checks)).
+
 ## Guards
 
 - Merge only with `--match-head-commit <full sha>`; never `--delete-branch`. With auto-merge,

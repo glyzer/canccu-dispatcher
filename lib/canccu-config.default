@@ -66,6 +66,7 @@ CI_DIGEST_LINES=120         # at most this many lines in that digest, over all i
 RELEASE_RED_LABEL=release-red
 # a log line naming no code fault: a release-red green on its rerun then files no flaky issue
 CI_INFRA_PATTERN='toomanyrequests|pull rate limit|error pulling image|failed to pull|manifest unknown|TLS handshake timeout|i/o timeout|connection reset by peer|ETIMEDOUT|ECONNRESET|EAI_AGAIN|Could not resolve host|The runner has received a shutdown signal|lost communication with the server'
+CI_FLAKY_CHECKS=''         # ERE of check names known to flake: red there never spends a fix run; empty: only the flakes.log rule
 FLAKY_FILE_AFTER=2          # a "flaky: <check>" issue gets ready (at the end of the queue) from this many failures
 NO_CHECKS_MIN=10            # a finished worker's PR with no CI check reported this long → needs-you
 IDLE_ALARM_MIN=60           # a unit no rule moved this long, with nothing running → one idle line in the feed

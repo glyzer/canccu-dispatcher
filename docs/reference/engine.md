@@ -131,10 +131,11 @@ the file and removes it; a context pack's prompt goes the same way (`<repo>-<K>.
   a run that pushed no resolution leads to `needs-you`. A fetch or push that fails 3 passes in a
   row leads to `needs-you` with git's error.
 - **Red CI**: main is merged in first and CI runs again (another merged PR may have caused it);
-  still red with main in, its failed GitHub Actions jobs are rerun once per head
-  (`gh run rerun <id> --failed`), so a flaky check costs no AI run (a run with jobs still running is waited for at most `CI_WAIT_MIN` minutes from the check start; a rerun
+  still red with main in, each of its failed GitHub Actions runs is rerun whole, once per head
+  (`gh run rerun <id>`), so a flaky check costs no AI run (a run with jobs still running is waited for at most `CI_WAIT_MIN` minutes from the check start; a rerun
   GitHub refuses as already running waits the same way while GitHub reports the run in progress
-  or queued, else at most 10 minutes; then `needs-you`). Still red, a red that looks like no fault
+  or queued, else at most 10 minutes; then `needs-you`). Still red with only known flaky checks
+  failed: one more rerun, then `needs-you`, never a fix run (Red CI and flaky checks, below). Else a red that looks like no fault
   of the PR gets one more rerun per head instead of a fix run, logged as `CI red on <sha7> looks
   like no fault of the PR (<reason>); rerun again before any fix run`: every failed job timed out
   or was cancelled, the same job is red on main's head too (its newest run there), or a failed
@@ -169,3 +170,13 @@ them.
   pass.
 - Never `pgrep -f` or `pkill -f` with the caller's own command line.
 - Never kill a tmux session or window the dispatcher did not create.
+
+## Red CI and flaky checks
+
+Every check that was red and turns green on a head's rerun (the first or the second) is a flake,
+recorded in `flakes.log` in the project's dir: `<epoch>\t<pr>\t<sha>\t<check>\trerun-green`. A
+check is **known flaky** when `CI_FLAKY_CHECKS` (`grep -E`, anchor it yourself) matches its name, or
+`flakes.log` has at least 2 lines for it in the last 14 days. A head still red after the rerun with
+every failed check known flaky gets one more whole rerun (the one a red that is not the PR's would
+get), then `needs-you` ("known flaky check(s) … still red after two whole reruns"): never a fix run,
+and nothing counts against `FIX_ATTEMPTS`. It is judged once no job of the failed runs still runs.

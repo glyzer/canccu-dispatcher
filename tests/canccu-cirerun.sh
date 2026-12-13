@@ -158,11 +158,11 @@ flenv whole
 dispatch --once; dispatch --once
 ok "the rerun is of the whole workflow (no --failed), once per head" \
   eq "$(grep '^run rerun' "$FAKE/gh.log")" "run rerun 700 -R example-org/web"
-ok "… logged so" grep -qF "#5 PR #50: CI red on ${HA:0:7} (test, lint); whole workflow rerun once before any fix run" "$CANCCU_HOME/dispatch.log"
+ok "… logged so" grep -qF "#5 PR #50: CI red on ${HA:0:7} (lint, test); whole workflow rerun once before any fix run" "$CANCCU_HOME/dispatch.log"
 pr 50 5 $HA green | prs
 dispatch --once; dispatch --once
 ok "green after the rerun → flakes.log gets one line per formerly red check, once" \
-  eq "$(flakes)" "50 $HA test rerun-green;50 $HA lint rerun-green;"
+  eq "$(flakes)" "50 $HA lint rerun-green;50 $HA test rerun-green;"
 ok "… each with its time" eq "$(cut -f1 "$CANCCU_HOME/flakes.log" | sort -u)" "$NOW"
 
 flenv green-without-rerun
@@ -170,16 +170,16 @@ pr 50 5 $HA green | prs
 dispatch --once
 ok "a green head nothing was rerun on records no flake" eq "$(flakes)" ""
 
-flenv known-setting CI_FLAKY_CHECKS='^(test|lint)$'
+flenv known-setting "CI_FLAKY_CHECKS='^(test|lint)\$'"
 dispatch --once; later
 dispatch --once
 ok "all red checks known by CI_FLAKY_CHECKS → a second whole rerun, no fix run" \
   eq "$(reruns) $(grep -c -- --failed "$FAKE/gh.log") $(wc -l < "$FAKE/worker.log") $(st 5 ci_rerun2)" "2 0 0 $HA"
-ok "… logged" grep -qF "#5 PR #50: CI red on ${HA:0:7}: every failed check is a known flaky one (test, lint); rerun again, no fix run" "$CANCCU_HOME/dispatch.log"
+ok "… logged" grep -qF "#5 PR #50: CI red on ${HA:0:7}: every failed check is a known flaky one (lint, test); rerun again, no fix run" "$CANCCU_HOME/dispatch.log"
 later
 dispatch --once
 ok "… still red → needs-you naming them, no fix run, no third rerun" \
-  eq "$(grep -c 'known flaky check(s) test, lint still red after two whole reruns' "$FAKE/gh.log") $(wc -l < "$FAKE/worker.log") $(reruns) $(st 5 phase)" "1 0 2 needs-you"
+  eq "$(grep -c 'known flaky check(s) lint, test still red after two whole reruns' "$FAKE/gh.log") $(wc -l < "$FAKE/worker.log") $(reruns) $(st 5 phase)" "1 0 2 needs-you"
 ok "… and no FIX_ATTEMPTS counted" eq "[$(st 5 fixes)]" "[]"
 
 flenv known-history
