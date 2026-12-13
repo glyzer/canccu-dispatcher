@@ -79,9 +79,9 @@ notifications and the look-ahead gate.
 **Fixed:**
 
 - A failed intake run asks with its own text, not the planner's `plan again` (#497).
-- `canccu-dispatcher intake` refuses when the current step is neither running nor idle, and an idle step
-  is not due for intake while packages of its plan still run. A run on a step that has not
-  planned yet says so in its prompt (#497).
+- `canccu-dispatcher intake` refuses when the current step is neither running nor idle, and an
+  idle step is not due for intake while packages of its plan still run. A run on a step that has
+  not planned yet says so in its prompt (#497).
 - An intake result with a line of prose before the JSON is read, not sent to `needs-you` (#516).
 - `LOOKAHEAD_WAVES` counts per track: the main track's waiting waves never hold back a Parallel
   tracks step. A unit whose step is no longer current keeps its track (#498).
@@ -195,8 +195,8 @@ autonomy and waves) and the Parallel tracks step.
 - The review brake counts recurring findings as no escaped defect (#451, #468): a `Recurring
   finding:` issue with a `Regression of:` line is not counted; a 0.00 baseline engages the brake
   from 2 escaped defects, not 1. `canccu-dispatcher regressions` lists what it counts.
-- A step's needs-you with no epic or checkpoint reaches the owner: a feed ask, and a `needs you:` line
-  in `canccu-status` (#401, #409). A red main files one issue (#469, #484).
+- A step's needs-you with no epic or checkpoint reaches the owner: a feed ask, and a
+  `needs you:` line in `canccu-status` (#401, #409). A red main files one issue (#469, #484).
 - A merged `Part <n> of #<issue>` PR with `Refs #<issue>` queues the issue again (`ready`) instead
   of `needs-you`; the feed gets a `part-merged` line (#318).
 - Cost report (#390): `canccu-status --costs` ends with the cost per merged unit by run type, with
