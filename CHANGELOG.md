@@ -13,6 +13,9 @@ Every release of canccu-dispatcher, newest first. The version is in `VERSION`;
 
 **Changed:**
 
+- Before the `PR is still a draft` needs-you, the PR is read live: one the worker marked ready since
+  the pass started goes on at once, and one still a draft less than 120 s after its run ended waits
+  a pass (#563).
 - A PR the merge queue drops for failed checks goes back into the queue once per head, without a
   `needs-you`, when every failed job of its merge group is a known flaky check or the red is not
   the PR's (#561). Anything else is `needs-you` as before.
