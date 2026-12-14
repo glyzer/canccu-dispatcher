@@ -101,7 +101,7 @@ Once the step's work issues (the polish issue too) are closed again, the checkpo
 After the deep review, the step's checkpoint issue (a `Type: checkpoint` line) gets `needs-you` and
 one summary comment: the packages with their risk classes and PRs, the cleanup issue, the spend
 against `STEP_BUDGET`, with `STEP_DEEP_REVIEW=1` the deep review
-(`**Deep review:** PR #<pr>, <b> blocking (polish #<i> | none)`), the roadmap notes and follow-ups. The step stays current, so no package of
+(`**Deep review:** PR #<pr>, <b> blocking (polish #<i> | none)`). The step stays current, so no package of
 the next step starts, until you label the checkpoint `accepted` (the newest such label
 event must be by `USER_LOGIN`, after the summary) or close it; the dispatcher then closes it and
 the step is done. The fast lane runs on during the pause. A step without an open checkpoint
@@ -193,12 +193,10 @@ release put on a current step's epic is removed once, and the ask is made again 
 
 ## Notes
 
-`Follow-up:` and `Roadmap note:` lines of the step's package PRs are kept once per text in
-`steps/<m>.notes`, and listed in the digest, the checkpoint summary, the snapshot and
-`canccu-status`. The dispatcher never creates issues from them: the leader does, with you. Put
-follow-ups and review leftovers in the step's milestone, not the fast lane: the planner then
-bundles them with the step's other issues of their area, where each one alone would pay a
-package's review, CI, accept and merge.
+`Follow-up:` and `Roadmap note:` lines stay in the package PR's body: the dispatcher keeps no store
+of them and never creates issues from them. The leader does, with you. Put follow-ups and review
+leftovers in the step's milestone, not the fast lane: the planner then bundles them with the step's
+other issues of their area, where each one alone would pay a package's review, CI, accept and merge.
 
 ## Step budget
 

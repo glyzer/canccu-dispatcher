@@ -217,7 +217,7 @@ ok "… needs-you off the member that has it, nothing else" \
   eq "$(grep -cE '^issue edit 10[13] -R example-org/web --remove-label' "$FAKE/gh.log") $(grep -c '^issue edit 103 -R example-org/web --remove-label needs-you$' "$FAKE/gh.log")" "1 1"
 ok "… its worktree removed" grep -qF "worktree remove --force $WORKERS_DIR/worktrees/web/pkg-12-auth" "$FAKE/git.log"
 ok "… one line in the step's packages" eq "$(cut -f1,2,4,6,7 "$CANCCU_HOME/steps/12.packages" | tr '\t' '|')" "pkg-12-auth|auth|101 103|50|merged"
-ok "… its notes kept" grep -q 'a later thing' "$CANCCU_HOME/steps/12.notes"
+ok "… no notes file written" test ! -e "$CANCCU_HOME/steps/12.notes"
 ok "… merged.log names the package" grep -qP '\tpkg-12-auth\t50\t' "$CANCCU_HOME/merged.log"
 
 # ---------------------------------------------------------------- a contract-first PR (#63)

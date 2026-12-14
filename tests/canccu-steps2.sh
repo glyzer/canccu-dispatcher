@@ -420,6 +420,7 @@ ok "health (#431): every work issue closed → no health run of its own" \
 dispatch --once
 ok "health: skipped, then the checkpoint: needs-you and the summary" \
   eq "$(sed -n 's/^health=//p' "$CANCCU_HOME/steps/12") $(grep -c '^issue edit 95 -R example-org/web --add-label needs-you' "$FAKE/gh.log") $(grep -c '^issue comment 95 .*Checkpoint.*Label this issue `accepted`' "$FAKE/gh.log")" "skipped 1 1"
+ok "… the summary has no notes blocks" not grep -qE 'Roadmap notes|\*\*Follow-ups\*\*' "$FAKE/gh.log"
 ok "… the summary comment's link is kept for the monitor" \
   eq "$(sed -n 's/^checkpoint_url=//p' "$CANCCU_HOME/steps/12")" "https://github.com/example-org/web/issues/95#issuecomment-95"
 ok "… the dispatcher's checkpoint line ends with it" \
@@ -529,15 +530,13 @@ ok "checkpoint: closed by the user → the step done" eq "$(sed -n 's/^phase=//p
 
 # ---------------------------------------------------------------- notes and the step budget (task 11)
 
+# the notes store is gone (#572): the lines stay on the PR; a finished package writes no file
 senv notes 0
-lib collect_notes 12 50 $'Closes #101\nFollow-up: split the parser\n- **Roadmap note:** step 4 needs a new screen\nFollow-up:   split   the parser'
-lib collect_notes 12 51 $'Follow-up: Split the parser\nFollow-up: add a cache'
-ok "notes: Follow-up and Roadmap note lines kept, de-duplicated" eq "$(cut -f2- "$CANCCU_HOME/steps/12.notes" | tr '\t' '|' | tr '\n' ' ')" \
-  "follow-up|50|split the parser roadmap|50|step 4 needs a new screen follow-up|51|add a cache "
 mkdir -p "$CANCCU_HOME/steps"; printf 'title=3 Events\n' > "$CANCCU_HOME/steps/12"
-out=$(lib eval 'echo "$(digest_notes)"')
-ok "notes: listed for the digest" grep -qF -- '- 3 Events · roadmap: step 4 needs a new screen (PR #50)' <<<"$out"
-ok "notes: no issue is ever created" not grep -q 'issue create' "$FAKE/gh.log"
+state pkg-12-auth pkg=auth step=12 wave=1 members=101 risk=high
+lib step_unit_finished pkg-12-auth MERGED 50 $'Closes #101\nFollow-up: split the parser\nRoadmap note: step 4 needs a new screen'
+ok "notes: a merged package is recorded" grep -q 'merged$' "$CANCCU_HOME/steps/12.packages"
+ok "notes: … and writes no notes file" test ! -e "$CANCCU_HOME/steps/12.notes"
 
 senv budget 0 STEP_BUDGET=5
 { issue 90 epic "" "3 Events"; issue 95 checkpoint "" "3 Events"; issue 101 ready "" "3 Events"; issue 5 ready; } | issues

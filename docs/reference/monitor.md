@@ -48,7 +48,7 @@ fit. Up to 80 columns the names are short (`Sum`, `Proj`, `Road`, `Act`, `Que`).
 - **4 Activity**: a today line (merged, runs ended, spend per project, needs you); RUNS ENDED
   TODAY from the snapshot's `finished[]` (a dim line says so while a dispatcher does not write
   it); EVENTS of every project, newest first, repeats folded `×N`, `⚠` on failures, merges green,
-  needs-you red, the steps' `Follow-up:` and `Roadmap note:` items among them, a URL as a terminal
+  needs-you red, a URL as a terminal
   link on the number.
 - **5 Queue**: every open issue of a project, one line each, in the order the dispatcher takes
   them, under bold headings: Running, Needs you (items with an issue), Queue (the snapshot's

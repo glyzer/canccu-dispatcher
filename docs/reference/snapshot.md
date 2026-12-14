@@ -41,7 +41,7 @@ else `wave`, `at`, `left_out` and `packages[]`: the plan's `name`, `issues`, `ri
 `risk_reason`, `areas`, `depends_on`, `carried_from`, plus `key`, `state` (`pending`, `blocked`,
 `work`, `ci`, `no-checks`, `review`, `fix`, `fix-check`, `accept`, `merging`, `merged`, `closed`,
 `refused`, `needs-you`), `pr`, `branch`, `risk_effective`), `health` (`state`, `key`, `pr`) and
-`notes[]` (`at`, `kind`: `follow-up` or `roadmap`, `pr`, `text`).
+`notes` (always empty).
 
 A pass that ends before its snapshot (a bash error; its text is in `dispatch.log`) gets one line
 in the pane, "the pass ended early (exit N)", and a snapshot with `ok: false` saying the same.
