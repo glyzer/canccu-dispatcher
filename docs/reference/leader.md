@@ -178,7 +178,7 @@ turn an hour, not one per Bash time limit.
 | `run-ended` | A run ended with no PR, by a crash or a budget | Read the run's report; comment to resume, or reword the issue |
 | `checkpoint` | A step waits for `accepted` | Read the summary; the product owner decides |
 | `idle` | A unit no rule moved for `IDLE_ALARM_MIN` minutes with nothing running; unit `-`: nothing ran, no one asked, or [ready work](lead-tools.md#ready-stall) | `canccu-status` and the log: why it sits; `canccu-run`, or a comment |
-| `queue-empty` | Nothing runs, is ready or waits on anyone for `IDLE_ALARM_MIN` minutes; or (`queue low`) a step's wave has nothing ready behind it (with `INTAKE=on` an intake run starts then, [`intake.md`](intake.md)). Once per spell, closed when work starts. `canccu-status` shows `idle since <time>: <reason>` | Triage what the line names (follow-ups, notes, the polish list) and label work `ready` |
+| `queue-empty` | Nothing runs, is ready or waits on anyone for `IDLE_ALARM_MIN` minutes; or (`queue low`) a step's wave has nothing ready behind it (with `INTAKE=on` an intake run starts then, [`intake.md`](intake.md)). Once per spell, closed when work starts. `canccu-status` shows `idle since <time>: <reason>` | Triage what the line names (follow-ups, the polish list) and label work `ready` |
 | `hold` | Nothing new starts: low disk or `STEP_BUDGET` (class `ask`), the usage back-off or a GitHub rate limit (class `info`, the end time in the text) | Free disk, raise `STEP_BUDGET`; a timer ends the others |
 | `dispatcher` | The dispatcher started after a stop it did not plan (killed, a crash, a reboot) | The log's last lines before the start |
 | `step-done` | A step is done (class `info`; owner `leader` when `LEADER=on`, else `-`) | The leader: the release work that follows a step |
@@ -193,5 +193,5 @@ turn an hour, not one per Bash time limit.
 For people at a terminal: `canccu-dispatcher watch` waits for the log lines to act on, `stall` names
 what is stuck, `canccu-status --pace` shows the pace ([`lead-tools.md`](lead-tools.md)).
 
-`Follow-up:` and `Roadmap note:` lines from the step's PRs land in the digest and the checkpoint
-summary: the leader turns the ones you want into issues.
+`Follow-up:` and `Roadmap note:` lines stay on the step's PRs: the leader turns the ones you want into
+issues.

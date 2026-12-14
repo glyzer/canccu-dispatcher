@@ -340,7 +340,6 @@ carried_packages() {
 # step_unit_finished <K> <PR state> <pr> <PR body> [PR title]: a package or the health pass ended (from finish_unit)
 step_unit_finished() {
   local k=$1 m; m=$(st_get "$k" step); [ -n "$m" ] || return 0
-  collect_notes "$m" "$3" "$4"
   if is_health "$k"; then
     [ "$2" = MERGED ] && step_set "$m" health=merged health_pr="$3"
     return 0
@@ -351,45 +350,13 @@ step_unit_finished() {
     "$(st_get "$k" risk)" "$3" "$([ "$2" = MERGED ] && echo merged || echo closed)" >> "$CANCCU_HOME/steps/$m.packages"
 }
 
-# ---------------------------------------------------------------- notes for the lead
-
-# collect_notes <m> <pr> <PR body>: Follow-up: and Roadmap note: lines, kept once per text
-collect_notes() {
-  local m=$1 pr=$2 f="$CANCCU_HOME/steps/$1.notes" kind text key
-  [ -n "$3" ] && (( ! CANCCU_DRY )) || return 0
-  mkdir -p "${f%/*}"
-  while IFS=$'\t' read -r kind text; do
-    [ -n "$text" ] || continue
-    key=$(tr '[:upper:]' '[:lower:]' <<<"$text" | tr -s ' \t' ' ')
-    awk -F '\t' -v k="$kind" -v t="$key" '$2 == k && tolower($4) == t { f = 1 } END { exit !f }' "$f" 2>/dev/null && continue
-    printf '%s\t%s\t%s\t%s\n' "$(now)" "$kind" "$pr" "$(tr -s ' \t' ' ' <<<"$text")" >> "$f"
-  done < <(sed -nE 's/\r//; s/^[[:space:]>*_-]*(Follow-up|Roadmap note)[*_]*:[*_]*[[:space:]]*(.*[^[:space:]])[[:space:]]*$/\1\t\2/p' <<<"$3" |
-             sed -E 's/^Follow-up/follow-up/; s/^Roadmap note/roadmap/')
-}
-# notes_tick <m>: the notes of the step's open package PRs
-notes_tick() {
-  local m=$1 k pr
-  for k in $(managed); do
-    [ "$(st_get "$k" step)" = "$m" ] || continue
-    pr=$(st_get "$k" pr); [ -n "$pr" ] && pr_is_open "$pr" && collect_notes "$m" "$pr" "$(pr_get "$pr" '.body // ""')"
-  done
-  return 0
-}
-
-# digest_steps: one line per current step; digest_notes: the notes of the last 24 h, by step
+# digest_steps: one line per current step
 digest_steps() {
   local m sp
   (( STEPS_OK )) || return 0
   for m in $(current_step_ids); do
     sp=$(step_spend "$m" | cut -d' ' -f1)
     echo "- $(step_title "$m") · $(step_get "$m" phase) · wave $(step_get "$m" wave) · \$$sp of \$$STEP_BUDGET$( [ -n "$(step_get "$m" checkpoint)" ] && echo " · checkpoint #$(step_get "$m" checkpoint)")"
-  done
-}
-digest_notes() {
-  local f m
-  for f in "$CANCCU_HOME"/steps/*.notes; do
-    [ -f "$f" ] || continue; m=${f##*/}; m=${m%.notes}
-    awk -F '\t' -v s=$(( $(now) - 86400 )) -v t="$(step_get "$m" title)" '$1 >= s { printf "- %s · %s: %s (PR #%s)\n", t, $2, $4, $3 }' "$f"
   done
 }
 

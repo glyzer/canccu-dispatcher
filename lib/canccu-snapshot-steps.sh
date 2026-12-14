@@ -41,15 +41,12 @@ snap_steps() {
         --arg err "$(step_get "$m" ny_reason)" --arg ci "${ci:-$(step_get "$m" checkpoint)}" --arg cs "$cs" \
         --arg sp "$sp" --arg nc "$nc" --arg lim "$STEP_BUDGET" --argjson over "$(step_over_budget "$m" && echo true || echo false)" \
         --slurpfile plan <(snap_packages "$m") --arg hs "$hs" --arg hp "$hp" \
-        --slurpfile notes <(nf=$CANCCU_HOME/steps/$m.notes; [ -f "$nf" ] || nf=/dev/null   # no notes file yet: no notes
-                            jq -Rn '[inputs | split("\t") | {at: (.[0] | tonumber? // null), kind: .[1], pr: (.[2] | tonumber? // null), text: .[3]}]' \
-                              < "$nf" 2>/dev/null || echo '[]') \
         '{milestone: $m, title: $t, track: $tr, current: $cur, phase: (if $ph == "" then "idle" else $ph end),
           wave: ($w | tonumber? // 0), epic: ($ep | tonumber? // null), error: (if $err == "" then null else $err end),
           checkpoint: (if $ci == "" then null else {issue: ($ci | tonumber), state: (if $cs == "" then "open" else $cs end),
                        waiting: ($ph == "checkpoint")} end),
           budget: {usd: ($sp | tonumber * 100 | round / 100), limit: ($lim | tonumber), runs_without_cost: ($nc | tonumber), over: $over},
-          plan: $plan[0], health: {state: $hs, key: "pkg-\($m)-health", pr: ($hp | tonumber? // null)}, notes: $notes[0]}'
+          plan: $plan[0], health: {state: $hs, key: "pkg-\($m)-health", pr: ($hp | tonumber? // null)}, notes: []}'
     done | jq -sc --arg c "$(jqr '[.[] | select(.track == "main")][0].milestone // empty' <<<"$CURRENT_STEPS")" \
       '{steps: ., current_step: ($c | tonumber? // null)}'
 }

@@ -143,7 +143,7 @@ if fetch; then
   echo "${foreign:-  none}"
   rl=$(recurring_open_line); [ -n "$rl" ] && echo "$rl"
   status_queue
-  # the steps: the current one(s), the package plan, the spend, the checkpoint, the notes
+  # the steps: the current one(s), the package plan, the spend, the checkpoint
   if fetch_steps; then
     for m in $(current_step_ids); do
       status_step "$m"
@@ -156,8 +156,6 @@ if fetch; then
         echo "  package $nm · $rk risk · $st · ${is// /, }${pr:+ · PR #$pr}"
       done < <(plan_packages "$m")
       status_step_waiting "$m"
-      n=$(grep -c . "$CANCCU_HOME/steps/$m.notes" 2>/dev/null); n=${n:-0}
-      echo "  notes: $n"; (( n )) && head -5 "$CANCCU_HOME/steps/$m.notes" | awk -F '\t' '{ printf "    %s: %s (PR #%s)\n", $2, $4, $3 }'
     done
   else echo "steps: gh error reading the milestones"; fi
   echo "Waiting for the product owner (open, neither ready nor blocked):"

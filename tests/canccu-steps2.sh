@@ -532,6 +532,7 @@ ok "checkpoint: closed by the user → the step done" eq "$(sed -n 's/^phase=//p
 
 # the notes store is gone (#572): the lines stay on the PR; a finished package writes no file
 senv notes 0
+mkdir -p "$CANCCU_HOME/steps"; printf 'title=3 Events\n' > "$CANCCU_HOME/steps/12"
 state pkg-12-auth pkg=auth step=12 wave=1 members=101 risk=high
 lib step_unit_finished pkg-12-auth MERGED 50 $'Closes #101\nFollow-up: split the parser\nRoadmap note: step 4 needs a new screen'
 ok "notes: a merged package is recorded" grep -q 'merged$' "$CANCCU_HOME/steps/12.packages"

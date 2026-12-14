@@ -31,9 +31,6 @@ checkpoint_summary() {
          *) echo "PR #$(step_get "$m" health_pr)" ;; esac)" \
     "$sp" "$STEP_BUDGET" "$( (( nc > 0 )) && echo " (+$nc runs without a reported cost)")"
   deep_summary "$m"
-  printf '**Roadmap notes**\n%s\n\n**Follow-ups**\n%s\n\n' \
-    "$(awk -F '\t' '$2 == "roadmap" { printf "- %s (PR #%s)\n", $4, $3 }' "$CANCCU_HOME/steps/$m.notes" 2>/dev/null | grep . || echo none)" \
-    "$(awk -F '\t' '$2 == "follow-up" { printf "- %s (PR #%s)\n", $4, $3 }' "$CANCCU_HOME/steps/$m.notes" 2>/dev/null | grep . || echo none)"
   echo "Label this issue \`accepted\` or close it to start the next step."
 }
 # health_labels_clear <K>: the health pass is finished. Its needs-you lives on the step's issue
@@ -248,7 +245,7 @@ step_tick() {
   fi
   pre5_tick "$m"
   lookahead_tick
-  xblock_tick "$m"; budget_tick "$m"; notes_tick "$m"; cadence_tick "$m" "$go"
+  xblock_tick "$m"; budget_tick "$m"; cadence_tick "$m" "$go"
   ph=$(step_get "$m" phase)
   case $ph in
     needs-you) plan_retry "$m" ;;

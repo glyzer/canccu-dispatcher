@@ -23,6 +23,10 @@ Every release of canccu-dispatcher, newest first. The version is in `VERSION`;
 
 - The context pack and its keys `CONTEXT_PACK_MODEL` and `BUDGET_PACK` (#567,
   [upgrading](docs/upgrading.md#11--12)).
+- The step notes store (`steps/<m>.notes`) and every place that listed it: the digest, the
+  checkpoint summary, `canccu-status`, the snapshot (`steps[].notes` is now empty), the idle line
+  and the intake prompt. `Follow-up:` and `Roadmap note:` lines stay on the PR; files already on
+  disk are left (#572).
 - The review brake's automatic triggers and `REVIEW_BRAKE` (#571). A red review set writes a
   `review-set-red` feed line; a brake that is on stays on until released.
 

@@ -41,8 +41,7 @@ idle_waiting() {
   n=$(jqr '[.[] | select(any(.labels[]; .name == "follow-up"))] | length' <<<"${ISSUES:-[]}")
   for f in $(step_ids); do p=$(step_get "$f" polish)$'\n'$p; done
   p=$(grep -m1 . <<<"$p")
-  f=$(cat "$CANCCU_HOME"/steps/*.notes 2>/dev/null | grep -c .)
-  echo "${n:-0} follow-up open, $f notes${p:+, the last polish list #$p}"
+  echo "${n:-0} follow-up open${p:+, the last polish list #$p}"
 }
 
 # queue_low: a step's wave runs and no ready work is left behind it: a line, not a stop

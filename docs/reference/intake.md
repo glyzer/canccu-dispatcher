@@ -4,7 +4,7 @@
 With `INTAKE=on` (the default is `off`: only `canccu-dispatcher intake` starts a run), when a step's wave runs and nothing is ready behind it (the `queue-low` line, [`leader.md`](leader.md)),
 the dispatcher starts one **intake run** for that step, at most once per wave. A current step in phase `idle` is due too when a wave has run (its packages are merged or only wait for an accept; none runs, as `WAVE_ROLLING` sets a step idle while packages run) and nothing is ready. It is a fresh,
 read-only, untrusted session (`INTAKE_MODEL`, default `opus`; `BUDGET_INTAKE`; window `intake#<m>`)
-that reads the owner's open follow-up issues, the step's notes, the wave's findings and
+that reads the owner's open follow-up issues, the wave's findings and
 `docs/plan/`, and ends with one JSON result. Only the dispatcher writes to GitHub.
 Its prompt lists the step's open issues (follow-ups aside) as already filed, not to be drafted
 again (titles and the list are cut to fit one argument; a cut list tells the run how to read the
