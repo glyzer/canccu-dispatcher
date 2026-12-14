@@ -41,7 +41,7 @@ running_list() {
 }
 
 digest() {
-  local t h f merges answered awaiting ny ci running m active=0 steps notes pace costs
+  local t h f merges answered awaiting ny ci running m active=0 steps pace costs
   [ "${DIGEST:-off}" = on ] || return 0
   t=$(date -u -d "@$(now)" +%F); h=$(date -u -d "@$(now)" +%-H)
   (( h >= DIGEST_HOUR_UTC )) || return 0
