@@ -495,7 +495,7 @@ ok "… and the idle line's id goes" eq "$(st 5 idle_ev)" ""
 env_new feed-closed-pr
 pr 50 5 "$HA" green needs-you | prs
 lib eval 'ISSUES="[]"; PRS=$(cat "$FAKE/prs.json"); feed_tick'
-ok "feed_tick opens no pr line for a closed issue's PR" eq "$(grep -cP '\tpr-needs-you\t' "$(EV)" 2>/dev/null)" 0
+ok "feed_tick opens no pr line for a closed issue's PR" eq "$(lines)" 0
 
 echo "canccu-feed tests: $npass passed, $nfail failed"
 (( nfail == 0 ))

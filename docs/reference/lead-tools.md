@@ -43,7 +43,8 @@ read from its start.
 
 Each item prints at most once per 3 hours: `<project home>/stall.seen` holds its key (`pr-<n>`,
 `ci-<id>`, `log-<step>`) and when it last printed. The thresholds are fixed. A `gh` error skips
-that kind; the others still print. With `LEADER=on` the pass runs the same check every 10 minutes
+that kind; the others still print. A PR gets no line when its unit is acknowledged
+([`leader.md`](leader.md#acknowledging-a-unit)) or the issues it belongs to are closed. With `LEADER=on` the pass runs the same check every 10 minutes
 and writes each item as a leader feed line of kind `stall`, keeping its own record in
 `stall.fed`: a person's `stall` or `watch` still prints what the leader was told.
 

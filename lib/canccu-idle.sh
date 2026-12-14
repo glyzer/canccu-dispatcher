@@ -80,8 +80,8 @@ ready_why() {
 # ready_stall <now> <min>: ready work no run was started for. Its own clock: a pause or back-off
 # explains the other lines, but here it is the reason to give.
 ready_stall() {
-  local t=$1 min=$2 list from shown text
-  list=$(ready_left | sort -n)
+  local t=$1 min=$2 list from shown text n
+  list=$(for n in $(ready_left | sort -n); do unit_acked "$(unit_of_issue "$n")" || echo "$n"; done)
   if [ -n "$(live_runs)" ]; then feed_settle ready-stall "work started"; idle_put ready_since=; return 0; fi
   if [ -z "$list" ]; then feed_settle ready-stall "no ready work left"; idle_put ready_since=; return 0; fi
   from=$(idle_get ready_since); [ -n "$from" ] || { from=$t; idle_put ready_since="$t"; }

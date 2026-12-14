@@ -97,7 +97,9 @@ feed_tick() {
   [[ ${PRS:-} == *needs-you* ]] && for pr in $(jqr '.[] | select(any(.labels[]?; .name == "needs-you")) | .number' <<<"$PRS"); do
     ! accept_ny_pr "$pr" || continue
     n=$(ping_pr_issue "$pr"); [ -n "$n" ] || continue
-    open+="pr-$pr "; k=$(unit_of_issue "$n")
+    k=$(unit_of_issue "$n")
+    ! unit_gone "$k" || { feed_settle "pr-$pr" "issue closed"; continue; }
+    open+="pr-$pr "
     feed_open "pr-$pr" "$(need_owner "$k" pr-needs-you)" ask pr-needs-you "$k" "$pr" "$(pr_url "$pr")" "PR #$pr needs-you"
   done
   [ -e "$(feed_open_file)" ] && for k in $(feed_open_keys pr-); do [[ $open == *" $k "* ]] || feed_settle "$k" "no needs-you"; done
@@ -112,13 +114,16 @@ feed_tick() {
 # one wait only. Checked every 10 minutes as watch does, with its own record of what it reported:
 # a person's watch or stall still prints the same stall.
 feed_stalls() {
-  local at l
+  local at l id
   (( ${CANCCU_DRY:-0} )) && return 0
   at=$(kv_get "$(feed_open_file)" feed stall_at); [[ $at =~ ^[0-9]+$ ]] || at=0
   (( $(now) - at >= 600 )) || return 0
   kv_set "$(feed_open_file)" feed "stall_at=$(now)"
   while IFS= read -r l; do
-    [ -n "$l" ] && feed leader info stall - - - "${l#stall: }" >/dev/null
+    [ -n "$l" ] || continue
+    id=$(feed leader info stall - - - "${l#stall: }")
+    # a PR's line is kept by key, so closed_settle_tick can settle it
+    [[ -z $id || ! $l =~ ^"stall: PR #"([0-9]+) ]] || kv_set "$(feed_open_file)" feed "stall-pr-${BASH_REMATCH[1]}=$id"
   done < <(STALL_SEEN=$CANCCU_HOME/stall.fed lead_stall)
   return 0
 }
@@ -143,6 +148,7 @@ feed_handover() {
   local k id nid ack at pr t o
   ack=$(feed_ack)
   for k in $(managed); do
+    ! unit_acked "$k" || continue
     pr=$(st_get "$k" pr)
     id=$(st_get "$k" idle_ev)
     if [[ $id =~ ^[0-9]+$ ]] && (( id > ack )); then
@@ -180,6 +186,7 @@ feed_idle() {
   live=" $(live_runs | cut -d' ' -f1 | tr '\n' ' ') "
   for k; do
     [ -z "$(st_get "$k" idle_ev)" ] || continue
+    ! unit_acked "$k" && ! unit_gone "$k" || continue
     # waiting: blocked by another issue; stopped: by you (canccu-stop)
     ph=$(st_get "$k" phase); case $ph in ""|accept|needs-you|waiting|stopped) continue ;; esac
     pr=$(st_get "$k" pr)

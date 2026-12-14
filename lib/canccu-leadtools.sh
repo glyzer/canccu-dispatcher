@@ -25,11 +25,8 @@ stall_line() { stall_seen_ok "$1" && echo "stall: $2"; return 0; }
 # lead_stall: one line per stuck item. A gh error skips that kind: the others still print.
 lead_stall() {
   local p n id wf st min m age
-  if p=$(ghj pr list -R "$REPO" -s open -L 300 --author "$USER_LOGIN" --json number,author,mergeable); then
-    # gh fills --author; the login is checked again so a mixed answer never names someone else's PR
-    for n in $(jqr --arg u "$USER_LOGIN" '.[] | select(.author.login == $u and .mergeable == "CONFLICTING") | .number' <<<"$p"); do
-      stall_line "pr-$n" "PR #$n conflicts with main (no CI runs until it merges main)"
-    done
+  if p=$(ghj pr list -R "$REPO" -s open -L 300 --author "$USER_LOGIN" --json number,author,mergeable,headRefName,closingIssuesReferences,body); then
+    stall_prs "$p"
   fi
   if p=$(ghj run list -R "$REPO" --status in_progress -L 50 --json databaseId,workflowName,startedAt); then
     while IFS=$'\t' read -r id wf st; do
@@ -48,6 +45,30 @@ lead_stall() {
     stall_line "log-$m" "dispatch.log silent for $(( age / 3600 )) h while step $(safe_title "$(step_get "$m" title)") is running"
   done
   return 0
+}
+
+# stall_prs <pr list json>: the conflicting PRs, but none the leader acknowledged and none of a
+# closed issue (#564)
+stall_prs() {
+  local n list ISSUES=${ISSUES:-[]}
+  # gh fills --author; the login is checked again so a mixed answer never names someone else's PR
+  list=$(jqr --arg u "$USER_LOGIN" '.[] | select(.author.login == $u and .mergeable == "CONFLICTING") | .number' <<<"$1")
+  [ -n "$list" ] || return 0
+  # `stall` and `watch` run no pass: they read the open issues here
+  [ "$ISSUES" != "[]" ] || ISSUES=$(ghj issue list -R "$REPO" -s open -L 300 --json number,labels) || return 0
+  for n in $list; do
+    stall_pr_quiet "$n" "$(jqr --argjson n "$n" '.[] | select(.number == $n)' <<<"$1")" ||
+      stall_line "pr-$n" "PR #$n conflicts with main (no CI runs until it merges main)"
+  done
+}
+stall_pr_quiet() {
+  local k
+  for k in $(managed); do
+    [ "$(st_get "$k" pr)" = "$1" ] || continue
+    unit_acked "$k" || unit_gone "$k"
+    return
+  done
+  pr_gone "$2"
 }
 
 # ---------------------------------------------------------------- plan

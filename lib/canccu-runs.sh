@@ -356,6 +356,7 @@ run_worker() {
     return "$rc"
   }
   st_set "$n" phase=work prev_phase= no_pr= main_merged= ny_wait=
+  ! unit_acked "$n" || ack_clear "$n"
   # from the first run on, comments are queued (queued_comments): `started` moves with every run
   [ -n "$(st_get "$n" cq_at)" ] || st_set "$n" cq_at="${prev_started:-$(now)}"
   claim_color "$n"; paint_window "$w" "$n"
