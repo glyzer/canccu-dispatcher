@@ -232,7 +232,9 @@ echo "2030-11-01T00:00:00Z 0 default high 0 defect-test" > "$CANCCU_HOME/review-
 rm -f "$FAKE/rsf-fail"; rsf
 ok "review set red: exit 1, no brake" eq "$rc $(test -e "$CANCCU_HOME/brake" && echo on)" "1 "
 ok "… and a po info line review-set-red" \
-  eq "$(cut -f3-5,9 "$CANCCU_HOME/events")" "$(printf 'po\tinfo\treview-set-red\treview set missed defect-test; the brake is manual: run canccu-dispatcher brake on to engage it')"
+  eq "$(cut -f3-5 "$CANCCU_HOME/events") $(cut -f9 "$CANCCU_HOME/events" | grep -c '^review set missed defect-test,')" "$(printf 'po\tinfo\treview-set-red') 1"
+ok "… the log names every case and the command" \
+  grep -q 'review set missed defect-test,.*; the brake is manual: run canccu-dispatcher brake on to engage it$' "$CANCCU_HOME/dispatch.log"
 env_new rs-model REVIEW_MODEL=rev-model REVIEW_MODEL_LIGHT=light-model
 rsf
 ok "review set without --model: the project's review model" eq "$(cut -d' ' -f3 "$CANCCU_HOME/review-set-baseline")" rev-model
