@@ -34,6 +34,9 @@ Every release of canccu-dispatcher, newest first. The version is in `VERSION`;
 - A known flaky check never costs a fix run (#560): when every failed check is one, the head gets a
   second whole rerun, then `needs-you`. Known: `CI_FLAKY_CHECKS` (new, default empty) matches its
   name, or it turned green on a rerun at least twice in 14 days (the new `flakes.log`).
+- A step asks (`needs-you`) on its open checkpoint, else as a feed ask, never on its epic (#568).
+  A `needs-you` an earlier release put on a current step's epic is removed once and the ask is
+  made again.
 
 ## [1.1.3] — 2026-12-13
 

@@ -21,7 +21,7 @@ issue (#278): its deep review never depends on one. A step with no state and onl
 a closed checkpoint issue is done.
 
 **Cross-step blockers.** An open work issue of the current step blocked by an open issue of a
-later step would stall it: the step's epic gets `needs-you` with one comment per pair (`step
+later step would stall it: the step's checkpoint gets `needs-you` with one comment per pair (`step
 <title> waits on #x in step <title>`), so the leader can move the issue.
 
 ## Look-ahead
@@ -169,7 +169,7 @@ review, health pass, checkpoint). Step fields: `round`, `round_phase` (`deep`, `
 What the dispatcher does not handle on its own stops the step: a done step's checkpoint
 reopened, new open work in a done step whose tag (`STEP_TAG`) is on origin, or its epic closed
 while it runs (see "New work in a done step"). Nothing of the step
-starts; its epic (else its checkpoint) gets `needs-you` and one comment with what it found. The
+starts; its checkpoint gets `needs-you` and one comment with what it found. The
 step goes on by itself once the leader sorted it out (closed or moved the issue, closed the
 checkpoint, reopened the epic).
 
@@ -181,6 +181,15 @@ the step budget) under `needs you:`.
 A finished package's issue that is open again (reopened, or left open by its merged PR) does not
 stop the step. To build it again, give it `ready` (and remove `needs-you`): the planner plans it
 in the next wave like any other issue of the step. Without `ready` it waits for you.
+
+## Where a step asks
+
+A step asks for you (a stop, an invalid plan, a failed intake run, a wait on a later step, the
+step budget) on its open checkpoint: `needs-you` and a comment. With no open checkpoint it is a
+`needs-you` feed ask for the product owner with the milestone's URL; after a plan failure it names
+`canccu-dispatcher plan --project <p> <m>`, which plans again. The epic is never labelled or
+commented for an ask: it holds the sub-issues and the plan comment. A `needs-you` an earlier
+release put on a current step's epic is removed once, and the ask is made again as above.
 
 ## Notes
 
@@ -197,7 +206,7 @@ package's review, CI, accept and merge.
 review, fix-check, answerer and health runs since the step became current. Runs without a
 reported cost (stopped at a budget, stalled or crashed) are counted apart. At the limit no new
 worker, resume or answer of the step starts (running ones finish; a fix run after a `changes`
-verdict is a resume and waits too), and the epic gets `needs-you` once (a step that has ended gets
-none). Reviews, fix-checks and
+verdict is a resume and waits too), and the checkpoint gets `needs-you` once (a step that has ended
+gets none). Reviews, fix-checks and
 merges of the step's open PRs go on, so the work already paid for is not left unreviewed. Raising
 `STEP_BUDGET` clears it on the next pass, without a restart. The fast lane is not charged.

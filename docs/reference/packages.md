@@ -68,8 +68,8 @@ depends on it now`). A planned issue whose blockers cannot be read (a `gh` error
 it is checked again next pass, never handed to the leader. Issues the plan leaves out join the
 next wave. The first invalid plan of a wave (or a final message that is not JSON) goes back to
 the planner once, with its plan and the errors (kept as `steps/<m>.plan-<w>.rejected.json`); a
-second, or none at all: the step goes to `needs-you` (its epic is labelled with the reason);
-removing the label plans again. With no epic or checkpoint to label, the product owner gets a
+second, or none at all: the step goes to `needs-you` (its checkpoint is labelled with the reason);
+removing the label plans again. With no open checkpoint to label, the product owner gets a
 feed ask (kind `needs-you`, the milestone's URL) naming `canccu-dispatcher plan --project <p> <m>`,
 which plans again ([`lead-tools.md`](lead-tools.md#plan)). The plan is shown in one comment on the epic, edited
 in place each wave, and in the snapshot and `canccu-status`.
