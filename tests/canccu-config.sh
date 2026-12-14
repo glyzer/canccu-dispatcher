@@ -11,6 +11,15 @@ defaults=$( (CANCCU_ROOT=/nonexistent; . "$root/lib/canccu-config.default"; echo
 tname=defaults
 ok "USER_LOGIN, REVIEWER_LOGIN and MODEL default to empty" eq "$defaults" "[] [] []"
 
+# ---------------------------------------------------------------- retired keys (#567)
+
+env_new retired
+echo 'CONTEXT_PACK_MODEL=cheap-model' >> "$CANCCU_HOME/config"
+dispatch --once; dispatch --once
+ok "a retired key: the dispatcher names its file and the key, once over two passes" \
+  eq "$(grep -c 'projects/web/config: CONTEXT_PACK_MODEL was removed in 1.2; delete the line (it has no effect)$' "$CANCCU_HOME/dispatch.log")" 1
+ok "… and no other retired key" not grep -q 'BUDGET_PACK was removed' "$CANCCU_HOME/dispatch.log"
+
 # ---------------------------------------------------------------- USER_LOGIN unset
 
 env_new no-user USER_LOGIN=

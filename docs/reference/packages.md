@@ -68,8 +68,8 @@ depends on it now`). A planned issue whose blockers cannot be read (a `gh` error
 it is checked again next pass, never handed to the leader. Issues the plan leaves out join the
 next wave. The first invalid plan of a wave (or a final message that is not JSON) goes back to
 the planner once, with its plan and the errors (kept as `steps/<m>.plan-<w>.rejected.json`); a
-second, or none at all: the step goes to `needs-you` (its epic is labelled with the reason);
-removing the label plans again. With no epic or checkpoint to label, the product owner gets a
+second, or none at all: the step goes to `needs-you` (its checkpoint is labelled with the reason);
+removing the label plans again. With no open checkpoint to label, the product owner gets a
 feed ask (kind `needs-you`, the milestone's URL) naming `canccu-dispatcher plan --project <p> <m>`,
 which plans again ([`lead-tools.md`](lead-tools.md#plan)). The plan is shown in one comment on the epic, edited
 in place each wave, and in the snapshot and `canccu-status`.
@@ -90,19 +90,6 @@ none of their review steps. The PR has a `Closes #<n>` line per issue, `Package:
 lines, and must close exactly the package's issues (else manual). The reviewer reads every
 linked issue and writes `Risk:` before its verdict. A package is finished when all its issues
 are closed: one line goes to `steps/<m>.packages`.
-
-### The context pack
-
-An experiment, off by default (#333). With `CONTEXT_PACK_MODEL` set, a package's first build
-starts with a short run on that model (budget `BUDGET_PACK`, `30 1 15`) in the same window and
-slot: it reads the issues, the package's plan, `AGENTS.md`, `CLAUDE.md` and the code they touch,
-and writes `.canccu/context.md` in the worktree: the files to touch and their key functions, the
-helpers and tests to reuse, the contract excerpts, the checks to run. `.canccu/` is in the
-clone's `info/exclude`, so the build never commits it. The build prompt says ``Read
-`.canccu/context.md` before exploring``. The pack has its own session and its own spend.log line,
-type `pack`. It runs once per package: a resume, a fix or a merge run never reruns it. A pack that
-fails, stops at its budget or writes no file is logged (`dispatch.log` and the run's log) and the
-build starts without it.
 
 ### Risk classes
 

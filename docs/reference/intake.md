@@ -56,7 +56,7 @@ refuses (exit 1) when more than one current step has waiting items.
 
 The follow-up issues the owner wrote and the result consumed are closed with a comment naming
 the new issues. Another author's follow-ups are input only. A run that ended without a valid
-result is the lead's (`needs-you` on the step, with the epic comment `The intake run of this step failed: <reason>`; lifting the label lets the step go on, `canccu-dispatcher intake --step <m>` tries again), and is not retried in the same wave. A later run of the step whose result is filed ends that `needs-you`.
+result is the lead's (`needs-you` on the step's checkpoint, with the comment `The intake run of this step failed: <reason>`, or a feed ask with no open checkpoint; lifting the label lets the step go on, `canccu-dispatcher intake --step <m>` tries again), and is not retried in the same wave. A later run of the step whose result is filed ends that `needs-you`.
 
 State: `intake/` under the project's home: `<m>.wave` (the wave a run started for), `<m>.ask`
 (items waiting, ids `<wave>.<item>`, kept across runs), `<m>.result` (a result not yet filed completely, filed again each pass), `<m>.read` (the last answer read), `<m>.ask.lock`, `ledger` (issues filed and follow-ups closed;

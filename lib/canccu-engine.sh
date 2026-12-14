@@ -289,7 +289,7 @@ tmux_token_blanks() { local v; for v in GH_TOKEN GITHUB_TOKEN WORKER_GH_TOKEN_FI
 tmux_env() {
   local v
   for v in PATH CANCCU_HOME CODE_ROOT WORKERS_DIR TMUX_SESSION GUARD_VMEM_KB $(compgen -v WORKER_); do
-    case $v in WORKER_RULES|WORKER_GH_TOKEN_FILE|WORKER_PACK_PROMPT) continue ;; esac
+    case $v in WORKER_RULES|WORKER_GH_TOKEN_FILE) continue ;; esac
     [ -n "${!v+x}" ] && printf '%s\0' -e "$v=${!v}"
   done
   tmux_gh_env

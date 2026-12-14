@@ -145,9 +145,10 @@ step_run_held() {
 # step_charge <K> <run key>: the run is the unit's step's (its budget)
 step_charge() { local m; m=$(step_of_unit "$1"); [ -n "$m" ] && step_key "$m" "$2"; return 0; }
 
-# step_ny_clear <m>: drop the epic's needs-you once no cause is left (plan, blockers, budget)
+# step_ny_clear <m>: drop the checkpoint's needs-you once no cause is left (plan, blockers, budget)
 step_ny_clear() {
-  local m=$1 i; i=$(step_issue "$m")
+  local m=$1 i; i=$(step_ask_issue "$m")
+  [ "$(step_get "$m" phase)" = checkpoint ] && return 0   # that label asks for the accept
   [ "$(step_get "$m" phase)" = needs-you ] || [ -n "$(step_get "$m" xblock_ny)" ] || [ -n "$(step_get "$m" budget_ny)" ] && return 0
   [ -n "$i" ] && has_label "$i" needs-you && edit_issue "$i" --remove-label needs-you
   return 0
@@ -165,7 +166,7 @@ step_ended() {
   return 1
 }
 budget_tick() {
-  local m=$1 i sp; i=$(step_issue "$m")
+  local m=$1 i sp; i=$(step_ask_issue "$m")
   if step_over_budget "$m"; then
     [ -n "$(step_get "$m" budget_ny)" ] && return 0
     step_ended "$m" && return 0
@@ -197,10 +198,10 @@ cross_step_blocks() {
     done
   done
 }
-# xblock_tick <m>: needs-you on the epic, one comment per new pair; the label goes once none is left
+# xblock_tick <m>: needs-you on the checkpoint, one comment per new pair; the label goes once none is left
 xblock_tick() {
   local m=$1 f="$CANCCU_HOME/steps/$1.xblock" pairs n x mx i
-  pairs=$(cross_step_blocks "$m"); i=$(step_issue "$m")
+  pairs=$(cross_step_blocks "$m"); i=$(step_ask_issue "$m")
   if [ -z "$pairs" ]; then
     feed_settle "step-xblock-$m" "no wait on a later step"
     [ -n "$(step_get "$m" xblock_ny)" ] && { step_set "$m" xblock_ny=; (( CANCCU_DRY )) || rm -f "$f"; step_ny_clear "$m"; }

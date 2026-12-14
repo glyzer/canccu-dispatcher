@@ -40,7 +40,7 @@ GOODP='{"schema":1,"step":12,"wave":1,"packages":[{"name":"a","issues":[101],"ri
 # fixenv <name> [config...]: the planner of wave 1 runs; ready 101 and 103 (the epic 90 unless NOEPIC)
 fixenv() {
   senv "$1" 0 "${@:2}"
-  { [ -n "${NOEPIC:-}" ] || issue 90 epic "" "3 Events"; issue 101 ready "" "3 Events"; issue 103 ready "" "3 Events"; } | issues
+  { [ -n "${NOEPIC:-}" ] || { issue 90 epic "" "3 Events"; issue 95 checkpoint "" "3 Events"; }; issue 101 ready "" "3 Events"; issue 103 ready "" "3 Events"; } | issues
   [ -z "${NOEPIC:-}" ] || echo '[]' > "$FAKE/cps.json"
   dispatch --once
 }
@@ -54,8 +54,8 @@ ok "… the errors and the fix line" \
   grep -qF 'The errors: issue #999 is unknown (not an open, unblocked ready issue of this step). Fix only these errors; change nothing else.' <<<"$fx"
 ok "… the first prompt had none of it" not grep -q 'Fix only these errors' <<<"$(grep -- '--key plan-12' "$FAKE/worker.log" | head -1)"
 planned 1 "$BADP"; dispatch --once
-ok "plan fix (#372): the fix run's plan invalid too → needs-you on the epic" \
-  eq "$(plans) $(grep -c '^issue comment 90 .*the plan of wave 1 is invalid: issue #999 is unknown' "$FAKE/gh.log") $(sed -n 's/^phase=//p' "$CANCCU_HOME/steps/12")" "2 1 needs-you"
+ok "plan fix (#372): the fix run's plan invalid too → needs-you on the checkpoint" \
+  eq "$(plans) $(grep -c '^issue comment 95 .*the plan of wave 1 is invalid: issue #999 is unknown' "$FAKE/gh.log") $(sed -n 's/^phase=//p' "$CANCCU_HOME/steps/12")" "2 1 needs-you"
 fixenv planfix-ok
 planned 1 "$BADP"; dispatch --once; planned 1 "$GOODP"; dispatch --once
 ok "plan fix (#372): the fix run's plan valid → the wave runs" \
@@ -73,7 +73,7 @@ ny=$(awk -F '\t' '$5 == "needs-you"' "$CANCCU_HOME/events")
 ok "no epic (#372): the step's needs-you is a feed ask for the product owner" \
   eq "$(cut -f3,4,5,8 <<<"$ny")" "po	ask	needs-you	https://github.com/example-org/web/milestone/12"
 ok "… its text names the reason and the command" \
-  grep -qE '^step 3 Events: the plan of wave 1 is invalid: .*; no epic or checkpoint to answer on: run canccu-dispatcher plan --project web 12 to plan again$' <<<"$(cut -f9 <<<"$ny")"
+  grep -qE '^step 3 Events: the plan of wave 1 is invalid: .*; no checkpoint to answer on: run canccu-dispatcher plan --project web 12 to plan again$' <<<"$(cut -f9 <<<"$ny")"
 dispatch --once
 ok "… written once" eq "$(awk -F '\t' '$5 == "needs-you"' "$CANCCU_HOME/events" | wc -l) $(plans)" "1 2"
 # #391: a long step title is cut, not the command at the end of the text
@@ -89,7 +89,7 @@ ok "… and the text ends in the command" grep -qF 'to plan again' <<<"${long: -
 # #415: the title gives way before the reason does
 (PATH="$fb:$PATH"; . "$root/lib/canccu-common.sh"; step_title() { printf 'V%.0s' {1..150}; }; step_ny_ask 57 "the plan of wave 1 is invalid: unknown issue #4711") >/dev/null 2>&1
 long=$(awk -F '\t' '$5 == "needs-you" && $9 ~ /^step VVV/ { print $9 }' "$CANCCU_HOME/events")
-ok "step_ny_ask (#415): a long title leaves the reason and its issue number" grep -qF ': the plan of wave 1 is invalid: unknown issue #4711; no epic' <<<"$long"
+ok "step_ny_ask (#415): a long title leaves the reason and its issue number" grep -qF ': the plan of wave 1 is invalid: unknown issue #4711; no checkpoint' <<<"$long"
 ok "… and the command, within 200 bytes" eq "$(LC_ALL=C; echo $(( ${#long} <= 200 )))${long: -13}" "1to plan again"
 
 out=$(PATH="$fb:$PATH" "$root/bin/canccu-dispatcher" plan --project web 12 2>&1); rc=$?

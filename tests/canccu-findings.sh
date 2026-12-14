@@ -29,6 +29,9 @@ env_new parsers
 
 ok "blocking_of: the findings without the Non-blocking section" eq "$(lib blocking_of "$BLOCK"$'\n\n'"$NB"$'\n\nReview verdict: changes x')" "$BLOCK"$'\n\nReview verdict: changes x'
 ok "nonblocking_of: the section's items" eq "$(lib nonblocking_of "$BLOCK"$'\n\n'"$NB"$'\n\nReview verdict: changes x')" "${NB#Non-blocking:$'\n'}"
+reg=$'- [regression] src/r.sh:4 — the list is empty now\n   Evidence: main prints every row, the PR none'
+body=$'Blocking:\nnone\nNon-blocking:\n'"$reg"$'\n- [docs] docs/a.md:2 — a typo\nPre-existing:\nnone\nFindings: 0 blocking, 2 non-blocking, 0 pre-existing\nReview verdict: pass x'
+ok "… a [regression] with Evidence: blocks: it does not go to the follow-up (#566)" eq "$(lib nonblocking_of "$body")" "- [docs] docs/a.md:2 — a typo"
 ok "… a heading (**Non-blocking:**) and items on its line count" eq "$(lib nonblocking_of $'**Non-blocking:** src/c.sh:1 a nit\n\nMaintainer accept: none')" "src/c.sh:1 a nit"
 ok "… none is nothing" eq "$(lib nonblocking_of $'Non-blocking: none.\n\nReview verdict: pass x')" ""
 ok "… no section is nothing" eq "$(lib nonblocking_of "$BLOCK")" ""

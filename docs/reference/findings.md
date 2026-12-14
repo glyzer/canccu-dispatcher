@@ -27,9 +27,14 @@ Review verdict: <pass|changes> <sha>
 - **Classes.** Blocking: `correctness`, `security`, `criterion` (an acceptance criterion not met),
   `contract` (a fixed name, default, text or format not used as written), `data-loss` (data lost
   that the issue does not ask to remove), `test` (a behaviour change without a test that failed
-  before it). Never blocking: `style`, `docs`, `simplify`, `test-gap`, `other`; a class not in
+  before it), `regression` (behaviour that works on main breaks with this PR; its `Evidence:` line
+  names what main does and what the PR does). Never blocking: `style`, `docs`, `simplify`, `test-gap`, `other`; a class not in
   either list counts as no class. A behaviour an acceptance criterion asks for is no finding; a
   choice under `Decisions made:` blocks only with a written rule it breaks, quoted.
+- **A regression blocks wherever it is listed:** a `[regression]` with an `Evidence:` line under
+  `Non-blocking:` blocks too, goes to the fix round instead of the follow-up ticket, and counts in
+  `<b>`, not `<n>`. It is never demoted as unchanged since the pass or outside the diff; a settled
+  one does not block. Under `Pre-existing:` it does not block (the base has the bug).
 - **A `Criteria:` block** (a full review with an acceptance checklist, #330) comes before
   `Blocking:` and is never read as findings; a `pass` that leaves an item not met or unanswered
   gets a `[criterion]` blocking item per such item from the dispatcher and becomes `changes`

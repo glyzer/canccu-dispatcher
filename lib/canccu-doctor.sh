@@ -75,10 +75,12 @@ _doc_token() {
 }
 
 # _doc_project: the project loaded by canccu-common.sh (in a subshell). Prints its problems, and
-# "@token <file>" for the token check that runs once per file.
+# "@token <file>" for the token check that runs once per file, and "@retired <line>" for the
+# retired keys, printed once however many projects read the file.
 _doc_project() {
   local l held=0 f at age sz
   echo "@token ${REVIEWER_TOKEN_FILE:-}"
+  canccu_retired_lines | sed 's/^/@retired /'
   login_problem
   [ -n "$REVIEWER_LOGIN" ] || echo "REVIEWER_LOGIN is not set (the reviewer bot's login, in $(login_where)): no reviews"
   git -C "$CLONE" rev-parse --git-dir >/dev/null 2>&1 ||
@@ -154,9 +156,9 @@ _doc_room() {
 }
 
 # canccu_doctor <tree> <project or empty> <prefix>: every problem, one per line; fails when there
-# is one
+# is one. Warnings (the retired keys) are printed too and never fail it.
 canccu_doctor() {
-  local here=$1 only=$2 out="" hp p res tokens="" t
+  local here=$1 only=$2 out="" hp p res tokens="" warns="" t
   out+=$(canccu_check_deps | sed 's/^  //')$'\n'
   out+=$(_doc_install "$3")$'\n'
   out+=$(_doc_room)$'\n'
@@ -177,7 +179,8 @@ canccu_doctor() {
                [ -z "$only" ] || _doc_repo "$here" ) 2>/dev/null ) ||
         res=$( ( set --; CANCCU_PROJECT=$p; . "$here/lib/canccu-common.sh" ) 2>&1 >/dev/null | sed 's/^canccu-dispatcher: //' | head -n1)
       tokens+=$(grep '^@token ' <<<"$res" | cut -d' ' -f2-)$'\n'
-      out+=$(grep -v '^@token ' <<<"$res" | grep . | sed "s/^/project $p: /")$'\n'
+      warns+=$(grep '^@retired ' <<<"$res" | cut -d' ' -f2-)$'\n'
+      out+=$(grep -vE '^@(token|retired) ' <<<"$res" | grep . | sed "s/^/project $p: /")$'\n'
     done
     # no project: the token and the logins the global config sets
     if [ -z "$(canccu_profiles)" ]; then
@@ -187,13 +190,18 @@ canccu_doctor() {
                [ -f "$CANCCU_ROOT/config" ] && . "$CANCCU_ROOT/config"
                [ -n "$USER_LOGIN" ] || echo "USER_LOGIN is not set in $(canccu_tilde "$CANCCU_ROOT")/config"
                [ -n "$REVIEWER_LOGIN" ] || echo "REVIEWER_LOGIN is not set in $(canccu_tilde "$CANCCU_ROOT")/config"
-               echo "@token $REVIEWER_TOKEN_FILE" ) 2>/dev/null )
+               echo "@token $REVIEWER_TOKEN_FILE"
+               . "$here/lib/canccu-config.sh"
+               _canccu_hpf=$([ -z "$hp" ] || canccu_host_conf "$hp") CANCCU_HOME=/dev/null
+               canccu_retired_lines | sed 's/^/@retired /' ) 2>/dev/null )
       tokens+=$(grep '^@token ' <<<"$res" | cut -d' ' -f2-)$'\n'
-      out+=$(grep -v '^@token ' <<<"$res")$'\n'
+      warns+=$(grep '^@retired ' <<<"$res" | cut -d' ' -f2-)$'\n'
+      out+=$(grep -vE '^@(token|retired) ' <<<"$res")$'\n'
     fi
   fi
   while IFS= read -r t; do [ -n "$t" ] && out+=$(_doc_token "$t")$'\n'; done < <(sort -u <<<"$tokens")
   out=$(grep . <<<"$out")
+  grep . <<<"$warns" | sort -u
   if [ -z "$out" ]; then echo "no problems found"; return 0; fi
   printf '%s\n' "$out"; return 1
 }
