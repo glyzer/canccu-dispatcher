@@ -58,6 +58,26 @@ owed_round() {
   log "#$n PR #$pr: the user's $4 on the review's changes; the worker fixes the findings of ${rsha:0:7}, then a fix-check"
 }
 
+# queued_round <n> [accept]: at the end of a run that would stop with a question or unfinished work,
+# or wait for the accept: a comment queued meanwhile starts a needs-work round instead, while a fix
+# run is left. It counts in no budget, like every round the user asks for. 1 when it did not start:
+# the caller goes on as before.
+queued_round() {
+  local n=$1 refused=${2:-} pr c
+  pr=$(st_get "$n" pr); [ -n "$pr" ] || pr=$(pr_for "$n")
+  [ -n "$pr" ] && pr_is_open "$pr" && fix_left "$n" "$pr" || return 1
+  c=$(queued_comments "$n" "$pr") && [ -n "$c" ] && may_start "$n" || return 1
+  # as for a needs-work: what asked for the product owner is read before new_cycle clears it
+  { has_label "$n" awaiting-accept || [ -n "$(st_get "$n" review_maccept)" ] ||
+    [ "$(st_get "$n" review_risk)" = high ]; } && refused=1
+  # resume adds the comments themselves
+  LEAD_MODEL=$(model_line "$c") resume "$n" "The user commented on PR #$pr or its issue while your last run was alive, so this is a needs-work round. Address the comments, rerun the checks, push once and stop: the dispatcher watches CI." needs-work || return 1
+  full_review_asked "$c" || history_answer "$pr"
+  new_cycle "$n"
+  { [ -n "$refused" ] || full_review_asked "$c"; } && st_set "$n" review_asked=1
+  log "#$n PR #$pr: a comment posted during the run; a needs-work round instead of waiting"
+}
+
 # resume_waiting <K>: a worker stopped blocked: it goes on once every blocker its issues name is
 # closed; with none named only the user can tell, so their comment resumes it (needs-you). The old
 # `blocked` label still holds.

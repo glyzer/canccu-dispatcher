@@ -30,6 +30,11 @@ Every release of canccu-dispatcher, newest first. The version is in `VERSION`;
 
 - `INTAKE` is `off` by default: intake no longer runs by itself. `INTAKE=on` keeps it (#569).
 - The daily digest is off by default. `DIGEST=on` keeps it (#570).
+- A comment you post while a run is alive is no longer dropped with a "post it again": the unit's
+  next run gets it, and where the unit would stop with a question or unfinished work, or wait for
+  your accept, a needs-work round starts instead while a fix run is left (#562). It is round text
+  only, never an accept, a plan's OK or a verdict. A run holds your login, so its own comments are
+  taken this way too. The `live-comment` feed kind is gone.
 - Before the `PR is still a draft` needs-you, the PR is read live: one the worker marked ready since
   the pass started goes on at once, and one still a draft less than 120 s after its run ended waits
   a pass (#563).
