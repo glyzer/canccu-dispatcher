@@ -52,20 +52,27 @@ claim_parse() {
   CLAIM_AT=$(iso_epoch "$at")
   return 0
 }
-declare -gA _claim_stray   # stray labels this process has logged, for claim_list without warn_once
+# the stray labels logged without warn_once: within one shell only (a $(...) caller starts over),
+# which is enough for canccu-init's one call per process
+declare -gA _claim_stray
 
 # claim_list <repo> <login>: the open claim issues as [{number, body}]: the login's own with the
 # title and the marker; one with the old label (read for one release) that carries the marker or the
 # claim title, as a stray label must not hand a person's issue body to the claim parser (it is logged
 # and ignored); and, since the search lags a new issue, the one this host saw last
 claim_list() {
-  local j s c ig own='select((.author.login // "") == $u and .title == $t and (.body // "" | contains($m)))'
+  local j s c ig m own='select((.author.login // "") == $u and .title == $t and (.body // "" | contains($m)))'
   j=$(ghj issue list -R "$1" -s open -l "$CLAIM_LABEL" -L 20 --json number,title,body) || return 1
   ig=$(_claim_jq -r --arg t "$CLAIM_TITLE" --arg m "$CLAIM_MARK" '.[] | select(.title != $t and (.body // "" | contains($m) | not)) | .number' <<<"$j") || return 1
   if [ -n "$ig" ]; then
     while read -r c; do
       if declare -F warn_once >/dev/null; then warn_once "claim-stray-$c" "claim: #$c has $CLAIM_LABEL but is not a claim; ignored" >/dev/null
-      elif [ -z "${_claim_stray[$c]:-}" ]; then _claim_stray[$c]=1; log "claim: #$c has $CLAIM_LABEL but is not a claim; ignored"; fi
+      elif [ -z "${_claim_stray[$c]:-}" ]; then
+        # never stdout: callers read the JSON from it. claim_warning names another descriptor, as
+        # it silences this one's stderr
+        _claim_stray[$c]=1 m="claim: #$c has $CLAIM_LABEL but is not a claim; ignored"
+        if declare -F log >/dev/null; then log "$m" >&"${_claim_stray_fd:-2}"; else echo "$m" >&"${_claim_stray_fd:-2}"; fi
+      fi
     done <<<"$ig"
   fi
   j=$(_claim_jq -c --arg t "$CLAIM_TITLE" --arg m "$CLAIM_MARK" '[.[] | select(.title == $t or (.body // "" | contains($m))) | {number, body}]' <<<"$j") || return 1
@@ -246,8 +253,9 @@ claim_text() {
 # claim_warning <repo> <login>: canccu-init's warning for a repo another host holds a fresh claim on;
 # nothing otherwise, a gh error included (init never refuses for it)
 claim_warning() {
-  local j id
-  j=$(claim_list "$1" "${2:-}" 2>/dev/null) || return 0
+  local j id _claim_stray_fd=3
+  # 3 is the caller's stderr: the stray line passes, a gh error's noise does not
+  { j=$(claim_list "$1" "${2:-}" 2>/dev/null) || return 0; } 3>&2
   claim_parse "$j" && [ -n "$CLAIM_ISSUE" ] || return 0
   { read -r id < "$CANCCU_ROOT/host-id"; } 2>/dev/null
   [ "$CLAIM_HOST" = "${id:-}" ] && return 0

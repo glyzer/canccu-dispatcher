@@ -149,15 +149,25 @@ dispatch --once
 ok "claim: a lower issue with the label but no marker or claim title is ignored, and logged" \
   eq "$(dlog 'claim: #7 has dispatcher-claim but is not a claim; ignored') $(grep -E '^(issue|state)=' "$CANCCU_HOME/claim" | tr '\n' ' ')" "1 issue=99 state=ours "
 
-# without canccu-runs.sh (no warn_once) the stray label is still logged
+# without canccu-runs.sh (no warn_once) the stray label is still logged, on stderr: both callers
+# read claim_list through $(...), so a line on stdout would be part of their JSON
 env_new claim-stray-nowarn
-lib eval '. "$root/lib/canccu-claim.sh"; unset -f warn_once; log() { echo "LOG $*"; }
-  ghj() { echo "[{\"number\":7,\"title\":\"Notes\",\"body\":\"x\"}]"; }; claim_list example-org/web octo' > "$E/nowarn"
-ok "claim: the stray label is logged without canccu-runs.sh" grep -qF 'LOG claim: #7 has dispatcher-claim but is not a claim; ignored' "$E/nowarn"
-lib eval '. "$root/lib/canccu-claim.sh"; unset -f warn_once; log() { echo "LOG $*"; }
-  ghj() { echo "[{\"number\":7,\"title\":\"Notes\",\"body\":\"x\"}]"; }
-  claim_list example-org/web octo; claim_list example-org/web octo' > "$E/twice"
-ok "… once per issue and process (#529)" eq "$(grep -o 'LOG claim: #7' "$E/twice" | grep -c .)" 1
+stray='claim: #7 has dispatcher-claim but is not a claim; ignored'
+# the stubs: a gh that lists one stray issue, a log that writes to stdout as the real one does
+stubs='. "$root/lib/canccu-claim.sh"; unset -f warn_once log; log() { echo "LOG $*"; }
+  ghj() { echo "[{\"number\":7,\"title\":\"Notes\",\"body\":\"x\"}]"; }'
+lib eval "$stubs"'; j=$(claim_list example-org/web octo 2>"$E/err"); printf %s "$j" > "$E/json"'
+ok "claim: without warn_once, what a caller reads from claim_list is valid JSON" jq -e . "$E/json"
+ok "… and the stray label is logged on stderr, without canccu-runs.sh" grep -qxF "LOG $stray" "$E/err"
+lib eval "$stubs"'; unset -f log; j=$(claim_list example-org/web octo 2>"$E/err"); printf %s "$j" > "$E/json"'
+ok "claim: without log too, the JSON is valid and the line is on stderr" \
+  eq "$(jq -c . "$E/json") $(cat "$E/err")" "[] $stray"
+lib eval "$stubs"'; { claim_list example-org/web octo; claim_list example-org/web octo; } >/dev/null 2>"$E/err"'
+ok "… once per issue and shell (#529)" eq "$(grep -cF "$stray" "$E/err")" 1
+# claim_warning silences claim_list's stderr (a gh error), but not the stray line
+lib eval "$stubs"'; unset -f log; ghj() { echo noise >&2; echo "[{\"number\":7,\"title\":\"Notes\",\"body\":\"x\"}]"; }
+  claim_warning example-org/web octo > "$E/out" 2>"$E/err"'
+ok "claim_warning: the stray line reaches stderr, gh's own noise does not" eq "$(cat "$E/out" "$E/err")" "$stray"
 
 env_new claim-takeover-ours
 dispatch --take-over
@@ -227,7 +237,10 @@ penv claim-init
 echo '[]' > "$FAKE/search.json"; route 'issue list *--search*' search.json
 json repoview.json '{"defaultBranchRef": {"name": "main"}}'; route 'repo view example-org/web*' repoview.json
 claim_json "$HOST_OTHER" "lab-2" "$(at -5)"
+jq '. + [{number: 7, title: "Notes", body: "x"}]' "$FAKE/claim.json" > "$FAKE/c2" && mv "$FAKE/c2" "$FAKE/claim.json"
 PATH="$fb:$PATH" "$root/bin/canccu-init" web example-org/web > "$E/out" 2>&1; rc=$?
+ok "canccu-init: a stray-labelled issue is said to be ignored, once" \
+  eq "$(grep -cxF 'claim: #7 has dispatcher-claim but is not a claim; ignored' "$E/out")" 1
 ok "canccu-init: a repo another host claims: a warning first" grep -qF "warning: example-org/web is claimed by host lab-2 ($HOST_OTHER)" "$E/out"
 ok "… the project is still added" eq "$rc $([ -f "$CANCCU_ROOT/projects/web/config" ] && echo added)" "0 added"
 penv claim-init-free
