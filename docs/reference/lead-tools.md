@@ -1,11 +1,12 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 # The leader's toolkit
 
-Part of the reference; the index is [`README.md`](README.md). Four commands for the leader's
+Part of the reference; the index is [`README.md`](README.md). Commands for the leader's
 session ([`leader.md`](leader.md)) and the person beside it: one waits for what a person at a
-terminal acts on, one names what is stuck, one shows the pace, one frees a step waiting for a
-plan. The first three only read: none writes the log, the feed or GitHub; `plan` writes the
-step's state, one log line and the feed line that settles its ask.
+terminal acts on, one names what is stuck, one shows the pace, one acknowledges a unit, one frees
+a step waiting for a plan. The first three only read: none writes the log, the feed or GitHub;
+`ack` writes the unit's state and one log line; `plan` writes the step's state, one log line and
+the feed line that settles its ask.
 
 ## watch
 
@@ -43,7 +44,8 @@ read from its start.
 
 Each item prints at most once per 3 hours: `<project home>/stall.seen` holds its key (`pr-<n>`,
 `ci-<id>`, `log-<step>`) and when it last printed. The thresholds are fixed. A `gh` error skips
-that kind; the others still print. With `LEADER=on` the pass runs the same check every 10 minutes
+that kind; the others still print. A PR gets no line when its unit is acknowledged
+([`ack`](#ack)) or the issues it belongs to are closed. With `LEADER=on` the pass runs the same check every 10 minutes
 and writes each item as a leader feed line of kind `stall`, keeping its own record in
 `stall.fed`: a person's `stall` or `watch` still prints what the leader was told.
 
@@ -55,6 +57,24 @@ and writes each item as a leader feed line of kind `stall`, keeping its own reco
 work is left. `<why>` is the first that holds of `paused`, `backing off`, `upgrade pending`,
 `disk low`, `usage hold`, `worker cap`, `blocked` (every issue), `waiting for a wave or plan`
 (every issue is blocked, or has a milestone and no `fast` label), else `no reason found`.
+
+## ack
+
+`canccu-dispatcher ack <n> [--until <m>] [--why <text>]` says the leader knows why the unit of #n
+waits. While the acknowledgement holds:
+
+- a `needs-you` with the acknowledged reason, or of the same kind at the same stage, keeps the
+  label and writes no comment and no feed line (the log says
+  `needs-you again (acknowledged)`); another cause is raised as usual, and your comment still
+  resumes the unit;
+- the unit gets no `idle`, `ready` stall or `handover` line, and its PR no `stall` line.
+
+It ends when a new run of the unit starts, when the PR's head changes, with `ack --clear <n>`, or
+when #m of `--until` closes, which writes one `ack-ended` line. A unit is acknowledged, not a
+single reason: `wait --ack` only says which lines the leader has read.
+
+A closed issue needs no `ack`: its unit and PR get no `stall` or `idle` line, and the open ones
+settle with `issue closed`.
 
 ## plan
 

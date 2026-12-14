@@ -31,8 +31,11 @@ edit_members() { local k=$1 m; shift; for m in $(members_of "$k"); do mut gh iss
 # default needs-you) is kept as ny_kind for the status snapshot, the stage it parked at (work, ci,
 # no-checks, …; default: from its phase, pkg_stage) as ny_stage. ny_wait goes: check_pr sets
 # it again after a park that only waits on CI (ci_unpark).
+# unit_acked <K>: the leader acknowledged it (canccu-dispatcher ack)
+unit_acked() { [ -n "$(st_get "$1" ack_at)" ]; }
+
 needs_you() {
-  local n=$1 reason=$2 msg=${3:-} body stg=${5:-}
+  local n=$1 reason=$2 msg=${3:-} body stg=${5:-} FEED_QUIET=${FEED_QUIET:-0}
   # where it parked (the monitor's inbox shows it): the caller's stage (check_pr knows why it
   # stopped), else the pipeline step before needs-you
   [ -z "$stg" ] && [ -n "$(st_get "$n" phase)" ] && stg=$(pkg_stage "$n" 2>/dev/null)
@@ -41,12 +44,15 @@ needs_you() {
   # (queued_round is the dispatcher's; canccu-ship starts no runs)
   { [ "${4:-}" = question ] || [ "${4:-}/$stg" = /work ]; } && declare -F queued_round >/dev/null &&
     queued_round "$n" && return 0
+  # the cause the leader acknowledged: the label and the phase, no comment and no feed line
+  local again=""
+  ! ack_covers "$n" "$reason" "${4:-}" "$stg" || again=1 FEED_QUIET=1
   body="**Needs you** (canccu-dispatch): $reason"
   [ -n "$msg" ] && body+=$'\n\n'"$(quote 1500 "$msg")"
   edit_issue "$n" --add-label needs-you
-  comment_issue "$n" "$body"
+  [ -n "$again" ] || comment_issue "$n" "$body"
   st_set "$n" phase=needs-you ny_at="$(now)" reason="$(oneline 200 "$reason")" ny_kind="${4:-}" ny_stage="$stg" ny_wait= ci_wait_at=
-  log "#$n needs-you: $reason$(its_url "$(issue_url "$n")")"
+  log "#$n needs-you${again:+ again (acknowledged)}: $reason$(its_url "$(issue_url "$n")")"
 }
 
 # resume <n> <message> [kind]: the issue's worker follows up with the message. The kind (answer,

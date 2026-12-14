@@ -87,6 +87,7 @@ Every event has one class:
 | `step-reopened` | `info` | `-` | a done step with new ready work was reopened (not pushed) |
 | `part-merged` | `info` | `-` | a merged part PR (`Part <n> of #<issue>` with `Refs`) queued its issue again |
 | `merged` | `info` | `leader` with `LEADER=on`, else `po` | a unit's PR merged, by any route: `#<n> merged: PR #<pr> (<how>): <title>` |
+| `ack-ended` | `info` | `leader` with `LEADER=on`, else `po` | an `ack --until <m>` ended because #m closed: `#<n>: #<m> closed; your ack on #<n> ended` |
 | `closed` | `info` | `-` | see Settling below |
 
 - **No repeats:** one line per unit for each change of state. "Still waiting" writes nothing.

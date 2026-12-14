@@ -176,6 +176,7 @@ turn an hour, not one per Bash time limit.
 | `question` | The answerer escalated a worker's question | Answer it on the issue if it is yours |
 | `needs-you`, `pr-needs-you` | A unit, or our PR, needs a person | Read the latest comments; comment to resume, or fix it |
 | `run-ended` | A run ended with no PR, by a crash or a budget | Read the run's report; comment to resume, or reword the issue |
+| `ack-ended` | An `ack --until <m>` ended: #m closed | Look at the unit again; [`ack`](lead-tools.md#ack) it anew if it still waits |
 | `checkpoint` | A step waits for `accepted` | Read the summary; the product owner decides |
 | `idle` | A unit no rule moved for `IDLE_ALARM_MIN` minutes with nothing running; unit `-`: nothing ran, no one asked, or [ready work](lead-tools.md#ready-stall) | `canccu-status` and the log: why it sits; `canccu-run`, or a comment |
 | `queue-empty` | Nothing runs, is ready or waits on anyone for `IDLE_ALARM_MIN` minutes; or (`queue low`) a step's wave has nothing ready behind it (with `INTAKE=on` an intake run starts then, [`intake.md`](intake.md)). Once per spell, closed when work starts. `canccu-status` shows `idle since <time>: <reason>` | Triage what the line names (follow-ups, notes, the polish list) and label work `ready` |
