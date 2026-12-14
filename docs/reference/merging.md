@@ -175,12 +175,17 @@ its record, arms nothing, and says `` <head> has no review pass yet; checked (re
 first, and the accept carries over once it passes ``; that head's pass merges it.
 
 A comment by `USER_LOGIN` posted while a run of the unit was alive (from the run's start to its
-end: the state's `started` for the live run, the spend log's end and `secs` for finished ones) is
-never your answer: the run holds the same login. It is logged once (`a comment by <login> at
-<time> was posted while a run was alive; not taken as the product owner's answer`) and left out
-of every answer, needs-work and a plan's OK the dispatcher hands a worker. Once per such comment, the lead
-issue gets a comment asking you to post it again once the run ends, and the feed an ask of kind
-`live-comment`, settled by a later comment that is taken.
+end: the state's `started` for the live run, the spend log's end and `secs` for finished ones)
+could be the run's own: it holds the same login. It is queued, and is **round text only**: never
+an accept, a plan's OK, a verdict line or a label change. Once that run has ended:
+
+- the next follow-up run of the unit gets it, as `Comments the user posted while your last run was
+  alive`, cut to 6000 characters. The unit's `cq_at` moves then, so it is sent once;
+- where the unit would stop with a question or with unfinished work (`needs-you`), or wait for the
+  accept, and it has a PR and a fix run left (`FIX_ATTEMPTS`), a needs-work round starts instead.
+  The round counts in no fix budget. With none left, or when it cannot start, the unit stops or
+  waits as before and the comment stays queued. A plan waiting for its OK is never turned into a
+  round.
 
 ## The wave accept
 

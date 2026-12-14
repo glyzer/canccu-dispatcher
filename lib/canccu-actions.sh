@@ -37,6 +37,10 @@ needs_you() {
   # stopped), else the pipeline step before needs-you
   [ -z "$stg" ] && [ -n "$(st_get "$n" phase)" ] && stg=$(pkg_stage "$n" 2>/dev/null)
   case $stg in needs-you) stg=$(st_get "$n" ny_stage) ;; accept|merging) stg=merge ;; esac
+  # a comment the user posted during the run may answer this: a round instead of the stop
+  # (queued_round is the dispatcher's; canccu-ship starts no runs)
+  { [ "${4:-}" = question ] || [ "${4:-}/$stg" = /work ]; } && declare -F queued_round >/dev/null &&
+    queued_round "$n" && return 0
   body="**Needs you** (canccu-dispatch): $reason"
   [ -n "$msg" ] && body+=$'\n\n'"$(quote 1500 "$msg")"
   edit_issue "$n" --add-label needs-you
@@ -53,24 +57,29 @@ needs_you() {
 # user's own model line, model_line) over all of them. A PR armed for auto-merge is disarmed first
 # (armed), and `accepted` dropped: the worker is about to change it.
 resume() {
-  local n=$1 pr msg=$2 kind=${3:-user} q how=resume fl=() model=$MODEL effort="" type budget mk; pr=$(st_get "$n" pr)
+  local n=$1 pr msg=$2 kind=${3:-user} q how=resume fl=() model=$MODEL effort="" type budget mk cq cq_at; pr=$(st_get "$n" pr)
   blocked_held "$n" "the resumed worker" && return 1
   step_run_held "$n" "the resumed worker" && return 1
   if [ -n "$pr" ] && [ "$(st_get "$n" phase)" = merging ]; then
     armed "$n" "$pr" && mut gh pr merge "$pr" -R "$REPO" --disable-auto
     pr_has_label "$pr" accepted && mut gh pr edit "$pr" -R "$REPO" --remove-label accepted
   fi
+  # what the user wrote while the last run was alive goes with this round. A gh error leaves it
+  # queued (cq_at stays) for the next one.
+  cq_at=$(now); cq=$(queued_comments "$n" "${pr:-$(pr_for "$n")}") || cq=""
+  [ -z "$cq" ] || cq=" Comments the user posted while your last run was alive (take them as part of this round): $(oneline 6000 "$cq")"
   # a run that finished with no PR (it stopped blocked, asked, or built nothing) is not resumed:
   # reloading its context costs more than it holds. A fresh session gets the whole task.
   if [ "$(st_get "$n" no_pr)" = 1 ] && [ -z "$(pr_for "$n")" ]; then
     # the answer to a question needs the question: the old session that asked it is gone
     q=""; { [ "$(st_get "$n" phase)" = answer ] || [ "$(st_get "$n" ny_kind)" = question ]; } && q=$(q_get "$n")
-    mut rm -f "$WORKERS_DIR/$REPO_NAME-$n.id"; msg="$(unit_prompt "$n")${q:+ Your earlier run stopped with this question: $(oneline 2000 "$q")} $msg"
+    mut rm -f "$WORKERS_DIR/$REPO_NAME-$n.id"; msg="$(unit_prompt "$n")${q:+ Your earlier run stopped with this question: $(oneline 2000 "$q")} $msg$cq"
     how=fresh fl=(--fresh)
   elif ! resume_on "$kind"; then
     # the rules first, then the task: only the end of the handoff may be cut. A red CI's task
     # carries its failure digest (up to 12000 characters)
-    msg="$SAFETY_BLOCK $(oneline 14000 "$msg") $(handoff "$n" "$kind")" how=fresh fl=(--fresh)
+    msg="$SAFETY_BLOCK $(oneline 14000 "$msg")$cq $(handoff "$n" "$kind")" how=fresh fl=(--fresh)
+  else msg+=$cq
   fi
   # the run type spend.log names: a fix kind is a fix, a merge a merge, the rest build. A run that
   # goes on after a cut or a crash keeps the kind of the follow-up it continues (task_file)
@@ -93,7 +102,12 @@ resume() {
   esac
   # workers never review: a resumed worker is told so as well
   MODEL=$model RUN_EFFORT=$effort run_worker "$n" "$msg Do not review your own work; run the checks only." "$budget" "$type" "${fl[@]}" || return 1
-  case $kind in limited|crash|continue) ;; *) task_keep "$n" "$kind" "$2" ;; esac
+  # the kept task holds the comments too: a crash or a limit cuts the round, not them
+  case $kind in
+    limited|crash|continue) [ -z "$cq" ] || task_keep "$n" "$mk" "$(tail -n +2 "$(task_file "$n")" 2>/dev/null)$cq" ;;
+    *) task_keep "$n" "$kind" "$2$cq" ;;
+  esac
+  [ -z "$cq" ] || st_set "$n" cq_at="$cq_at"
   has_label "$n" needs-you && edit_issue "$n" --remove-label needs-you
   if [ "$how" = fresh ]; then log "#$n resumed (fresh session, $kind): $(oneline 100 "$2")"
   else log "#$n resumed: $(oneline 100 "$2")"; fi
@@ -183,6 +197,7 @@ to_accept() {
   drop_accepted "$n" "$pr"
   # armed by someone else (a worker acting as the user): a manual PR never merges on its own
   [ "$(pr_get "$pr" '.autoMergeRequest != null')" = true ] && mut gh pr merge "$pr" -R "$REPO" --disable-auto
+  declare -F queued_round >/dev/null && queued_round "$n" accept && return 0
   st_set "$n" phase=accept accept_sha="$head" accept_at="$(now)" reason="$(oneline 200 "$reason")" accept_reason="$(oneline 200 "$reason")"
   # who saw this PR: the wave's list (visible_record) leaves out what the product owner accepted
   st_set "$n" accept_owner="$(owner_of "$n" accept)"

@@ -3,7 +3,7 @@
 # Part of lib/canccu-common.sh (sourced by it, never run): which accepts count (ACCEPT_CHANNELS),
 # canccu-ship's accept record (accepts.log), the label's accept (accepted_by_user), an accept
 # carried over merges of main (keep_accept, carry_accept),
-# and the product owner's comments, without those posted while a run of the unit was alive.
+# and the product owner's comments: those posted while a run of the unit was alive are queued.
 # docs/reference/merging.md, "The accept channels".
 
 . "${BASH_SOURCE[0]%/*}/canccu-waveaccept.sh"
@@ -142,30 +142,29 @@ carry_accept() {
   return 0
 }
 
-# unit_runs <K>: "<start> <end>" epochs of the unit's runs: each finished one from the spend log
-# (its end, minus its secs; a line without secs cannot be placed and is left out), and the live
-# one from its `started` on, with no end yet
+# unit_runs <K> [ended]: "<start> <end>" epochs of the unit's runs: each finished one from the
+# spend log (its end, minus its secs; a line without secs cannot be placed and is left out), and,
+# without `ended`, the live one from its `started` on, with no end yet
 unit_runs() {
   local s
   awk -F '\t' -v r="$REPO_NAME" -v k="$1" '$2 == r && $3 == k && $1 ~ /^[0-9]+$/ && $16 ~ /^[0-9]+$/ { print $1 - $16, $1 }' \
     "$WORKERS_DIR/spend.log" 2>/dev/null
-  if run_alive "$1"; then s=$(st_get "$1" started); [[ $s =~ ^[0-9]+$ ]] && echo "$s 99999999999"; fi
+  if [ "${2:-}" != ended ] && run_alive "$1"; then s=$(st_get "$1" started); [[ $s =~ ^[0-9]+$ ]] && echo "$s 99999999999"; fi
   return 0
 }
 
-# user_comments <n> <pr> <since epoch>: the user's comments on the issue and PR since then,
-# without the dispatcher's own (its marker), review verdicts, or the answerer's (it posts as the
-# user too). A verdict is what verdict_of reads: its last non-empty line matches VERDICT_RE; a
-# lead's quote-reply holds a verdict line too but ends in the lead's own words, and counts. A
-# comment posted while a run of the unit was alive is dropped (said once, in the log, on the lead
-# issue and in the feed): the run holds the same login and could have written it. A time jq
-# cannot read is kept.
-user_comments() {
-  local n=$1 pr=$2 since runs j t u told; since=$(iso "${3:-0}")
-  runs=$(unit_runs "$n" | jq -Rsc '[split("\n")[] | select(. != "") | split(" ") | map(tonumber)]') || return 1
+# _comments <n> <pr> <since epoch> [ended]: the user's comments on the issue and PR since then, as
+# a JSON array, oldest first, without the dispatcher's own (its marker), review verdicts, or the
+# answerer's (it posts as the user too). A verdict is what verdict_of reads: its last non-empty
+# line matches VERDICT_RE; a lead's quote-reply holds a verdict line too but ends in the lead's own
+# words, and counts. live: posted while a run of the unit (unit_runs) was alive, so the run, which
+# holds the same login, could have written it. A time jq cannot read is kept, and not live.
+_comments() {
+  local n=$1 pr=$2 since runs; since=$(iso "${3:-0}")
+  runs=$(unit_runs "$n" "${4:-}" | jq -Rsc '[split("\n")[] | select(. != "") | split(" ") | map(tonumber)]') || return 1
   # a gh error on either read fails the call (pipefail), never a silently shorter list
-  j=$({ ghj issue view "$(lead_of "$n")" -R "$REPO" --json comments || exit 1
-        if [ -n "$pr" ]; then ghj pr view "$pr" -R "$REPO" --json comments || exit 1; fi; } |
+  { ghj issue view "$(lead_of "$n")" -R "$REPO" --json comments || exit 1
+    if [ -n "$pr" ]; then ghj pr view "$pr" -R "$REPO" --json comments || exit 1; fi; } |
     jqr -s -c --arg u "$USER_LOGIN" --arg s "$since" --arg m "$CANCCU_MARK" --arg vre "$VERDICT_RE" --argjson runs "$runs" '
       [ .[].comments[] | select(.author.login == $u and .createdAt > $s
                                 and (.body | contains($m) | not)
@@ -174,27 +173,28 @@ user_comments() {
                                 and (.body | test("^[\\s*_]*(Answer|Needs the product owner):") | not)) ]
       | sort_by(.createdAt)
       | map(. + {live: ((try (.createdAt | fromdateiso8601) catch null) as $t
-                        | $t != null and any($runs[]; $t >= .[0] and $t <= .[1]))})') || return 1
-  # warn_once writes dispatch.log itself; its stdout would join the comments, and stderr is copied
-  # into dispatch.log a second time. The product owner sees their comment on GitHub and would wait
-  # for a run that never comes: the first time, the lead issue and the feed say it was not taken.
-  while IFS=$'\t' read -r t u; do
-    [ -n "$t" ] || continue
-    told=$CANCCU_HOME/.warned-live-comment-$n-$t; [ -e "$told" ] && told=1 || told=0
-    # the mark (warn_once) comes after the comment: a failed one is tried again next pass
-    if ! (( told || ${CANCCU_DRY:-0} )); then
-      comment_issue "$n" "Your comment at $t came while a run was alive under the same login and was not taken; post it again once the run ends." >/dev/null || continue
-    fi
-    warn_once "live-comment-$n-$t" "#$n: a comment by $USER_LOGIN at $t was posted while a run was alive; not taken as the product owner's answer" >/dev/null
-    (( told || ${CANCCU_DRY:-0} )) && continue
-    feed_open "live-$n-$t" po ask live-comment "$n" "${pr:--}" "$u" "#$n: your comment at $t came while a run was alive and was not taken; post it again"
-  done < <(jqr '.[] | select(.live) | [.createdAt, (.url // "")] | @tsv' <<<"$j")
-  # an ask no closed line settles stays open for ever (notify_unit_open): a comment taken after it settles it
-  t=$(jqr '[.[] | select(.live | not) | .createdAt] | max // ""' <<<"$j")
-  if [ -n "$t" ]; then
-    for u in $(feed_open_keys "live-$n-"); do [[ ${u#"live-$n-"} < "$t" ]] && feed_settle "$u" "a later comment was taken"; done
-  fi
-  jqr 'map(select(.live | not) | .body) | join("\n\n---\n\n")' <<<"$j"
+                        | $t != null and any($runs[]; $t >= .[0] and $t <= .[1]))})'
+}
+_bodies() { jqr --argjson live "$1" 'map(select(.live == $live) | .body) | join("\n\n---\n\n")'; }
+
+# user_comments <n> <pr> <since epoch>: the comments that count as the user's word (an answer, a
+# needs-work, a plan's OK): those posted while no run of the unit was alive
+user_comments() {
+  local j u
+  j=$(_comments "$1" "$2" "$3") || return 1
+  # asks written before comments were queued: no closed line would ever settle them
+  for u in $(feed_open_keys "live-$1-"); do feed_settle "$u" "comments are queued now"; done
+  _bodies false <<<"$j"
+}
+
+# queued_comments <n> <pr>: the comments posted while an ended run of the unit was alive, not yet
+# part of a round (cq_at; before the first one, the unit's `started`). Round text only: never an
+# accept, a plan's OK or a verdict.
+queued_comments() {
+  local since j
+  since=$(st_get "$1" cq_at); since=${since:-$(st_get "$1" started)}
+  j=$(_comments "$1" "$2" "$since" ended) || return 1
+  _bodies true <<<"$j"
 }
 
 # ship_reviewed <K> <pr> <head>: head is one the dispatcher let through: the head the accept was
