@@ -33,7 +33,7 @@ notify_digest_problem() {
   if [[ ${NOTIFY_DIGEST_HOUR:-} =~ ^[0-9]{1,2}$ ]] && (( 10#$NOTIFY_DIGEST_HOUR > 23 )); then
     echo "NOTIFY_DIGEST_HOUR=$NOTIFY_DIGEST_HOUR is no hour (0-23)"; return 0
   fi
-  [[ ${NOTIFY_DIGEST_HOUR:-} =~ ^[0-9]{1,2}$ ]] && notify_quiet "$((10#$NOTIFY_DIGEST_HOUR))" || return 0
+  [ "${DIGEST:-off}" = on ] && [[ ${NOTIFY_DIGEST_HOUR:-} =~ ^[0-9]{1,2}$ ]] && notify_quiet "$((10#$NOTIFY_DIGEST_HOUR))" || return 0
   echo "NOTIFY_DIGEST_HOUR=$NOTIFY_DIGEST_HOUR falls inside QUIET_HOURS=$QUIET_HOURS: the digest goes when they end"
 }
 
@@ -58,7 +58,7 @@ notify_queue_add() {
 notify_cap_line() {
   local d w; d=$(notify_day)
   [ "$(cat "$(notify_dir)/capped" 2>/dev/null)" = "$d" ] && return 0
-  if [ -n "${NOTIFY_DIGEST_HOUR:-}" ]; then w="for the digest at $(printf '%02d' "$((10#$NOTIFY_DIGEST_HOUR))"):00"; else w="until tomorrow"; fi
+  if [ "${DIGEST:-off}" = on ] && [ -n "${NOTIFY_DIGEST_HOUR:-}" ]; then w="for the digest at $(printf '%02d' "$((10#$NOTIFY_DIGEST_HOUR))"):00"; else w="until tomorrow"; fi
   # a failed try is not tried again: the items wait either way, and the digest lists them
   tg_send "canccu: the daily cap of ${NOTIFY_MAX_PER_DAY:-12} messages (NOTIFY_MAX_PER_DAY) is reached for project $CANCCU_PROJECT: the rest waits $w." - - >/dev/null ||
     log "telegram: sending the cap line failed"
@@ -158,7 +158,7 @@ notify_batch_settle() {
 # quiet hours), the digest in a topic of its own; it takes the items still queued
 notify_digest_tick() {
   local h d
-  [ -n "${NOTIFY_DIGEST_HOUR:-}" ] || return 0
+  [ "${DIGEST:-off}" = on ] && [ -n "${NOTIFY_DIGEST_HOUR:-}" ] || return 0
   h=$(notify_clock +%-H); d=$(notify_day)
   (( h >= 10#$NOTIFY_DIGEST_HOUR )) || return 0
   [ "$(cat "$(notify_dir)/digest" 2>/dev/null)" = "$d" ] && return 0

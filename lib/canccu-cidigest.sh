@@ -59,19 +59,19 @@ ci_log_digest() {
 }
 
 # ci_digest_jobs: the digest of the failing jobs named on stdin ("<name>\t<job id>\t<url>" per
-# line), each job's log read once, into DIGEST (not run in $(…)): one block per job under
+# line), each job's log read once, into CI_DIGEST_TEXT (not run in $(…)): one block per job under
 # "== <name> (<url>) ==", the job's failure lines or, where none matched, the tail of its log
 # (CI_LOG_LINES, the tail a fix run was given before the digest). The tail comes from the log
 # before the noise filter: a runner run under compose prints its failure behind a "<service>-1 |"
 # prefix, which the filter drops whole. At most CI_DIGEST_LINES lines in all, shared out among the
-# jobs, so a second job's failures are not cut by the first's. DIGEST is empty when no log could be
+# jobs, so a second job's failures are not cut by the first's. CI_DIGEST_TEXT is empty when no log could be
 # read; DIGEST_MATCHED=1 when a job's lines matched. DIGEST_INFRA is the first log line
 # CI_INFRA_PATTERN matches (a registry pull, a lost runner, a network timeout): a release-red that
 # turns green on a rerun then files no flaky check.
 ci_digest_jobs() {
   local jobs name jid url raw log d n cap per out=""
   jobs=$(awk -F'\t' '$2 != ""')
-  DIGEST="" DIGEST_MATCHED=0 DIGEST_INFRA=""
+  CI_DIGEST_TEXT="" DIGEST_MATCHED=0 DIGEST_INFRA=""
   [ -n "$jobs" ] || return 0
   cap=${CI_DIGEST_LINES:-120}; [[ $cap =~ ^[0-9]+$ ]] && (( cap >= 4 )) || cap=120
   n=$(wc -l <<<"$jobs"); per=$(( cap / n )); (( per >= 2 )) || per=2
@@ -85,7 +85,7 @@ ci_digest_jobs() {
     else d=$(grep -vx '##\[group\]' <<<"$raw" | tail -n "${CI_LOG_LINES:-60}" | tail -n $(( per - 1 ))); fi
     out+="== $name${url:+ ($url)} =="$'\n'"$d"$'\n'
   done <<<"$jobs"
-  [ -n "$out" ] && DIGEST=$(head -n "$cap" <<<"${out%$'\n'}")
+  [ -n "$out" ] && CI_DIGEST_TEXT=$(head -n "$cap" <<<"${out%$'\n'}")
   return 0
 }
 
@@ -129,16 +129,16 @@ ci_digest() {
   local pr=$1 what d f
   [ "${DIGEST_OF:-}" = "$pr" ] || ci_digest_jobs < <(ci_failed_jobs "$pr")
   DIGEST_OF=""
-  if [ -z "$DIGEST" ]; then
+  if [ -z "$CI_DIGEST_TEXT" ]; then
     printf 'Read the failing checks with gh pr checks %s -R %s and their logs with gh run view --log-failed.' "$pr" "$REPO"; return
   fi
   if (( DIGEST_MATCHED )); then what="CI gave this failure digest of the failing jobs (built by script: the lines matching CI_DIGEST_PATTERN with the lines after them, a log's tail where none matched)"
   else what="No line of the failing jobs' logs matched CI_DIGEST_PATTERN; the tail of each"; fi
   # the lines stay apart: the task is one line, and a failure block read as one run-on line is lost
-  d=$(oneline 100000 "${DIGEST//$'\n'/ ⏎ }")
+  d=$(oneline 100000 "${CI_DIGEST_TEXT//$'\n'/ ⏎ }")
   if [ -n "${2:-}" ] && (( ${#d} > 3000 )); then
     f="$WORKERS_DIR/$REPO_NAME-$2.ci.md"
-    (( CANCCU_DRY )) || printf '%s\n' "$DIGEST" > "$f" || log "#$2: cannot write $f"
+    (( CANCCU_DRY )) || printf '%s\n' "$CI_DIGEST_TEXT" > "$f" || log "#$2: cannot write $f"
     d="${d:0:3000} The digest is cut here; read all of it in $f."
   else d=$(oneline 12000 "$d"); fi
   printf '%s, lines separated by ⏎: %s' "$what" "$d"

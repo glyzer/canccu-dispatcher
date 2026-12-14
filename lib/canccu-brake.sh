@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # shellcheck shell=bash disable=SC2034,SC2154  # globals are shared with the other lib/canccu-*.sh parts
-# Part of lib/canccu-common.sh (sourced by it, never run): the review brake's trigger and the
-# review numbers it is judged on (docs/plan/contracts.md §8, issue #195). Q1 relaxed the reviews;
-# when escaped defects (issues and PRs with a `Regression of: #<pr>` line) rise above the
-# baseline of the PRs merged before Q1, the brake takes the relaxations back by itself. Its state
-# file and the release are in lib/canccu-brakestate.sh.
+# Part of lib/canccu-common.sh (sourced by it, never run): what the review brake does and the
+# review numbers that inform the product owner (docs/plan/contracts.md §8, issue #195). Q1 relaxed
+# the reviews; the brake takes the relaxations back, but only when the product owner engages it
+# (#571): escaped defects (issues and PRs with a `Regression of: #<pr>` line) are reported, never
+# acted on. Its state file and the switch are in lib/canccu-brakestate.sh.
 
-# below this many PRs merged before Q1 a rate says nothing: no baseline, the trigger stays off
+# below this many PRs merged before Q1 a rate says nothing: no baseline
 BRAKE_MIN_BASELINE=5
 
 # _merged_prs [before epoch] [from epoch]: the PRs of merged.log, oldest first, each once
@@ -47,12 +47,6 @@ _escaped_of() {
   # shellcheck disable=SC2086  # the list on one line
   awk -F '\t' -v l=" $(echo $1) " 'NR > 1 && index(l, " " $2 " ") { c++ } END { print c + 0 }' "$(regressions_file)" 2>/dev/null || echo 0
 }
-# _escaped_items_of <prs>: distinct issues or PRs that name one of these PRs (one item naming
-# several PRs counts once)
-_escaped_items_of() {
-  # shellcheck disable=SC2086  # the list on one line
-  awk -F '\t' -v l=" $(echo $1) " 'NR > 1 && index(l, " " $2 " ") && !seen[$1]++ { c++ } END { print c + 0 }' "$(regressions_file)" 2>/dev/null || echo 0
-}
 # _spend_rounds <prs>: the review runs (full reviews and fix-checks: key review-<pr>) of these PRs
 # up to their merge, from the spend log: before Q1 there is no reviews.log to count them in. A run
 # whose outcome says verdict=none or void (lost, retried) posted nothing: no round, as in reviews.log
@@ -83,27 +77,7 @@ brake_baseline() {
   echo "$l"
 }
 
-# brake_tick: once per pass. With REVIEW_BRAKE=auto and no brake on, it engages the brake when the
-# escaped defects per merged PR of the last BRAKE_WINDOW merged PRs are above the baseline.
-# Nothing here ever releases it: only canccu-dispatcher brake release (rule 7 of the plan). After
-# a release it waits until a PR merged after it moves the window (brake-released: the newest then).
-brake_tick() {
-  local base prs n rate e hold=$CANCCU_HOME/brake-released
-  [ "${REVIEW_BRAKE:-auto}" = auto ] && ! brake_on && (( ! CANCCU_DRY )) || return 0
-  read -r _ base _ _ <<<"$(brake_baseline)"; [ -n "$base" ] || return 0
-  prs=$(_merged_prs | tail -n "${BRAKE_WINDOW:-20}"); n=$(_count "$prs"); (( n )) || return 0
-  if [ -e "$hold" ]; then [ "$(cat "$hold")" = "${prs##*$'\n'}" ] && return 0; rm -f "$hold"; fi
-  escaped_refresh || [ -s "$(regressions_file)" ] || return 0
-  e=$(_escaped_of "$prs"); rate=$(_rate "$e" "$n")
-  # from a baseline of 0.00 the first escaped defect is noise: it takes two to engage (#451)
-  awk -v b="$base" 'BEGIN { exit !(b + 0 == 0) }' && (( $(_escaped_items_of "$prs") < 2 )) && return 0
-  awk -v a="$rate" -v b="$base" 'BEGIN { exit !(a + 0 > b + 0) }' || return 0
-  brake_engage "escaped defects $rate/PR over the last $n merged PRs, baseline $base/PR"
-  return 0
-}
-
-# brake_engage <trigger>: the brake on, with one feed line for the product owner. Its triggers:
-# brake_tick, and a red run of the reviewer's test set (tests/review-set/run, #196).
+# brake_engage <trigger>: the brake on, with one feed line for the product owner
 brake_engage() {
   local text="Review brake on: $1. Reviews block as before Q1 until you run canccu-dispatcher brake release"
   echo "$(iso "$(now)") $1" > "$(brake_file)" || { log "cannot write $(brake_file)"; return 1; }
@@ -111,11 +85,13 @@ brake_engage() {
   log "$text"
 }
 
-# review_set_red <cases>: a red run of the review set engages the brake with REVIEW_BRAKE=auto; a
-# brake already on keeps its own trigger
+# review_set_red <cases>: a red run of the reviewer's test set (tests/review-set/run, #196) is told
+# to the product owner, who decides about the brake
 review_set_red() {
-  [ "${REVIEW_BRAKE:-auto}" = auto ] && ! brake_on && (( ! CANCCU_DRY )) || return 0
-  brake_engage "review set missed $1"
+  (( ! CANCCU_DRY )) || return 0
+  local text="review set missed $1; the brake is manual: run canccu-dispatcher brake on to engage it"
+  feed po info review-set-red - - - "$text" >/dev/null
+  log "$text"
 }
 
 # brake_effort <effort>: a full review's effort, one step higher while the brake is on; through
@@ -126,15 +102,9 @@ brake_effort() {
   effort_cap "$e"
 }
 
-# brake_status: canccu-status's line: the brake while on; without a baseline, why the trigger is off
+# brake_status: canccu-status's line, only while the brake is on
 brake_status() {
-  local prs n
-  if brake_on; then echo "brake: $(brake_text)"; return 0; fi
-  [ "${REVIEW_BRAKE:-auto}" = auto ] && [ ! -s "$CANCCU_HOME/brake-baseline" ] || return 0
-  prs=$(_baseline_prs) || return 0
-  n=$(_count "$prs")
-  (( n < BRAKE_MIN_BASELINE )) &&
-    echo "brake: no baseline ($n PRs merged before the first review-log line, $BRAKE_MIN_BASELINE needed): the escaped-defect trigger is off"
+  if brake_on; then echo "brake: $(brake_text)"; fi
   return 0
 }
 
@@ -169,7 +139,8 @@ kpi_review_report() {
   start=$(reviews_start)
   if [ -n "$start" ]; then prs=$(_merged_prs "" "$start"); echo "since the baseline ($(_count "$prs") merged PRs): $(_kpi_nums "$prs" "$known")"
   else echo "since the baseline: no review-log line yet"; fi
-  if read -r bt be br bn < "$CANCCU_HOME/brake-baseline" 2>/dev/null && [ -n "$bn" ]; then
+  read -r bt be br bn <<<"$(brake_baseline)"
+  if [ -n "$bn" ]; then
     echo "at the baseline ($bn merged PRs, $bt): rounds $br/PR · blocking by class: - · demoted - · escaped $be/PR"
   else echo "at the baseline: none yet ($BRAKE_MIN_BASELINE PRs merged before the first review-log line are needed)"; fi
 }

@@ -31,7 +31,7 @@ canccu_load_config() {
 # restarts the dispatcher anyway)
 canccu_cfg_files() { printf '%s\n' "$_canccu_hpf" "$CANCCU_ROOT/config" "$CANCCU_HOME/rules" "$CANCCU_HOME/config"; }
 # Keys a release removed. A stale line is harmless (the files are sourced), so it only warns.
-CANCCU_RETIRED_KEYS="CONTEXT_PACK_MODEL BUDGET_PACK"
+CANCCU_RETIRED_KEYS="CONTEXT_PACK_MODEL BUDGET_PACK REVIEW_BRAKE"
 # canccu_retired_lines [key]: one warning per retired key and config file that sets it
 canccu_retired_lines() {
   local k f

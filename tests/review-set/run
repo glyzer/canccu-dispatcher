@@ -6,11 +6,11 @@
 # Per case: "<case> found|missed|clean|blocked|error", then the totals. Appends a line to review-set.log
 # in the project's home; the first run writes the baseline (review-set-baseline, with --light
 # review-set-baseline-light), each later one is judged against it (a blocked clean case is red
-# always), and a red one engages the review brake with REVIEW_BRAKE=auto. The review file of each
+# always), and a red one is told to the product owner (the brake is manual). The review file of each
 # blocked or missed case is kept in review-set/<time>/<case>.md in the project's home. Without
 # --model: the project's review model (REVIEW_MODEL, else MODEL; --light: REVIEW_MODEL_LIGHT).
 # Exit 0 green (or the baseline written), 1 red, 2 a usage error or an engine that failed (no log
-# line, baseline or brake). It costs model tokens: not part of tests/run, nor CI. REVIEW_SET_ENGINE
+# line or baseline). It costs model tokens: not part of tests/run, nor CI. REVIEW_SET_ENGINE
 # replaces claude.
 set -uo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd); here=$root/tests/review-set
@@ -32,7 +32,7 @@ case $effort in ""|low|medium|high|xhigh|max) ;; *) usage ;; esac
 mapfile -t cases < <(cd "$here" && for d in */; do [ -f "$d/expect" ] && echo "${d%/}"; done)
 (( ${#cases[@]} )) || { echo "review-set: no cases in $here" >&2; exit 2; }
 
-# the project the result is for: its home holds the log, the baseline and the brake
+# the project the result is for: its home holds the log and the baseline
 home=$(. "$root/lib/canccu-common.sh" >/dev/null && echo "$CANCCU_HOME") || exit 2
 # what the dispatcher's own reviewer would run on: a change of REVIEW_MODEL's default is tested
 [ -n "$model" ] || model=$(. "$root/lib/canccu-common.sh" >/dev/null && review_model review "$light") || exit 2
@@ -132,7 +132,7 @@ done
 echo "found ${#found[@]} · missed ${#missed[@]} · clean ${#clean[@]} · blocked ${#blocked[@]}"
 [ -d "$kept" ] && echo "review files of the blocked and missed cases: ${kept/#$HOME/\~}"
 if (( ${#errors[@]} )); then
-  echo "review-set: the engine failed on ${errors[*]}: no log line, no baseline, no brake" >&2; exit 2
+  echo "review-set: the engine failed on ${errors[*]}: no log line, no baseline" >&2; exit 2
 fi
 
 list() { local IFS=,; echo "${*:--}"; }

@@ -67,7 +67,7 @@ release_red_start() {
       jqr '.jobs[]? | select(.conclusion == "failure" or .conclusion == "timed_out") | [.name, (.databaseId | tostring), (.url // "")] | @tsv'
   done <<<"$runs" > "$d.jobs.tmp"
   ci_digest_jobs < "$d.jobs.tmp"
-  if (( ! CANCCU_DRY )); then mv "$d.jobs.tmp" "$d.jobs"; printf '%s\n' "$DIGEST" > "$d.digest"; else rm -f "$d.jobs.tmp"; fi
+  if (( ! CANCCU_DRY )); then mv "$d.jobs.tmp" "$d.jobs"; printf '%s\n' "$CI_DIGEST_TEXT" > "$d.digest"; else rm -f "$d.jobs.tmp"; fi
   while read -r id att; do
     if mut_out gh run rerun "$id" --failed -R "$REPO"; then ids+=" $id:$att"
     else log "#$n release-red: rerun of run $id failed ($(oneline 200 "$MUT_OUT"))"; fi
