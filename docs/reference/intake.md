@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 # Auto-intake
 
-When a step's wave runs and nothing is ready behind it (the `queue-low` line, [`leader.md`](leader.md)),
+With `INTAKE=on` (the default is `off`: only `canccu-dispatcher intake` starts a run), when a step's wave runs and nothing is ready behind it (the `queue-low` line, [`leader.md`](leader.md)),
 the dispatcher starts one **intake run** for that step, at most once per wave. A current step in phase `idle` is due too when a wave has run (its packages are merged or only wait for an accept; none runs, as `WAVE_ROLLING` sets a step idle while packages run) and nothing is ready. It is a fresh,
 read-only, untrusted session (`INTAKE_MODEL`, default `opus`; `BUDGET_INTAKE`; window `intake#<m>`)
 that reads the owner's open follow-up issues, the step's notes, the wave's findings and
@@ -66,7 +66,7 @@ each filed issue also carries a `canccu-intake` marker, so a lost ledger never f
 ## Command
 
 `canccu-dispatcher intake [--project <name>] [--step <m>]` asks the next pass for an intake run,
-even with `INTAKE=off` or after the wave's run: on the step of milestone `<m>`, else on the only
+even with `INTAKE=off` (the default) or after the wave's run: on the step of milestone `<m>`, else on the only
 current step. The step is in phase `running` or `idle`, or its last intake run failed (its
 `needs-you`). On an idle step whose packages still run, the request waits for them. With no current
 step at all it asks for a new one (above). It writes nothing and exits non-zero when `--step` names

@@ -185,22 +185,13 @@ printf '50\t%s\n' "$(lib iso "$NOW")" > "$CANCCU_HOME/merged.log"
 ok "--kpi-review: demoted 3, of them pre-existing 3 (the kept one is not demoted)" \
   grep -qF "demoted 3 (pre-existing 3, out of Blocking: 0)" <<<"$(lib _kpi_nums 50 0)"
 
-# a brake release holds until the window moves on: one merged PR more lets the trigger decide again
+# brake release leaves no hold behind (#571): an older release's brake-released goes too
 env_new brake-hold
-echo "2030-10-15T00:00:00Z 0.10 1.00 10" > "$CANCCU_HOME/brake-baseline"
-for p in $(seq 101 110); do printf '%s\t%s\t%s\tauto\tPR %s\n' "$((NOW - 86400 + p))" "$((p - 100))" "$p" "$p"; done >> "$CANCCU_HOME/merged.log"
-json regi.json '[{"number": 90, "body": "Regression of: #103"}, {"number": 92, "body": "Regression of: #107"}]'; json regp.json '[]'
-route 'issue list -R example-org/web -s all *Regression of*' regi.json
-route 'pr list -R example-org/web -s all *Regression of*' regp.json
-lib brake_tick
-ok "the brake engages" test -e "$CANCCU_HOME/brake"
+echo 101 > "$CANCCU_HOME/brake-released"
+CANCCU_HOME=$CANCCU_HOME "$root/bin/canccu-dispatcher" brake on >/dev/null 2>&1
+ok "brake on engages it" test -e "$CANCCU_HOME/brake"
 CANCCU_HOME=$CANCCU_HOME "$root/bin/canccu-dispatcher" brake release >/dev/null 2>&1
-lib brake_tick
-ok "… after brake release, the same window does not engage it again" not test -e "$CANCCU_HOME/brake"
-printf '%s\t%s\t%s\tauto\tPR 111\n' "$NOW" 11 111 >> "$CANCCU_HOME/merged.log"
-lib brake_tick
-ok "… a newer merged PR in the window: the trigger decides again (still above: on)" test -e "$CANCCU_HOME/brake"
-ok "… and the hold is gone" not test -e "$CANCCU_HOME/brake-released"
+ok "… release takes the brake and the old hold" not test -e "$CANCCU_HOME/brake" -o -e "$CANCCU_HOME/brake-released"
 
 # the baseline's rounds: a review run with no verdict (lost, void) is no round; an old line with no
 # outcome counts
@@ -235,6 +226,15 @@ ok "… no baseline, no log line, no brake" \
 echo "2030-11-01T00:00:00Z 0 default high 0 defect-test" > "$CANCCU_HOME/review-set-baseline"
 rsf
 ok "… with a baseline: still exit 2, no brake" eq "$rc $(test -e "$CANCCU_HOME/brake" && echo on)" "2 "
+# a red run never engages the brake (#571): it says so to the product owner
+env_new rs-red
+echo "2030-11-01T00:00:00Z 0 default high 0 defect-test" > "$CANCCU_HOME/review-set-baseline"
+rm -f "$FAKE/rsf-fail"; rsf
+ok "review set red: exit 1, no brake" eq "$rc $(test -e "$CANCCU_HOME/brake" && echo on)" "1 "
+ok "… and a po info line review-set-red" \
+  eq "$(cut -f3-5 "$CANCCU_HOME/events") $(cut -f9 "$CANCCU_HOME/events" | grep -c '^review set missed defect-test,')" "$(printf 'po\tinfo\treview-set-red') 1"
+ok "… the log names every case and the command" \
+  grep -q 'review set missed defect-test,.*; the brake is manual: run canccu-dispatcher brake on to engage it$' "$CANCCU_HOME/dispatch.log"
 env_new rs-model REVIEW_MODEL=rev-model REVIEW_MODEL_LIGHT=light-model
 rsf
 ok "review set without --model: the project's review model" eq "$(cut -d' ' -f3 "$CANCCU_HOME/review-set-baseline")" rev-model

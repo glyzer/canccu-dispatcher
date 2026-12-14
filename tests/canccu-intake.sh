@@ -73,6 +73,13 @@ ienv twice
 reaped "$(result "$(item 1 feature product normal '')")"$'\n'"$(result "$(item 2 feature product normal '')")"
 ok "two results in a row: the last is filed" eq "$(creates) $(grep -c '^issue create .*--title Item 2 ' "$FAKE/gh.log")" "1 1"
 
+# the default (#569): a low queue starts nothing, the command still does
+ienv unset; sed -i '/^INTAKE=/d' "$CANCCU_HOME/config"
+dispatch --once
+ok "no INTAKE set, a low queue: no run" eq "$(runs_of)" 0
+lib intake_cmd >/dev/null; dispatch --once
+ok "… canccu-dispatcher intake still starts one" eq "$(runs_of)" 1
+
 ienv off INTAKE=off
 dispatch --once
 ok "INTAKE=off: no run" eq "$(runs_of)" 0

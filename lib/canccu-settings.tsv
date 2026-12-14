@@ -45,6 +45,7 @@ BUDGET_ANSWER	budget	project	open
 ANSWER_MAX	int:0:10	project	open
 STALL_MIN	int:1:240	project	open
 RUN_TMPDIR	enum:disk|system	project	open
+DIGEST	enum:on|off	project	open
 DIGEST_HOUR_UTC	int:0:23	project	open
 DIGEST_ISSUE	intopt:1:9999999	project	open
 PING	enum:on|off	project	locked
@@ -153,5 +154,4 @@ LEADER	enum:on|off	project	locked
 LEADER_MODEL	name	project	locked
 LEADER_ACCEPTS	enum:technical|none	project	locked
 LEADER_ACCEPTS_HIGH_RISK	enum:0|1	project	locked
-REVIEW_BRAKE	enum:auto|off	project	locked
 BRAKE_WINDOW	int:1:1000	project	locked

@@ -61,11 +61,11 @@ Review verdict: <pass|changes> <sha>
   `<demoted>` counts the findings the dispatcher moved out of `Blocking:`; `<classes>` lists the
   blocking classes left, comma-separated, or `-`; `<kept>` (from 0.3, absent before: read as 0)
   the `Pre-existing:` items the brake kept blocking. Append only, UTC times as in §3.
-- **The brake** (from L1; `REVIEW_BRAKE`): engaged when the escaped defects (`Regression of:`) of
-  the last `BRAKE_WINDOW` merged PRs are above the 0.2 baseline, or, from T1, when a run of the
-  reviewer's test set misses a planted defect the baseline found. While engaged: pre-existing,
+- **The brake** (from L1): a manual switch. `canccu-dispatcher brake on [--why <text>]` engages it
+  and `brake release` (or `off`) releases it; nothing engages it by itself, and a red run of the
+  reviewer's test set only writes the `review-set-red` line. While engaged: pre-existing,
   unclassed and evidence-less findings under `Blocking:` block again, the no-repeat rule is off,
   and the full review's effort is one step higher (still under `REVIEW_EFFORT_MAX`). It is stored
   as `brake` (the time and the trigger) in the project's home, shown by `canccu-status` and the
-  monitor, and released only by `canccu-dispatcher brake release`, which the leader and runs
-  cannot call (as locked settings) and which writes an actions-log line (§7).
+  monitor. The leader and runs can call neither (as locked settings); each writes an actions-log
+  line (§7).

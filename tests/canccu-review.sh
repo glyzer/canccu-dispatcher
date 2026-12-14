@@ -305,7 +305,7 @@ rm "$WORKERS_DIR/web-review-99.lock"; dispatch --once
 ok "a slot frees up: the answerer starts" grep -q -- '--key answer-5' "$FAKE/worker.log"
 
 aenv() {   # aenv <name> <answerer output> [issue comment json...]
-  env_new "$1" DIGEST_HOUR_UTC=6
+  env_new "$1" DIGEST=on DIGEST_HOUR_UTC=6
   { issue 5 in-progress; } | issues
   mkdir -p "$CANCCU_HOME/questions"; echo "Question: poll or subscribe?" > "$CANCCU_HOME/questions/5.txt"
   state 5 phase=answer "started=$NOW" answers=1

@@ -76,11 +76,14 @@ _doc_token() {
 
 # _doc_project: the project loaded by canccu-common.sh (in a subshell). Prints its problems, and
 # "@token <file>" for the token check that runs once per file, and "@retired <line>" for the
-# retired keys, printed once however many projects read the file.
+# retired keys, printed once however many projects read the file, and "@warn <line>" for a warning
+# of this project.
 _doc_project() {
   local l held=0 f at age sz
   echo "@token ${REVIEWER_TOKEN_FILE:-}"
   canccu_retired_lines | sed 's/^/@retired /'
+  [ "${DIGEST:-off}" = on ] || [ -z "${DIGEST_ISSUE:-}${NOTIFY_DIGEST_HOUR:-}" ] ||
+    echo "@warn DIGEST_ISSUE or NOTIFY_DIGEST_HOUR is set but DIGEST=off: no digest is written"
   login_problem
   [ -n "$REVIEWER_LOGIN" ] || echo "REVIEWER_LOGIN is not set (the reviewer bot's login, in $(login_where)): no reviews"
   git -C "$CLONE" rev-parse --git-dir >/dev/null 2>&1 ||
@@ -156,7 +159,7 @@ _doc_room() {
 }
 
 # canccu_doctor <tree> <project or empty> <prefix>: every problem, one per line; fails when there
-# is one. Warnings (the retired keys) are printed too and never fail it.
+# is one. Warnings (retired keys, a digest setting with DIGEST=off) are printed too and never fail it.
 canccu_doctor() {
   local here=$1 only=$2 out="" hp p res tokens="" warns="" t
   out+=$(canccu_check_deps | sed 's/^  //')$'\n'
@@ -180,7 +183,8 @@ canccu_doctor() {
         res=$( ( set --; CANCCU_PROJECT=$p; . "$here/lib/canccu-common.sh" ) 2>&1 >/dev/null | sed 's/^canccu-dispatcher: //' | head -n1)
       tokens+=$(grep '^@token ' <<<"$res" | cut -d' ' -f2-)$'\n'
       warns+=$(grep '^@retired ' <<<"$res" | cut -d' ' -f2-)$'\n'
-      out+=$(grep -vE '^@(token|retired) ' <<<"$res" | grep . | sed "s/^/project $p: /")$'\n'
+      warns+=$(sed -n "s/^@warn /project $p: /p" <<<"$res")$'\n'
+      out+=$(grep -vE '^@(token|retired|warn) ' <<<"$res" | grep . | sed "s/^/project $p: /")$'\n'
     done
     # no project: the token and the logins the global config sets
     if [ -z "$(canccu_profiles)" ]; then

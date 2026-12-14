@@ -149,7 +149,7 @@ Every `INTERVAL` seconds, under the project's lock:
    worktrees, local branch, session id and question file go; `needs-you` comes off; the main clone is fast-forwarded. An epic whose sub-issues are all
    closed is closed (a step's epic only once its step is done). An issue closed without a merged
    PR logs "closed without a merged PR; its worktree is kept": only its question file goes.
-7. **Digest.** On the first pass at or after `DIGEST_HOUR_UTC` each day: `digest/<date>.md` and,
+7. **Digest.** Only with `DIGEST=on` (default `off`). On the first pass at or after `DIGEST_HOUR_UTC` each day: `digest/<date>.md` and,
    with `DIGEST_ISSUE` set, one comment there: the merges of the last 24 hours, the questions the
    answerer answered (with links, so you can overrule them), PRs awaiting accept, issues that need
    you, CI on main and the running workers. None on a day with no activity. A failed post

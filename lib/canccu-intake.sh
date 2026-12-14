@@ -77,7 +77,7 @@ intake_tick() {
     # an idle step may still have rolling packages running (WAVE_ROLLING): the request stays
     intake_can_run "$m" || return 0
     [ "$(step_get "$m" phase)" != idle ] || wave_over "$m" || return 0
-  else [ "${INTAKE:-on}" = on ] && intake_due "$m" || return 0; fi
+  else [ "${INTAKE:-off}" = on ] && intake_due "$m" || return 0; fi
   start_intake "$m" && (( ! CANCCU_DRY )) && rm -f "$(intake_dir)/request" "$(intake_dir)/$m.request"
   return 0
 }

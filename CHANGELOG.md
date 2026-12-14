@@ -13,6 +13,9 @@ Every release of canccu-dispatcher, newest first. The version is in `VERSION`;
 - A config file that still sets a removed key gets one warning: in `canccu-dispatcher doctor`
   (never a failure) and once in the dispatcher's log (#567).
 
+- `DIGEST` (default `off`): the daily digest is written, posted and sent only with `DIGEST=on`;
+  the doctor warns when `DIGEST_ISSUE` or `NOTIFY_DIGEST_HOUR` is set without it (#570).
+- `canccu-dispatcher brake on [--why <text>]` and `brake off` (the same as `release`) (#571).
 - A finding classed `regression` (behaviour that works on main breaks with the PR) blocks with
   its `Evidence:` line wherever the reviewer lists it, `Non-blocking:` included (#566).
 
@@ -20,9 +23,13 @@ Every release of canccu-dispatcher, newest first. The version is in `VERSION`;
 
 - The context pack and its keys `CONTEXT_PACK_MODEL` and `BUDGET_PACK` (#567,
   [upgrading](docs/upgrading.md#11--12)).
+- The review brake's automatic triggers and `REVIEW_BRAKE` (#571). A red review set writes a
+  `review-set-red` feed line; a brake that is on stays on until released.
 
 **Changed:**
 
+- `INTAKE` is `off` by default: intake no longer runs by itself. `INTAKE=on` keeps it (#569).
+- The daily digest is off by default. `DIGEST=on` keeps it (#570).
 - A comment you post while a run is alive is no longer dropped with a "post it again": the unit's
   next run gets it, and where the unit would stop with a question or unfinished work, or wait for
   your accept, a needs-work round starts instead while a fix run is left (#562). It is round text

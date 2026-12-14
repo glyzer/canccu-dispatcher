@@ -72,7 +72,8 @@ runs' models in [`config-runs.md`](config-runs.md).
 | `ANSWER_MAX` | `3` | Answerer rounds per issue; another question after that goes to `needs-you` |
 | `STALL_MIN` | `10` | A run whose log has not grown, and whose tool processes spent no CPU, for this many minutes is killed as stalled ([`engine.md`](engine.md)) |
 | `RUN_TMPDIR` | `disk` | `disk`: each run gets its own temp dir under the workers dir (`TMPDIR`, `TMP` and `TEMP`), removed when it ends ([`engine.md`](engine.md)); `system`: the inherited `TMPDIR` |
-| `DIGEST_HOUR_UTC` | `6` | The daily digest is written on the first pass at or after this hour (UTC) |
+| `DIGEST` | `off` | `on`: the daily digest is written, posted on `DIGEST_ISSUE` and sent to Telegram at `NOTIFY_DIGEST_HOUR`; `off`: none |
+| `DIGEST_HOUR_UTC` | `6` | With `DIGEST=on`, the daily digest is written on the first pass at or after this hour (UTC) |
 | `DIGEST_ISSUE` | empty | The issue the digest is posted on as a comment; empty: the digest is only written to `digest/<date>.md` |
 | `PING` | `on` | `on`: when something needs you, one comment as `REVIEWER_LOGIN` @mentions `USER_LOGIN` ([`pings.md`](pings.md)); `off`: never |
 | `NOTIFY_CONTENT` | `full` | What an ask carries, the ping and the PR body block ([`pings.md`](pings.md#the-ask-form)): `full`, the whole form; `link`, its first line, its last line and the link. Locked |
@@ -84,8 +85,7 @@ runs' models in [`config-runs.md`](config-runs.md).
 | `LEADER_MODEL` | empty | The leader session's model: `canccu-up` starts it with `--model <it>`; empty: the account's default. Both host profiles set `claude-sonnet-5-5` ([`hosts.md`](hosts.md)). Locked |
 | `LEADER_ACCEPTS` | `none` | `technical`: the leader owns the accepts the rule does not give the product owner. Locked |
 | `LEADER_ACCEPTS_HIGH_RISK` | `0` | `1`: … a high-risk one too. Locked |
-| `REVIEW_BRAKE` | `auto` | `auto`: the escaped-defect trigger engages the review brake ([`reviews.md`](review-depth.md#the-review-brake)); `off`: it never engages by itself. Locked |
-| `BRAKE_WINDOW` | `20` | The merged PRs the brake's trigger, its baseline and `canccu-status --kpi-review` count. Locked |
+| `BRAKE_WINDOW` | `20` | The merged PRs the review brake's baseline and `canccu-status --kpi-review` count. Locked |
 | `INTERVAL` | `60` | Seconds between passes |
 | `IDLE_ALARM_MIN` | `60` | A managed unit with no run, not waiting for a person, whose phase has not changed for this many minutes writes one `idle` line in the feed ([`leader.md`](leader.md#the-feed)) |
 | `MERGE_WAIT_MIN` | `240` | Auto-merge armed this long without a merge is disarmed, and the PR goes to `needs-you` |

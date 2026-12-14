@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # shellcheck shell=bash disable=SC2034,SC2154  # globals are shared with the other lib/canccu-*.sh parts
 # Part of lib/canccu-common.sh (sourced by it, never run): the `Regression of: #<pr>` line. The
-# review brake counts an escaped defect by that line (lib/canccu-brake.sh), so a bug the dispatcher
+# review brake's numbers count an escaped defect by that line (lib/canccu-brake.sh), so a bug the dispatcher
 # files must carry it wherever the faulty PR is known, and a person can list what the brake sees
 # (canccu-dispatcher regressions). docs/reference/review-depth.md, "The review brake".
 

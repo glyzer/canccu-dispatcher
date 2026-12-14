@@ -69,6 +69,13 @@ once per key. Delete the line.
 
 - `CONTEXT_PACK_MODEL`, `BUDGET_PACK`: the context pack before a package's first build is gone
   (#567). A `.canccu/` line in a clone's `info/exclude` may stay.
+- `REVIEW_BRAKE`: the review brake is a manual switch (#571): `canccu-dispatcher brake on` engages
+  it. A brake that is on stays on until `brake release`.
+
+**Changed defaults.**
+
+- Intake no longer runs by itself: set `INTAKE=on` to keep it.
+- The digest is off by default: set `DIGEST=on` to keep it.
 
 ## Before you upgrade
 
