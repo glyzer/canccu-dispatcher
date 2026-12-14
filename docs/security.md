@@ -104,8 +104,10 @@ rule keeps personal paths out of this repo (`tests/leak-check.sh`).
   the strong accept, but only where the repo allows auto-merge: in a repo without it the label is
   the only accept, and this limit applies in full. Running the reviewer as its own OS user would
   close this.
-- **A comment during a run is not your answer.** A comment by `USER_LOGIN` posted while a run of
-  that unit was alive no longer counts as your answer: the run could have written it. One posted
+- **A comment during a run is not your accept.** A comment by `USER_LOGIN` posted while a run of
+  that unit was alive could be the run's own. It never counts as an accept, a plan's OK or a
+  verdict, but it is handed to the unit's next run as your words, and may answer the question that
+  run ended with ([`reference/merging.md`](reference/merging.md#the-accept-channels)). One posted
   while no run of the unit runs still looks like yours to the dispatcher, whoever wrote it.
 - **Narrow the accepts with `ACCEPT_CHANNELS`.** `ACCEPT_CHANNELS=ship` makes `canccu-ship`, with
   its record on the host, the only accept; the label any session can add no longer counts
