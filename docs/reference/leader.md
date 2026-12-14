@@ -176,7 +176,7 @@ turn an hour, not one per Bash time limit.
 | `question` | The answerer escalated a worker's question | Answer it on the issue if it is yours |
 | `needs-you`, `pr-needs-you` | A unit, or our PR, needs a person | Read the latest comments; comment to resume, or fix it |
 | `run-ended` | A run ended with no PR, by a crash or a budget | Read the run's report; comment to resume, or reword the issue |
-| `ack-ended` | An `ack --until <m>` ended: #m closed | Look at the unit again; `ack` it anew if it still waits |
+| `ack-ended` | An `ack --until <m>` ended: #m closed | Look at the unit again; [`ack`](lead-tools.md#ack) it anew if it still waits |
 | `checkpoint` | A step waits for `accepted` | Read the summary; the product owner decides |
 | `idle` | A unit no rule moved for `IDLE_ALARM_MIN` minutes with nothing running; unit `-`: nothing ran, no one asked, or [ready work](lead-tools.md#ready-stall) | `canccu-status` and the log: why it sits; `canccu-run`, or a comment |
 | `queue-empty` | Nothing runs, is ready or waits on anyone for `IDLE_ALARM_MIN` minutes; or (`queue low`) a step's wave has nothing ready behind it (with `INTAKE=on` an intake run starts then, [`intake.md`](intake.md)). Once per spell, closed when work starts. `canccu-status` shows `idle since <time>: <reason>` | Triage what the line names (follow-ups, notes, the polish list) and label work `ready` |
@@ -196,21 +196,3 @@ what is stuck, `canccu-status --pace` shows the pace ([`lead-tools.md`](lead-too
 
 `Follow-up:` and `Roadmap note:` lines from the step's PRs land in the digest and the checkpoint
 summary: the leader turns the ones you want into issues.
-
-## Acknowledging a unit
-
-`canccu-dispatcher ack <n> [--until <m>] [--why <text>]` says the leader knows why the unit of #n
-waits. While the acknowledgement holds:
-
-- a `needs-you` with the acknowledged reason, or of the same kind at the same stage, keeps the
-  label and writes no comment and no feed line (the log says
-  `needs-you again (acknowledged)`); another cause is raised as usual, and your comment still
-  resumes the unit;
-- the unit gets no `idle`, `ready` stall or `handover` line, and its PR no `stall` line.
-
-It ends when a new run of the unit starts, when the PR's head changes, with `ack --clear <n>`, or
-when #m of `--until` closes, which writes one `ack-ended` line. A unit is acknowledged, not a
-single reason: `wait --ack` only says which lines the leader has read.
-
-A closed issue needs no `ack`: its unit and PR get no `stall` or `idle` line, and the open ones
-settle with `issue closed`.
