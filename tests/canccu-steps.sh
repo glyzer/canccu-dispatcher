@@ -162,7 +162,7 @@ stepenv() {
   env_new "$@"
   ms 12 "3 Events" 0 | jq -s . > "$FAKE/ms.json"
   cpi 95 OPEN "3 Events" | jq -s . > "$FAKE/cps.json"
-  { issue 90 epic "" "3 Events"; issue 101 ready "" "3 Events"; issue 103 ready "" "3 Events"; issue 104 ready "" "3 Events"; } | issues
+  { issue 90 epic "" "3 Events"; issue 95 checkpoint "" "3 Events"; issue 101 ready "" "3 Events"; issue 103 ready "" "3 Events"; issue 104 ready "" "3 Events"; } | issues
   json c90.json '{"comments": [], "labels": [{"name": "epic"}]}'; route 'issue view 90 *' c90.json
   route 'api -X PATCH *' empty.json
 }
@@ -209,7 +209,7 @@ ok "… and has no /home/" not grep -q /home/ <(grep '^api -X PATCH' "$FAKE/gh.l
 # review #45, finding 1: the untrusted planner never decides which issues are eligible
 # (a) it plans an issue it was not given (not ready): unknown, nothing starts
 stepenv planner-allowlist
-{ issue 90 epic "" "3 Events"; issue 101 ready "" "3 Events"; issue 103 ready "" "3 Events"; issue 104 ready "" "3 Events"
+{ issue 90 epic "" "3 Events"; issue 95 checkpoint "" "3 Events"; issue 101 ready "" "3 Events"; issue 103 ready "" "3 Events"; issue 104 ready "" "3 Events"
   issue 200 "" "" "3 Events"; } | issues
 dispatch --once
 planned 1 '{"schema":1,"step":12,"wave":1,"packages":[{"name":"x","issues":[200],"risk":"low","risk_reason":"x","areas":[],"depends_on":[]}]}'
@@ -217,8 +217,8 @@ dispatch --once
 planned 1 '{"schema":1,"step":12,"wave":1,"packages":[{"name":"x","issues":[200],"risk":"low","risk_reason":"x","areas":[],"depends_on":[]}]}'
 dispatch --once   # the fix run (#372) brings the same plan
 ok "planner (finding 1): an issue it was not given is unknown → needs-you" \
-  grep -q '^issue comment 90 .*the plan of wave 1 is invalid: issue #200 is unknown' "$FAKE/gh.log"
-ok "… the dispatcher's line ends with the epic's URL" grep -qE 'needs-you: the plan of wave 1 is invalid: .* · https://github.com/example-org/web/issues/90$' "$E/out"
+  grep -q '^issue comment 95 .*the plan of wave 1 is invalid: issue #200 is unknown' "$FAKE/gh.log"
+ok "… the dispatcher's line ends with the checkpoint's URL" grep -qE 'needs-you: the plan of wave 1 is invalid: .* · https://github.com/example-org/web/issues/95$' "$E/out"
 ok "… #200 is never built" not grep -qE -- '--name (#200|pkg#x) ' "$FAKE/worker.log"
 # (b) review 2, finding 1: a planner that plants symlinks (and a FIFO) where it can write: the
 # dispatcher reads only its final message, writes nowhere it can reach, and remakes its worktree
@@ -241,7 +241,7 @@ stepenv planner-recheck CAP=1
 dispatch --once
 planned 1 '{"schema":1,"step":12,"wave":1,"packages":[{"name":"a","issues":[104],"risk":"low","risk_reason":"x","areas":[],"depends_on":[]}]}'
 live_lock 5; dispatch --once   # the plan is taken; no slot to start it
-{ issue 90 epic "" "3 Events"; issue 101 ready "" "3 Events"; issue 103 ready "" "3 Events"; issue 104 "" "" "3 Events"; } | issues
+{ issue 90 epic "" "3 Events"; issue 95 checkpoint "" "3 Events"; issue 101 ready "" "3 Events"; issue 103 ready "" "3 Events"; issue 104 "" "" "3 Events"; } | issues
 rm -f "$WORKERS_DIR/web-5.lock"; dispatch --once
 ok "planner (finding 1): a planned issue no longer ready is not started" not grep -q -- '--name #104 ' "$FAKE/worker.log"
 ok "… its package is refused, so the wave is over and the rest is planned again" \
@@ -254,27 +254,28 @@ dispatch --once
 ok "planner (#372): a first invalid plan → no needs-you, the planner runs again" \
   eq "$(grep -c 'needs-you' "$FAKE/gh.log") $(grep -c -- '--key plan-12' "$FAKE/worker.log")" "0 2"
 planned 1 "$BAD"; dispatch --once
-ok "planner: an invalid plan after the fix run → the step needs-you on the epic with the reason" \
-  grep -q '^issue comment 90 .*the plan of wave 1 is invalid: issue #999 is unknown' "$FAKE/gh.log"
+ok "planner: an invalid plan after the fix run → the step needs-you on the checkpoint with the reason" \
+  grep -q '^issue comment 95 .*the plan of wave 1 is invalid: issue #999 is unknown' "$FAKE/gh.log"
 ok "… nothing starts" not grep -q -- '--name pkg#' "$FAKE/worker.log"
-ok "… labelled" grep -q '^issue edit 90 -R example-org/web --add-label needs-you' "$FAKE/gh.log"
-{ issue 90 "epic,needs-you" "" "3 Events"; issue 101 ready "" "3 Events"; issue 103 ready "" "3 Events"; issue 104 ready "" "3 Events"; } | issues
+ok "… labelled" grep -q '^issue edit 95 -R example-org/web --add-label needs-you' "$FAKE/gh.log"
+{ issue 90 epic "" "3 Events"; issue 95 checkpoint,needs-you "" "3 Events"; issue 101 ready "" "3 Events"; issue 103 ready "" "3 Events"; issue 104 ready "" "3 Events"; } | issues
 dispatch --once
 ok "… while it carries needs-you, no planner" eq "$(grep -c -- '--key plan-12' "$FAKE/worker.log")" 2
-{ issue 90 epic "" "3 Events"; issue 101 ready "" "3 Events"; issue 103 ready "" "3 Events"; issue 104 ready "" "3 Events"; } | issues
-json c90.json "$(jq -n '{comments: [{author: {login: "octo"}, createdAt: "2030-11-05T13:00:00Z", body: "put 101 alone"}]}')"
+{ issue 90 epic "" "3 Events"; issue 95 checkpoint "" "3 Events"; issue 101 ready "" "3 Events"; issue 103 ready "" "3 Events"; issue 104 ready "" "3 Events"; } | issues
+json c95.json "$(jq -n '{comments: [{author: {login: "octo"}, createdAt: "2030-11-05T13:00:00Z", body: "put 101 alone"}]}')"
+route 'issue view 95 *' c95.json
 dispatch --once
 ok "planner: needs-you removed → it plans again with the lead's comment" eq "$(grep -c -- '--key plan-12' "$FAKE/worker.log") $(grep -- '--key plan-12' "$FAKE/worker.log" | tail -1 | grep -o 'The lead adds: put 101 alone')" "3 The lead adds: put 101 alone"
 
 stepenv planner-none
 dispatch --once; rm -f "$WORKERS_DIR/web-plan-12.lock"; last plan-12 "stopped: turn budget 60"
 dispatch --once
-ok "planner: it stopped without a plan → needs-you" grep -q '^issue comment 90 .*the planner of wave 1 ended without a plan' "$FAKE/gh.log"
+ok "planner: it stopped without a plan → needs-you" grep -q '^issue comment 95 .*the planner of wave 1 ended without a plan' "$FAKE/gh.log"
 stepenv planner-prose
 dispatch --once; planned 1 $'Here is the plan:\n```json\n'"$PLAN"$'\n```'
 dispatch --once; planned 1 $'Here is the plan:\n```json\n'"$PLAN"$'\n```'
 dispatch --once
-ok "planner: a final message that is not only the JSON plan → needs-you, not JSON" grep -q '^issue comment 90 .*the plan of wave 1 is invalid: not JSON' "$FAKE/gh.log"
+ok "planner: a final message that is not only the JSON plan → needs-you, not JSON" grep -q '^issue comment 95 .*the plan of wave 1 is invalid: not JSON' "$FAKE/gh.log"
 
 stepenv planner-usage
 dispatch --once; rm -f "$WORKERS_DIR/web-plan-12.lock"; last plan-12 "error" "Claude AI usage limit reached|$((NOW + 600))"
@@ -284,7 +285,7 @@ rm -f "$CANCCU_ROOT/backoff"; dispatch --once
 ok "… plans again after it" eq "$(grep -c -- '--key plan-12' "$FAKE/worker.log")" 2
 
 stepenv planner-cap CAP=1
-{ issue 5 ready; issue 90 epic "" "3 Events"; issue 101 ready "" "3 Events"; } | issues
+{ issue 5 ready; issue 90 epic "" "3 Events"; issue 95 checkpoint "" "3 Events"; issue 101 ready "" "3 Events"; } | issues
 dispatch --once
 ok "planner: CAP 1 and a fast-lane issue → the fast lane goes first, the planner waits" eq "$(started 5 && echo fast) $(grep -c -- '--key plan-12' "$FAKE/worker.log")" "fast 0"
 
@@ -304,10 +305,10 @@ dispatch --once
 planned 1 "$PLAN"; dispatch --once
 ok "planner (review 3, finding 1): the plan of a stopped step starts nothing" \
   eq "$(grep -c -- '--name pkg#' "$FAKE/worker.log") $(sed -n 's/^ny_from=//p' "$CANCCU_HOME/steps/12") $(sed -n 's/^phase=//p' "$CANCCU_HOME/steps/12")" "0 running needs-you"
-{ issue 90 epic,needs-you "" "3 Events"; issue 101 ready "" "3 Events"; issue 103 ready "" "3 Events"; issue 104 ready "" "3 Events"; } | issues
+{ issue 90 epic "" "3 Events"; issue 95 checkpoint,needs-you "" "3 Events"; issue 101 ready "" "3 Events"; issue 103 ready "" "3 Events"; issue 104 ready "" "3 Events"; } | issues
 dispatch --once
 ok "… once the stop is resolved the wave runs and the label goes" \
-  eq "$(grep -c -- '--name pkg#auth-flow' "$FAKE/worker.log") $(grep -c '^issue edit 90 -R example-org/web --remove-label needs-you' "$FAKE/gh.log")" "1 1"
+  eq "$(grep -c -- '--name pkg#auth-flow' "$FAKE/worker.log") $(grep -c '^issue edit 95 -R example-org/web --remove-label needs-you' "$FAKE/gh.log")" "1 1"
 
 # #166: rolling waves (WAVE_ROLLING=1): the next wave is planned once nothing of this one waits
 # to start and a slot is free, while its packages still run
@@ -317,7 +318,7 @@ PR1='{"schema":1,"step":12,"wave":1,"packages":[
 # rollenv <name> [config...]: wave 1 of PR1 runs: package a (101) in work, b blocked behind it, 105 ready to plan
 rollenv() {
   stepenv "$@"
-  { issue 90 epic "" "3 Events"; issue 101 in-progress "" "3 Events"; issue 104 ready "" "3 Events"; issue 105 ready "" "3 Events"; } | issues
+  { issue 90 epic "" "3 Events"; issue 95 checkpoint "" "3 Events"; issue 101 in-progress "" "3 Events"; issue 104 ready "" "3 Events"; issue 105 ready "" "3 Events"; } | issues
   mkdir -p "$CANCCU_HOME/steps"; printf '%s\n' "$PR1" > "$CANCCU_HOME/steps/12.plan-1.json"
   printf 'phase=running\nwave=1\nplan=%s\nstarted_at=%s\ntitle=3 Events\nepic=90\ncheckpoint=95\n' "$CANCCU_HOME/steps/12.plan-1.json" "$((NOW - 3600))" > "$CANCCU_HOME/steps/12"
   state 101 pkg=a step=12 wave=1 members=101 branch=101-x phase=work; live_lock 101
@@ -360,9 +361,9 @@ rollenv rolling-ny WAVE_ROLLING=1
 dispatch --once
 BAD2='{"schema":1,"step":12,"wave":2,"packages":[{"name":"c","issues":[999],"risk":"low","risk_reason":"z","areas":[],"depends_on":[]}]}'
 planned 2 "$BAD2"; dispatch --once; planned 2 "$BAD2"; dispatch --once
-ok "rolling: the plan of wave 2 invalid after its fix run → needs-you" grep -q '^issue comment 90 .*the plan of wave 2 is invalid: issue #999' "$FAKE/gh.log"
+ok "rolling: the plan of wave 2 invalid after its fix run → needs-you" grep -q '^issue comment 95 .*the plan of wave 2 is invalid: issue #999' "$FAKE/gh.log"
 # the dependency of b is met while the lead looks at the rejected plan of wave 2
-{ issue 90 epic,needs-you "" "3 Events"; issue 101 in-progress "" "3 Events"; issue 104 ready "" "3 Events"; issue 105 ready "" "3 Events"; } | issues
+{ issue 90 epic "" "3 Events"; issue 95 checkpoint,needs-you "" "3 Events"; issue 101 in-progress "" "3 Events"; issue 104 ready "" "3 Events"; issue 105 ready "" "3 Events"; } | issues
 printf '%s\n' "$(jq -c '.packages[1].depends_on = []' <<<"$PR1")" > "$CANCCU_HOME/steps/12.plan-1.json"
 dispatch --once
 ok "… a package of the current wave whose wait ended still starts while the step needs you" \
@@ -378,7 +379,7 @@ dispatch --once
 ok "rolling (#166): no slot free → no early plan" eq "$(rolls) $(plans12) $(sed -n 's/^phase=//p' "$CANCCU_HOME/steps/12")" "0 0 running"
 
 rollenv rolling-nothing WAVE_ROLLING=1
-{ issue 90 epic "" "3 Events"; issue 101 in-progress "" "3 Events"; issue 104 ready "" "3 Events"; } | issues
+{ issue 90 epic "" "3 Events"; issue 95 checkpoint "" "3 Events"; issue 101 in-progress "" "3 Events"; issue 104 ready "" "3 Events"; } | issues
 dispatch --once
 ok "rolling (#166): nothing left to plan → no early plan, the wave runs on" \
   eq "$(rolls) $(plans12) $(sed -n 's/^phase=//p' "$CANCCU_HOME/steps/12")" "0 0 running"
@@ -388,7 +389,7 @@ rollenv rolling-seen WAVE_ROLLING=1
 echo 'plan_issues=101 104 105 ' >> "$CANCCU_HOME/steps/12"
 dispatch --once
 ok "rolling (#431): nothing added since the last planner run → no second run inside the wave" eq "$(rolls) $(plans12)" "0 0"
-{ issue 90 epic "" "3 Events"; issue 101 in-progress "" "3 Events"; issue 104 ready "" "3 Events"; issue 105 ready "" "3 Events"; issue 106 ready "" "3 Events"; } | issues
+{ issue 90 epic "" "3 Events"; issue 95 checkpoint "" "3 Events"; issue 101 in-progress "" "3 Events"; issue 104 ready "" "3 Events"; issue 105 ready "" "3 Events"; issue 106 ready "" "3 Events"; } | issues
 dispatch --once
 ok "… an issue added → planned" eq "$(rolls) $(plans12)" "1 1"
 

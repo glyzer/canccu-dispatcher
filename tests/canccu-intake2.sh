@@ -8,14 +8,14 @@
 . "$(dirname "$0")/lib/intake.sh"
 
 # ---------------------------------------------------------------- a request that names its step (#547)
-# failed_env <name>: the intake run of step 12 failed (needs-you, the label on its epic), and the
+# failed_env <name>: the intake run of step 12 failed (needs-you, the label on its checkpoint), and the
 # parallel step 14 is current beside it
 failed_env() {
   ienv "$1" CAP=5 "${@:2}"
   reaped "not json"
   { ms 12 "3 Events"; ms 14 "Parallel tracks"; } | jq -s . > "$FAKE/ms.json"
   printf 'phase=idle\nwave=0\nstarted_at=%s\ntitle=Parallel tracks\ntrack=parallel\n' "$((NOW - 3600))" > "$CANCCU_HOME/steps/14"
-  { issue 90 epic,needs-you "" "3 Events"; issue 101 in-progress "" "3 Events"; issue 102 in-progress "" "3 Events"; issue 141 "" "" "Parallel tracks"; issue 201 follow-up ""; issue 202 follow-up ""; } | issues
+  { issue 90 epic "" "3 Events"; issue 95 checkpoint,needs-you "" "3 Events"; issue 101 in-progress "" "3 Events"; issue 102 in-progress "" "3 Events"; issue 141 "" "" "Parallel tracks"; issue 201 follow-up ""; issue 202 follow-up ""; } | issues
   : > "$FAKE/gh.log"; : > "$FAKE/worker.log"
 }
 ask_intake() { out=$(PATH="$fb:$PATH" "$root/bin/canccu-dispatcher" intake --project web "$@" 2>&1); rc=$?; }
@@ -36,7 +36,7 @@ dispatch --once
 ok "… it starts intake-12, not the other step's run" eq "$(runs_of) $(runs14) $(requests)" "1 0 0"
 ended "$GOOD"; dispatch --once
 ok "a valid result: the intake needs-you is gone" eq "$(phase12) $(sed -n 's/^ny_reason=//p' "$CANCCU_HOME/steps/12")" "running "
-ok "… and its label" grep -q '^issue edit 90 .*--remove-label needs-you' "$FAKE/gh.log"
+ok "… and its label" grep -q '^issue edit 95 .*--remove-label needs-you' "$FAKE/gh.log"
 
 failed_env step-other
 ask_intake --step 14
@@ -63,7 +63,7 @@ ok "filed while the step is stopped: the stop stays, the intake needs-you behind
 
 ienv one-failed
 reaped "not json"
-{ issue 90 epic,needs-you "" "3 Events"; issue 101 in-progress "" "3 Events"; } | issues
+{ issue 90 epic "" "3 Events"; issue 95 checkpoint,needs-you "" "3 Events"; issue 101 in-progress "" "3 Events"; } | issues
 : > "$FAKE/worker.log"; ask_intake
 ok "one current step, its intake failed: no --step needed" eq "$rc" 0
 dispatch --once

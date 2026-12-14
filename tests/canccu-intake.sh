@@ -26,8 +26,8 @@ budget budget-empty "turns=120 cost=10 min=30 " BUDGET_INTAKE=
 budget budget-own "turns=60 cost=5 min=20 " 'BUDGET_INTAKE="60 5 20"'
 rm -f "$WORKERS_DIR/web-intake-12.lock"; last intake-12 done "not json"; dispatch --once
 ok "an answer that is not JSON: the step needs you, no second run in that wave" eq "$(runs_of) $(sed -n 's/^phase=//p' "$CANCCU_HOME/steps/12")" "1 needs-you"
-ok "… its epic comment has the intake text, not the planner's" eq "$(grep '^issue comment 90 ' "$FAKE/gh.log" | grep -c 'The intake run of this step failed') $(grep '^issue comment 90 ' "$FAKE/gh.log" | grep -c 'plan again')" "1 0"
-ok "… and says how to go on" eq "$(grep '^issue comment 90 ' "$FAKE/gh.log" | grep -c 'canccu-dispatcher intake --step 12. to try again')" 1
+ok "… its checkpoint comment has the intake text, not the planner's" eq "$(grep '^issue comment 95 ' "$FAKE/gh.log" | grep -c 'The intake run of this step failed') $(grep '^issue comment 95 ' "$FAKE/gh.log" | grep -c 'plan again')" "1 0"
+ok "… and says how to go on" eq "$(grep '^issue comment 95 ' "$FAKE/gh.log" | grep -c 'canccu-dispatcher intake --step 12. to try again')" 1
 
 # ---------------------------------------------------------------- the run's key is no issue number (#545)
 ienv title
@@ -62,8 +62,8 @@ ok "a result over several lines is still read whole" eq "$(creates) $(phase12)" 
 
 ienv nojson
 reaped $'Checks are done.\n\nNo result to give.'
-ok "a message with no JSON line: the result is not JSON" eq "$(phase12) $(grep '^issue comment 90 ' "$FAKE/gh.log" | grep -c 'the result is not JSON')" "needs-you 1"
-ok "… said as the rule is" grep -qF "The intake run of this step failed: the result is not JSON (the run's final message must end with the result)." <<<"$(grep '^issue comment 90 ' "$FAKE/gh.log")"
+ok "a message with no JSON line: the result is not JSON" eq "$(phase12) $(grep '^issue comment 95 ' "$FAKE/gh.log" | grep -c 'the result is not JSON')" "needs-you 1"
+ok "… said as the rule is" grep -qF "The intake run of this step failed: the result is not JSON (the run's final message must end with the result)." <<<"$(grep '^issue comment 95 ' "$FAKE/gh.log")"
 
 ienv prosepretty
 reaped $'Checks are done; writing the result now.\n\n'"$(jq . <<<"$GOOD")"
@@ -509,7 +509,7 @@ ienv noepic-failed
 sed -i '/^epic=/d; /^checkpoint=/d' "$CANCCU_HOME/steps/12"
 { issue 101 in-progress "" "3 Events"; issue 201 follow-up "a follow-up"; } | issues
 reaped "not json"
-ok "no epic: the feed ask names a way out that fits" grep -qF '; no epic or checkpoint to answer on: canccu-dispatcher plan --project web 12 lets the step go on, canccu-dispatcher intake --step 12 tries again' <<<"$(awk -F '\t' '$5 == "needs-you"' "$CANCCU_HOME/events")"
+ok "no epic: the feed ask names a way out that fits" grep -qF '; no checkpoint to answer on: canccu-dispatcher plan --project web 12 lets the step go on, canccu-dispatcher intake --step 12 tries again' <<<"$(awk -F '\t' '$5 == "needs-you"' "$CANCCU_HOME/events")"
 
 echo "canccu-intake tests: $npass passed, $nfail failed"
 (( nfail == 0 ))

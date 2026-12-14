@@ -31,7 +31,15 @@ plan_validate() {
     echo '{"errors":["the plan could not be checked"],"overlaps":[],"left_out":[]}'
 }
 
-# step_issue <m>: where the step talks to the lead: its epic, else its checkpoint
+# step_ask_issue <m>: where the step asks the lead for something: its open checkpoint, else nothing
+# (the feed ask then). Never the epic, which only holds the sub-issues and the plan.
+step_ask_issue() {
+  local c; c=$(step_get "$1" checkpoint)
+  [ -n "$c" ] && _issue_open "$c" && echo "$c"
+  return 0
+}
+# step_issue <m>: the step's issue for what is no ask (the plan comment, pings, the snapshot): its
+# epic, else its checkpoint
 step_issue() {
   local e c; e=$(step_get "$1" epic) c=$(step_get "$1" checkpoint)
   if [ -n "$e" ] && _issue_open "$e"; then echo "$e"

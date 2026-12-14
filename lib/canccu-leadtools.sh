@@ -53,7 +53,7 @@ lead_stall() {
 # ---------------------------------------------------------------- plan
 
 # lead_plan <m>: the step's needs-you over its plan is cleared and the next pass plans again: the
-# way out for a step with no epic or checkpoint to remove the label from (step_ny_ask). A stopped
+# way out for a step with no checkpoint to remove the label from (step_ny_ask). A stopped
 # step keeps its stop (it ends by itself); only the plan it would wait on after it goes.
 lead_plan() {
   local m=$1

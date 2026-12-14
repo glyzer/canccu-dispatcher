@@ -106,7 +106,7 @@ hpenv health-ny-step needs-you MERGED needs-you
 echo 'STEP_BUDGET=1' >> "$CANCCU_HOME/config"; echo 'budget_ny=1' >> "$CANCCU_HOME/steps/12"
 echo pkg-12-health > "$CANCCU_HOME/steps/12.keys"; printf '%s\tweb\tpkg-12-health\t5.00\n' "$((NOW - 100))" > "$WORKERS_DIR/spend.log"
 dispatch --once
-ok "… but stays while the step has its own (the budget)" hasnt gh.log "issue edit 90 -R example-org/web --remove-label needs-you"
+ok "… also while the step has its own cause: that ask is on the checkpoint (#568)" has gh.log "issue edit 90 -R example-org/web --remove-label needs-you"
 
 # ---------------------------------------------------------------- 4: earlier packages for the planner
 
@@ -166,14 +166,14 @@ rm -f "$WORKERS_DIR/web-plan-12.lock"; last plan-12 done 'not a plan'
 dispatch --once; dispatch --once
 ok "stop: an invalid plan while stopped → its fix run (#372) waits for the stop, the stop is not posted again" \
   eq "$(stops) $(grep -c 'the plan of wave 1 is invalid' "$FAKE/gh.log") $(stepv ny_kind) $(grep -c -- '--key plan-12' "$FAKE/worker.log")" "1 0 stop 0"
-{ issue 90 epic,needs-you "" "3 Events"; issue 103 ready "" "3 Events"; } | issues
+{ issue 90 epic "" "3 Events"; issue 95 checkpoint,needs-you "" "3 Events"; issue 103 ready "" "3 Events"; } | issues
 dispatch --once
 ok "… the stop resolved: the planner's fix run starts, with the error" \
   eq "$(stepv phase) $(grep -- '--key plan-12' "$FAKE/worker.log" | grep -c 'The errors: not JSON')" "planning 1"
 rm -f "$WORKERS_DIR/web-plan-12.lock"; last plan-12 done 'not a plan'
 dispatch --once
 ok "… its plan invalid too: the step waits on it, with its reason" \
-  eq "$(stepv phase) $(grep -c '^issue comment 90 .*the plan of wave 1 is invalid: not JSON' "$FAKE/gh.log")" "needs-you 1"
+  eq "$(stepv phase) $(grep -c '^issue comment 95 .*the plan of wave 1 is invalid: not JSON' "$FAKE/gh.log")" "needs-you 1"
 ok "… its reason" grep -q '^ny_reason=the plan of wave 1 is invalid' "$CANCCU_HOME/steps/12"
 
 stopenv dry-planner
@@ -264,7 +264,7 @@ S=$CANCCU_HOME/status.json
 ok "… the snapshot names the stop, then the plan" \
   grep -qF 'step 3 Events stopped: its epic #90 is closed while the step runs; then: the plan of wave 1 is invalid: x' \
   <<<"$(jq -r '.needs_you[] | select(.step == 12) | .reason' "$S")"
-{ issue 90 epic,needs-you "" "3 Events"; issue 103 ready "" "3 Events"; } | issues
+{ issue 90 epic "" "3 Events"; issue 95 checkpoint,needs-you "" "3 Events"; issue 103 ready "" "3 Events"; } | issues
 dispatch --once
 ok "… the stop resolved: the step waits on the plan again, with its reason" \
   eq "$(stepv phase) $(stepv ny_reason) $(grep -c -- '--key plan-12' "$FAKE/worker.log")" \
