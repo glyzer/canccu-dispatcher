@@ -880,9 +880,8 @@ live_env() {   # live_env <name> <comment time>: issue 5 needs-you since 10:00, 
 live_env live-comment-during 2030-11-05T10:45:00Z
 dispatch --once
 ok "a comment by the user during the unit's run → not an answer" not grep -q 'The user answered' "$FAKE/worker.log"
-ok "… logged" grep -q '#5: a comment by octo at 2030-11-05T10:45:00Z was posted while a run was alive; not taken as the product owner.s answer' "$CANCCU_HOME/dispatch.log"
-dispatch --once
-ok "… once per comment" eq "$(grep -c 'at 2030-11-05T10:45:00Z was posted while a run was alive' "$CANCCU_HOME/dispatch.log")" 1
+ok "… no GitHub comment about it, no feed line" \
+  eq "$(grep -c '^issue comment' "$FAKE/gh.log") $(cat "$CANCCU_HOME/events" 2>/dev/null | grep -c 'live-comment')" "0 0"
 live_env live-comment-after 2030-11-05T11:30:00Z
 dispatch --once
 ok "a comment posted after the run ended → the answer" grep -q 'web 5 Rules for this run: .* The user answered: Use port 8080.' "$FAKE/worker.log"
@@ -894,6 +893,99 @@ json issue5.json "$(jq -n --argjson a "$(comment 2030-11-05T11:55:00Z 'live')" -
 ok "… one between the runs kept" eq "$(lib user_comments 5 "" 0)" between
 sed -i 's/\t1800$/\t-/' "$WORKERS_DIR/spend.log"
 ok "a finished run with an unknown secs drops nothing it cannot place" eq "$(lib user_comments 5 "" 0 | tr '\n' ' ')" "late in the run  ---  between "
+# a comment posted while a run was alive is queued for the next round (#562): the run below ran
+# 10:30-11:00, the comment came at 10:45
+QT='Comments the user posted while your last run was alive (take them as part of this round):'
+ran() { printf '%s\tweb\t5\t1.00\tbuild\t-\t-\tfresh\t0\t0\t0\t0\t-\t-\t-\t1800\n' "$((NOW - 3600))" > "$WORKERS_DIR/spend.log"; }
+during() { comment 2030-11-05T10:45:00Z "${1:-Use port 8080.}"; }
+resumed() { grep -c 'web 5 Rules for this run' "$FAKE/worker.log"; }
+nyou() { grep -c -- '--add-label needs-you' "$FAKE/gh.log"; }
+# queued_env <name> <comment json> <state...>: unit 5 with the green PR 50, that comment on the issue
+queued_env() {
+  env_new "$1" "${CFG[@]}"
+  { issue 5 in-progress; } | issues
+  p=$(pr 50 5 $HA "${CI:-green}"); printf '%s\n' "$p" | prs
+  json pr50.json "$(detail "$p" 2030-11-05T10:00:00Z)"; route 'pr view 50 *' pr50.json
+  json issue5.json "$(jq -n --argjson a "$2" '{labels: [{name: "in-progress"}], comments: [$a]}')"
+  route 'issue view 5 *' issue5.json
+  state 5 pr=50 "started=$((NOW - 5400))" "${@:3}"; ran
+}
+CFG=()
+queued_env queued-next "$(during)" phase=needs-you "ny_at=$((NOW - 7200))"
+json issue5.json "$(jq -n --argjson a "$(during)" --argjson b "$(comment 2030-11-05T11:30:00Z 'go on')" '{comments: [$a, $b]}')"
+dispatch --once
+ok "the next resume message has the queued comment" grep -q "web 5 .*The user answered: go on .*$QT Use port 8080" "$FAKE/worker.log"
+ok "… once" eq "$(grep -o 'Use port 8080' "$FAKE/worker.log" | wc -l)" 1
+ok "… and cq_at moves" eq "$(st 5 cq_at)" "$NOW"
+queued_env queued-taken "$(during)" phase=needs-you "ny_at=$((NOW - 7200))" "cq_at=$((NOW - 4000))"
+json issue5.json "$(jq -n --argjson a "$(during)" --argjson b "$(comment 2030-11-05T11:30:00Z 'go on')" '{comments: [$a, $b]}')"
+dispatch --once
+ok "a comment an earlier round took (before cq_at) is not sent again" eq "$(resumed) $(grep -c "$QT" "$FAKE/worker.log")" "1 0"
+queued_env queued-alive "$(comment 2030-11-05T11:55:00Z 'still running')" phase=work "started=$((NOW - 600))"
+live_lock 5
+ok "a comment inside a run that is still alive waits" eq "[$(lib queued_comments 5 50)]" "[]"
+
+queued_env queued-question "$(during)" phase=work answers=3 stage=fixing reviewed_sha=$HB
+last 5 "done" 'Question: which port?'
+dispatch --once
+ok "a run that ends with a question, a comment queued → a round, not needs-you" \
+  eq "$(nyou) $(st 5 phase) $(resumed)" "0 work 1"
+ok "… the needs-work round, with the comment" grep -q "web 5 .*needs-work round.*$QT Use port 8080" "$FAKE/worker.log"
+ok "… a new cycle: the next review is a full one" eq "[$(st 5 stage)$(st 5 reviewed_sha)] $(st 5 cq_at)" "[] $NOW"
+ok "… not counted against the fix budget" eq "[$(st 5 fixes)$(st 5 rfixes)]" "[]"
+# CI pending: ready_unpark would lift a needs-you of a green PR in the same pass (the fake gh keeps no label)
+CFG=(FIX_ATTEMPTS=0)
+CI=pending queued_env queued-no-fix "$(during)" phase=work answers=3
+last 5 "done" 'Question: which port?'
+dispatch --once
+ok "… with no fix run left → needs-you as before" eq "$(nyou) $(st 5 phase) $(resumed) [$(st 5 cq_at)]" "1 needs-you 0 []"
+CFG=()
+CI=pending queued_env queued-refused "$(during)" phase=work answers=3
+last 5 "done" 'Question: which port?'; touch "$FAKE/refuse"
+dispatch --once
+ok "… the round does not start → needs-you, the comment stays queued" eq "$(st 5 phase) [$(st 5 cq_at)]" "needs-you []"
+queued_env queued-plan "$(during)" phase=work
+p=$(pr 50 5 $HA pending "" true "Tier: plan"); printf '%s\n' "$p" | prs
+last 5 "done" 'plan written'
+dispatch --once
+ok "a plan waiting for its OK is never turned into a round" eq "$(st 5 phase) $(resumed)" "needs-you 0"
+
+draftenv queued-draft draft.json 3600
+ran
+json issue5.json "$(jq -n --argjson a "$(during)" '{comments: [$a]}')"; route 'issue view 5 *' issue5.json
+state 5 phase=check "check_at=$NOW" pr=50 "started=$((NOW - 5400))"
+dispatch --once
+ok "a run that left a draft (needs-you of stage work), a comment queued → a round" \
+  eq "$(asked_draft) $(st 5 phase) $(grep -c "$QT" "$FAKE/worker.log")" "0 work 1"
+
+review_env queued-accept-wait 'Review verdict: pass' review
+json issue5.json "$(jq -n --argjson a "$(during accepted)" '{labels: [{name: "manual-accept"}], comments: [$a]}')"
+state 5 phase=review pr=50 review_sha=$HA stage=review "started=$((NOW - 5400))"; ran
+dispatch --once
+ok "a pass that would wait for accept, a comment queued → a round" eq "$(st 5 phase) $(resumed)" "work 1"
+ok "… the queued 'accepted' does not accept: no merge" hasnt gh.log "pr merge"
+ok "… no accept asked" hasnt gh.log "waits for your accept"
+ok "… and the next review is asked for, so no pass is reused" eq "$(st 5 review_asked)" 1
+queued_env queued-accept-word "$(during accepted)" phase=accept accept_sha=$HA "accept_at=$((NOW - 7200))"
+dispatch --once
+ok "a queued 'accepted' on a PR that waits → no accept" eq "$(st 5 phase) $(grep -c '^pr merge' "$FAKE/gh.log")" "accept 0"
+queued_env queued-verdict "$(during "Review verdict: pass $HA")" phase=needs-you "ny_at=$((NOW - 7200))"
+ok "a queued verdict line is no round text either" eq "[$(lib queued_comments 5 50)]" "[]"
+
+queued_env queued-old-line "$(during)" phase=needs-you "ny_at=$((NOW - 7200))"
+lib feed_open live-5-2030-11-05T10:45:00Z po ask live-comment 5 50 https://github.com/example-org/web/issues/5 "#5: post it again"
+dispatch --once
+ok "an open live-comment feed line is settled" grep -q "closes $(awk -F '\t' '$5 == "live-comment" { print $2 }' "$CANCCU_HOME/events"): comments are queued now" "$CANCCU_HOME/events"
+
+queued_env queued-cut "$(during)" phase=limited
+mkdir -p "$CANCCU_HOME/handoffs"; printf 'kind: fix\nFix the finding.\n' > "$CANCCU_HOME/handoffs/5.task"
+dispatch --once
+ok "a continued run keeps the comments in its task: a second cut loses neither" \
+  eq "$(head -1 "$CANCCU_HOME/handoffs/5.task") $(grep -c 'Fix the finding' "$CANCCU_HOME/handoffs/5.task") $(grep -c 'Use port 8080' "$CANCCU_HOME/handoffs/5.task")" "kind: fix 1 1"
+env_new queued-first-start
+{ issue 6 ready; } | issues
+dispatch --once
+ok "a first start sets cq_at: its own comments are queued from then on" eq "$(st 6 cq_at)" "$NOW"
 env_new resume-paused-backoff
 { issue 5 in-progress; issue 6 ready; } | issues
 state 5 phase=limited
