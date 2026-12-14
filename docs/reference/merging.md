@@ -107,11 +107,9 @@ applies:
    Then a path the rules' `USER_VISIBLE_PATHS` match, less the `TEST_PATHS` ones (`users see it:
    <path>`, [`rules.md`](rules.md#user-visible-paths));
 7. an issue (any issue of a package) with an `Accept: po` line in its body;
-8. a unit's risk class is `high` (a fast-lane issue's too): the highest of the issue body's
-   `Risk:` line (any issue of a package), the PR's `Risk:` line, the passing review's `Risk:`
-   line (an earlier review's still counts) and a package's planned class; for the health pass
-   also a diff that touches `HIGH_RISK_PATHS` ([`packages.md`](packages.md)). It waits for you,
-   or for the leader with `LEADER_ACCEPTS_HIGH_RISK=1` ([`leader.md`](leader.md));
+8. a unit's risk class is `high`: the highest of the `Risk:` lines of its issues, PR and reviews,
+   and a package's planned class; a health pass's diff touching `HIGH_RISK_PATHS` too
+   ([`packages.md`](packages.md));
 9. the passing review has a `Maintainer accept: <reason>` line (a breaking contract, a
    destructive migration);
 10. `AUTO_MERGE_UNTIL` is set and is not a real date, or today is on or after it;
