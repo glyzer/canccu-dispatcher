@@ -223,22 +223,22 @@ risk_max() {
   for r; do [ -n "$r" ] && [ -n "${rank[$r]:-}" ] || continue; { [ -z "$best" ] || (( rank[$r] > rank[$best] )); } && best=$r; done
   echo "$best"
 }
-# risk_source <plan> <pr> <reviewer> <paths>: the first source that says high
+# risk_source <plan> <pr> <reviewer> <paths> <issue>: the first source that says high
 risk_source() {
-  local s; for s in plan:$1 PR:$2 reviewer:$3 paths:$4; do [ "${s#*:}" = high ] && { echo "${s%%:*}"; return; }; done
+  local s; for s in plan:$1 issue:$5 PR:$2 reviewer:$3 paths:$4; do [ "${s#*:}" = high ] && { echo "${s%%:*}"; return; }; done
 }
-# effective_risk <unit> <pr body> <changed paths> [the PR comments' reviewer class]: a package's
-# risk class, the highest of the plan, the PR's Risk: line and the reviewer (the full review's too,
-# after its fix-check); the health pass is high when it touches HIGH_RISK_PATHS. A high class names
-# its first source ("high (plan)"). Empty for a unit with no class (a single issue).
+# effective_risk <unit> <pr body> <changed paths> [the PR comments' reviewer class] [the issue
+# bodies' class]: any unit's risk class, the highest of the plan (a package's), the issues' and the
+# PR's Risk: lines and the reviewer (the full review's too, after its fix-check); the health pass is
+# high when it touches HIGH_RISK_PATHS. A high class names its first source ("high (plan)"). Empty
+# when nothing states one.
 effective_risk() {
-  local n=$1 rp rpr rr rpath="" risk
-  [ -n "$(st_get "$n" pkg)" ] || return 0
+  local n=$1 rp rpr rr ri=${5:-} rpath="" risk
   rp=$(st_get "$n" risk) rpr=$(pr_risk_of "$2")
   rr=$(risk_max "${4:-}" "$(st_get "$n" review_risk)")
   is_health "$n" && { rpath=normal; [ -n "$HIGH_RISK_PATHS" ] && grep -qiE "$HIGH_RISK_PATHS" <<<"$3" && rpath=high; }
-  risk=$(risk_max "$rp" "$rpr" "$rr" "$rpath")
-  [ "$risk" = high ] && risk="high ($(risk_source "$rp" "$rpr" "$rr" "$rpath"))"
+  risk=$(risk_max "$rp" "$ri" "$rpr" "$rr" "$rpath")
+  [ "$risk" = high ] && risk="high ($(risk_source "$rp" "$rpr" "$rr" "$rpath" "$ri"))"
   echo "$risk"
 }
 
@@ -271,7 +271,7 @@ AGENT_PATHS='(^|/)\.claude/|(^|/)\.mcp\.json$|(^|/)(CLAUDE(\.local)?|AGENTS)\.md
 gated_re() { echo "${GATED_PATHS:+$GATED_PATHS|}$AGENT_PATHS"; }
 
 # classify_pure <files> <pr body> <issue labels> <maintainer accept reason> <repo> <plan approved 0|1> [risk]
-#   risk: a package's effective class with its source, e.g. "high (plan)"
+#   risk: the unit's effective class with its source, e.g. "high (plan)"
 #   → "auto" or "manual: <first reason>"
 classify_pure() {
   local files=$1 body=$2 labels=$3 maccept=$4 repo=$5 plan_ok=${6:-0} risk=${7:-} p t hold=""
@@ -346,16 +346,16 @@ classify() {
   files=$(pr_files_raw "$pr") || { echo "manual: gh error reading the files of PR #$pr"; return; }
   (( $(grep -c . <<<"$files") >= PR_FILES_CAP )) && { echo "manual: PR #$pr lists $PR_FILES_CAP+ files (the API's cap)"; return; }
   files=$(tr '\t' '\n' <<<"$files" | grep .)
-  labels=""
+  local irisk=""; labels=""
   for m in $(members_of "$n"); do
-    l=$(ghj issue view "$m" -R "$REPO" --json labels,body,author | jq -c '[.]' | typed_issues | jqr '.[0].labels[]?.name') || { echo "manual: gh error reading issue #$m"; return; }
-    labels+="$l"$'\n'
+    l=$(ghj issue view "$m" -R "$REPO" --json labels,body,author | jq -c '[.]' | typed_issues) || { echo "manual: gh error reading issue #$m"; return; }
+    labels+="$(jqr '.[0].labels[]?.name' <<<"$l")"$'\n'
+    irisk=$(risk_max "$irisk" "$(pr_risk_of "$(jqr '.[0].body // ""' <<<"$l")")")
   done
   # a Maintainer accept line of the full review still holds after its fix-check passes
   ma=$(maintainer_accept_of "$j"); [ -n "$ma" ] || ma=$(st_get "$n" review_maccept)
-  local body risk rrisk=""; body=$(jqr '.body // ""' <<<"$j")
-  [ -n "$(st_get "$n" pkg)" ] && rrisk=$(review_risk_of "$j")
-  risk=$(effective_risk "$n" "$body" "$files" "$rrisk")
+  local body risk; body=$(jqr '.body // ""' <<<"$j")
+  risk=$(effective_risk "$n" "$body" "$files" "$(review_risk_of "$j")" "$irisk")
   # users see it, in a step: listed for the wave's accept; a security issue keeps its own
   if wave_mode && [ -n "$(st_get "$n" step)" ] && ! grep -qx security <<<"$labels"; then
     VIS_WAVE=1; st_set "$n" visible="$(visible_path "$files")"

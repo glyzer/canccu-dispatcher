@@ -66,9 +66,12 @@ review_effort() {
   stats=$(ghj api --paginate "repos/$REPO/pulls/$1/files" \
             -q '.[] | "\(.filename)\t\(.changes // 0)", (.previous_filename // empty | "\(.)\t0")') || stats=""
   body=$(pr_get "$1" '.body // ""')
-  # the reviewer's class from the PR comments counts, as in classify (only a package has a class)
-  [ -n "${2:-}" ] && [ -n "$(st_get "$2" pkg)" ] && rrisk=$(review_risk_of "$(pr_detail "$1" 2>/dev/null)")
-  [ -n "${2:-}" ] && risk=$(effective_risk "$2" "$body" "$(cut -f1 <<<"$stats")" "$rrisk")
+  # the reviewer's class from the PR comments counts, as in classify. Only a package's effort follows
+  # its class: a single issue's counts for the merge alone
+  if [ -n "${2:-}" ] && [ -n "$(st_get "$2" pkg)" ]; then
+    rrisk=$(review_risk_of "$(pr_detail "$1" 2>/dev/null)")
+    risk=$(effective_risk "$2" "$body" "$(cut -f1 <<<"$stats")" "$rrisk")
+  fi
   review_effort_pure "$stats" "$body" "${risk%% *}"
 }
 
