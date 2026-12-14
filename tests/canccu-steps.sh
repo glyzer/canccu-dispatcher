@@ -248,7 +248,7 @@ ok "… its package is refused, so the wave is over and the rest is planned agai
   eq "$(lib eval 'fetch; fetch_steps; package_status 12 a') $(grep -c -- '--key plan-12' "$FAKE/worker.log")" "refused 2"
 
 stepenv planner-bad
-BAD='{"schema":1,"step":12,"wave":1,"packages":[{"name":"a","issues":[101,999],"risk":"low","risk_reason":"x","areas":[],"depends_on":[]}]}'
+BAD='{"schema":1,"step":12,"wave":1,"packages":[{"name":"a","issues":[999],"risk":"low","risk_reason":"x","areas":[],"depends_on":[]}]}'
 dispatch --once; planned 1 "$BAD"
 dispatch --once
 ok "planner (#372): a first invalid plan → no needs-you, the planner runs again" \

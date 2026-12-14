@@ -6,6 +6,11 @@ Every release of canccu-dispatcher, newest first. The version is in `VERSION`;
 
 ## Unreleased
 
+**Fixed:**
+
+- A plan naming an issue the planner was not given no longer rejects the valid packages with it:
+  the issue is left out and logged. `wave <w> is over` now says why a package never started (#583).
+
 **Added:**
 
 - `canccu-dispatcher ack <n> [--until <m>] [--why <text>]` and `ack --clear <n>`: an acknowledged

@@ -61,7 +61,11 @@ also gives each package `"lines"`, its estimate of the changed lines (optional; 
 1 or more). The check: valid JSON and schema, the right step and wave,
 names `[a-z0-9-]` of at most 30 characters, unique, not `health`, not used earlier in the step;
 every issue at most once and only handed issues that are still eligible; a risk class with a
-reason; known dependencies, none on itself, no cycle. A new package whose `areas` overlap a
+reason; known dependencies, none on itself, no cycle. Before that check, an issue the planner was
+not handed (one already running in an earlier package, say) is cut from the plan and logged
+(`wave <w>: left out of the plan, not in the list the planner was given: #<n>`): a package left
+empty goes, a dependency on it moves to the earlier package holding its issues, and the other
+packages start. A plan with no package left is invalid as a whole. A new package whose `areas` overlap a
 running package's and that does not depend on it is no error: the dispatcher adds the dependency
 and says so in the plan's `notes` and the log (`wave <w>: <x> overlaps running <r> in <area>;
 depends on it now`). A planned issue whose blockers cannot be read (a `gh` error) holds the plan:
@@ -105,7 +109,8 @@ medium effort ([`reviews.md`](reviews.md)); the other manual rules apply as alwa
 
 A wave is over when every package of its plan is merged, closed, refused, waiting for your accept
 or `needs-you`, or blocked behind one; then the planner plans what is left. Issues that join the
-step mid-wave wait for the next wave.
+step mid-wave wait for the next wave. When a package of the plan never started, the log line
+says why (`wave <w> is over (not started: <name> waits for <name>)`).
 
 **A waiting package holds only its dependants**: one that waits for an accept or `needs-you`
 blocks the packages that `depends_on` it, never the rest of the step. The issues of the plan's
