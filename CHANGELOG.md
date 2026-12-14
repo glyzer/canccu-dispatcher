@@ -8,6 +8,9 @@ Every release of canccu-dispatcher, newest first. The version is in `VERSION`;
 
 **Added:**
 
+- `canccu-dispatcher ack <n> [--until <m>] [--why <text>]` and `ack --clear <n>`: an acknowledged
+  unit posts no comment and writes no feed line for the same cause; a closed issue's unit or PR
+  gets no stall or idle line, and the open ones settle (#564).
 - Every merged unit writes one `merged` info line to the feed (owner `leader` with `LEADER=on`,
   else `po`), so `canccu-dispatcher wait --owner leader|po` delivers each merge (#565).
 - A config file that still sets a removed key gets one warning: in `canccu-dispatcher doctor`

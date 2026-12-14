@@ -366,5 +366,136 @@ ok "… canccu-status lists it under needs you" grep -qF '#5 · Issue 5 (labelle
 dispatch --once
 ok "… once" eq "$(lines)" 2
 
+# ---------------------------------------------------------------- the leader's ack of a unit (#564)
+
+ackcmd() { PATH="$fb:$PATH" CANCCU_WORKER="$fb/worker" timeout 30 "$root/bin/canccu-dispatcher" ack "$@"; }
+RED="CI of PR #50 is red"
+# ack_unit <name> [config line...]: unit 5 parked at CI in needs-you with its open line id 1
+ack_unit() {
+  env_new "$1" "${@:2}"
+  { issue 5 needs-you; } | issues
+  pr 50 5 "$HA" red | prs
+  lib feed leader ask needs-you 5 50 https://example.invalid/50 "#5 needs-you" >/dev/null
+  state 5 phase=needs-you pr=50 "reason=$RED" ny_kind= ny_stage=ci "ny_at=$NOW" ev_id=1 owner=leader "phase_at=$NOW"
+}
+comments() { grep -c '^issue comment 5 ' "$FAKE/gh.log"; }
+acked() { [ -n "$(st 5 ack_at)" ] && echo yes || echo no; }
+
+ack_unit feed-ack-same LEADER=on
+ackcmd 5 >/dev/null
+lib st_set 5 phase=check
+n=$(lines)
+lib needs_you 5 "$RED" "" "" ci
+ok "an acked unit, the same needs-you reason: no comment" eq "$(comments)" 0
+ok "… and no feed line" eq "$(lines)" "$n"
+ok "… but the label and the phase" eq "$(grep -c '^issue edit 5 .*--add-label needs-you' "$FAKE/gh.log") $(st 5 phase)" "1 needs-you"
+ok "… and a log line" grep -qF "#5 needs-you again (acknowledged): $RED" "$CANCCU_HOME/dispatch.log"
+lib st_set 5 phase=check
+lib needs_you 5 "CI of PR #50 is red again: another job" "" "" ci
+ok "… another text of the same kind and stage is the same cause" eq "$(comments) $(lines)" "0 $n"
+lib st_set 5 phase=check
+lib needs_you 5 "the worker asks which colour" "" question ci
+ok "… a different reason is raised: a comment and a feed line" eq "$(comments) $(lines)" "1 $((n + 1))"
+lib st_set 5 phase=check
+lib needs_you 5 "a second, unacknowledged question" "" question ci
+ok "… the kind and stage of a later, unacknowledged one are not covered" eq "$(comments)" 2
+
+ack_unit feed-ack-until LEADER=on
+ackcmd 5 --until 9 --why "waits on the other one" >/dev/null
+dispatch --once
+ok "ack --until a closed issue: one ack-ended line" eq "$(awk -F '\t' '$5 == "ack-ended" { print $3, $4, $6, $9 }' "$(EV)")" \
+  "leader info 5 #5: #9 closed; your ack on #5 ended"
+ok "… and the ack is cleared" eq "$(acked)|$(st 5 ack_reason)|$(st 5 ack_until)|$(st 5 ack_why)" "no|||"
+dispatch --once
+ok "… once" eq "$(grep -cP '\tack-ended\t' "$(EV)")" 1
+
+ack_unit feed-ack-until-po LEADER=off
+{ issue 5 needs-you; issue 9 ""; } | issues
+ackcmd 5 --until 9 >/dev/null
+dispatch --once
+ok "… an open issue keeps the ack" eq "$(acked) $(grep -cP '\tack-ended\t' "$(EV)")" "yes 0"
+{ issue 5 needs-you; } | issues
+dispatch --once
+ok "… LEADER=off: the ack-ended line is the product owner's" eq "$(awk -F '\t' '$5 == "ack-ended" { print $3 }' "$(EV)")" po
+
+ack_unit feed-ack-run
+ackcmd 5 >/dev/null
+lib resume 5 "go on"
+ok "a new run clears the ack" eq "$(acked) $(st 5 phase)" "no work"
+
+ack_unit feed-ack-comment
+ackcmd 5 >/dev/null
+json pr50.json "$(detail "$(pr 50 5 "$HA" red)" 2030-11-05T11:00:00Z)"; route 'pr view 50 *' pr50.json
+json issue5.json '{"comments": [{"author": {"login": "octo"}, "createdAt": "2030-11-05T12:00:30Z", "body": "try again"}]}'
+route 'issue view 5 *' issue5.json
+dispatch --once
+ok "a user comment still resumes an acked unit, which ends the ack" eq "$(acked) $(st 5 phase)" "no work"
+
+ack_unit feed-ack-head
+ackcmd 5 >/dev/null
+dispatch --once
+ok "the same PR head keeps the ack" eq "$(acked)" yes
+pr 50 5 "$HB" red | prs
+dispatch --once
+ok "a new PR head ends it" eq "$(acked)" no
+
+ack_unit feed-ack-idle LEADER=on
+lib st_set 5 phase=check
+ackcmd 5 >/dev/null
+printf 'phase_at=%s\n' "$((NOW - 7200))" >> "$CANCCU_HOME/state/5"
+n=$(lines)
+lib eval 'ISSUES=$(cat "$FAKE/issues.json"); feed_idle 5'
+ok "feed_idle skips an acked unit" eq "$(lines)" "$n"
+
+ack_unit feed-ack-handover LEADER=on
+printf 'ev_at=%s\n' "$((NOW - 3660))" >> "$CANCCU_HOME/state/5"
+ackcmd 5 >/dev/null
+lib feed_handover
+ok "feed_handover skips an acked unit" eq "$(st 5 owner) $(lines)" "leader 1"
+
+env_new feed-ack-ready IDLE_ALARM_MIN=60
+{ issue 8 ready; } | issues
+state 8 ack_at="$NOW"
+printf 'ready_since=%s\n' "$((NOW - 7200))" > "$CANCCU_HOME/idle"
+lib eval 'ISSUES=$(cat "$FAKE/issues.json"); ready_stall "$(now)" 60'
+ok "ready_stall skips an acked unit" eq "$(lines)" 0
+
+env_new feed-ack-stall
+{ issue 5 needs-you; issue 6 ""; } | issues
+json prs.json '[{"number":50,"author":{"login":"octo"},"mergeable":"CONFLICTING","headRefName":"5-thing"},{"number":60,"author":{"login":"octo"},"mergeable":"CONFLICTING","headRefName":"6-thing"}]'
+state 5 phase=needs-you pr=50 ack_at="$NOW"
+ok "lead_stall skips an acked unit's PR" eq "$(stallcmd)" "stall: PR #60 conflicts with main (no CI runs until it merges main)"
+
+# ---------------------------------------------------------------- closed issues (#564)
+
+env_new feed-closed-stall
+{ issue 6 ""; } | issues
+json prs.json '[{"number":50,"author":{"login":"octo"},"mergeable":"CONFLICTING","headRefName":"5-thing"},{"number":60,"author":{"login":"octo"},"mergeable":"CONFLICTING","closingIssuesReferences":[{"number":6}]},{"number":70,"author":{"login":"octo"},"mergeable":"CONFLICTING","headRefName":"other"}]'
+ok "lead_stall gives no line for a closed issue's PR (a PR naming no issue still counts)" eq "$(stallcmd | cut -d' ' -f2-3 | tr '\n' ' ')" "PR #60 PR #70 "
+
+env_new feed-closed-idle
+state 5 phase=check pr=50 "phase_at=$((NOW - 7200))"
+lib eval 'ISSUES="[]"; feed_idle 5'
+ok "feed_idle gives no line for a closed issue's unit" eq "$(lines)" 0
+
+env_new feed-closed-settle LEADER=on
+{ issue 5 ""; } | issues
+json prs.json '[{"number":50,"author":{"login":"octo"},"mergeable":"CONFLICTING","headRefName":"5-thing"}]'
+lib feed_stalls
+lib eval 'feed_open pr-50 po ask pr-needs-you 5 50 - "PR #50 needs-you"'
+i=$(lib feed leader ask idle 5 50 - "#5 sits")
+state 5 phase=check pr=50 "idle_ev=$i"
+lib eval 'ISSUES=$(cat "$FAKE/issues.json"); closed_settle_tick'
+ok "an open issue's lines stay open" eq "$(grep -c 'issue closed' "$(EV)")" 0
+lib eval 'ISSUES="[]"; PRS=$(cat "$FAKE/prs.json"); closed_settle_tick; closed_settle_tick'
+ok "a closed issue's stall, idle and pr lines are settled, once" eq "$(grep 'issue closed' "$(EV)" | cut -f9 | sort | tr '\n' ' ')" \
+  "closes 1: issue closed closes 2: issue closed closes 3: issue closed "
+ok "… and the idle line's id goes" eq "$(st 5 idle_ev)" ""
+
+env_new feed-closed-pr
+pr 50 5 "$HA" green needs-you | prs
+lib eval 'ISSUES="[]"; PRS=$(cat "$FAKE/prs.json"); feed_tick'
+ok "feed_tick opens no pr line for a closed issue's PR" eq "$(lines)" 0
+
 echo "canccu-feed tests: $npass passed, $nfail failed"
 (( nfail == 0 ))
