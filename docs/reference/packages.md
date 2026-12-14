@@ -94,8 +94,10 @@ are closed: one line goes to `steps/<m>.packages`.
 ### Risk classes
 
 `low`, `normal` or `high`: the highest of the plan's, the PR's `Risk:` line and the reviewer's
-(the full review's still counts after the fix-check). `high` makes the PR manual (`manual: risk
-high (<source>)`) and the review high effort; a `low` or `normal` package is reviewed at
+(the full review's still counts after the fix-check). For the merge an issue body's `Risk:` line
+counts too, and every unit has a class, a fast-lane issue included ([`merging.md`](merging.md),
+rule 8). `high` makes the PR manual (`manual: risk high (<source>)`); for a package it also makes
+the review high effort, and a `low` or `normal` package is reviewed at
 medium effort ([`reviews.md`](reviews.md)); the other manual rules apply as always
 ([`merging.md`](merging.md)).
 

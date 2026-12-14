@@ -107,8 +107,8 @@ applies:
    Then a path the rules' `USER_VISIBLE_PATHS` match, less the `TEST_PATHS` ones (`users see it:
    <path>`, [`rules.md`](rules.md#user-visible-paths));
 7. an issue (any issue of a package) with an `Accept: po` line in its body;
-8. a package's risk class is `high`: from the plan, the PR's `Risk:` line or the reviewer,
-   whichever is highest; for the health pass, a diff that touches `HIGH_RISK_PATHS`
+8. a unit's risk class is `high`: the highest of the `Risk:` lines of its issues, PR and reviews,
+   and a package's planned class; a health pass's diff touching `HIGH_RISK_PATHS` too
    ([`packages.md`](packages.md));
 9. the passing review has a `Maintainer accept: <reason>` line (a breaking contract, a
    destructive migration);

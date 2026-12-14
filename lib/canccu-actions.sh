@@ -286,7 +286,8 @@ act_verdict() {
       light_upgrade "$n" "$pr" "$head" "$j" "$at" && return 0
       # any pass leaves the fix round: the next push is again measured against full_sha
       # (postpass_step), not taken for a fix of findings
-      st_set "$n" pass_sha="$head" stage=review
+      # the class is kept: a head after a merge of main has no verdict of its own to read it from
+      st_set "$n" pass_sha="$head" stage=review review_risk="$(risk_max "$(review_risk_of "$j")" "$(st_get "$n" review_risk)")"
       after_pass "$n" "$pr" "$head" "$what" || return 0
       st_set "$n" verdict_at="$at" ;;
     changes)
