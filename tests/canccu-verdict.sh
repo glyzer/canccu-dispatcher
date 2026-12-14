@@ -80,6 +80,32 @@ ok "a verdict for another head → nothing" eq "$(lib review_effective "$F" "$HB
 printf '**Blocking:** none\n**Non-blocking:**\n- [style] a.sh:1 — x\n**Findings:** 0 blocking, 1 non-blocking, 0 pre-existing\n**Review verdict: pass %s**\n' "$HA" > "$F"
 ok "markdown marks around the headings and the lines count" eq "$(lib review_effective "$F" "$HA")" "pass 0 1 0 0 -"
 
+# ---------------------------------------------------------------- a regression blocks wherever it is listed (#566)
+
+env_new regression
+F=$E/review.md
+REG=$'- [regression] src/r.ts:7 — the export is empty now\n   Evidence: main writes every row, the PR writes none'
+review pass "0 1 0" "" "$REG" > "$F"
+ok "[regression] with Evidence: under Non-blocking: → changes, counted once" \
+  eq "$(lib review_effective "$F" "$HA")" "changes 1 0 0 0 regression"
+ok "… the fix round gets it" eq "$(lib blocking_numbered "$(cat "$F")" | head -1)" "Finding 1: [regression] src/r.ts:7 — the export is empty now"
+ok "… findings_count counts it once" eq "$(lib findings_count "$F" "$HA")" "1 0"
+ok "… when settled it does not block" \
+  eq "$(REVIEW_SETTLED=$'regression\tsrc/r.ts\t7' lib review_effective "$F" "$HA")" "pass 0 1 0 0 -"
+ok "… unchanged since the pass, it still blocks" \
+  eq "$(REVIEW_PASSRULE=1 lib review_effective "$F" "$HA")" "changes 1 0 0 0 regression"
+review changes "1 0 0" "1. ${REG#- }" > "$F"
+ok "under Blocking:, unchanged since the pass and outside the diff, it still blocks" \
+  eq "$(REVIEW_PASSRULE=1 REVIEW_PREEX=1 REVIEW_DIFF=$'src/other.ts\t1\t2' lib review_effective "$F" "$HA")" "changes 1 0 0 0 regression"
+review pass "0 1 0" "" '- [regression] src/r.ts:7 — no evidence here' > "$F"
+ok "without Evidence: it does not block" eq "$(lib review_effective "$F" "$HA")" "pass 0 1 0 0 -"
+review pass "0 0 1" "" "" "$REG" > "$F"
+ok "under Pre-existing: it does not block" eq "$(lib review_effective "$F" "$HA")" "pass 0 0 1 0 -"
+: > "$CANCCU_HOME/brake"
+ok "… nor while the brake is on" eq "$(lib review_effective "$F" "$HA")" "pass 0 0 1 0 -"
+review pass "0 1 0" "" "$REG" > "$F"
+ok "… and under Non-blocking: it blocks then too" eq "$(lib review_effective "$F" "$HA")" "changes 1 0 0 0 regression"
+
 # ---------------------------------------------------------------- the dispatcher rewrites and posts
 
 venv demote "$(review changes "3 0 0" "$DEMOTED")"

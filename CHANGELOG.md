@@ -13,6 +13,9 @@ Every release of canccu-dispatcher, newest first. The version is in `VERSION`;
 - A config file that still sets a removed key gets one warning: in `canccu-dispatcher doctor`
   (never a failure) and once in the dispatcher's log (#567).
 
+- A finding classed `regression` (behaviour that works on main breaks with the PR) blocks with
+  its `Evidence:` line wherever the reviewer lists it, `Non-blocking:` included (#566).
+
 **Removed:**
 
 - The context pack and its keys `CONTEXT_PACK_MODEL` and `BUDGET_PACK` (#567,

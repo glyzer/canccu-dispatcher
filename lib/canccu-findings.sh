@@ -18,7 +18,8 @@ _NB_AWK='
   (on && want) || (!on && !want) { print }'
 
 # nonblocking_of <review body>: what goes to the follow-up issue. A body with the block of §8
-# (review_valid): every item but the blocking ones left (Non-blocking:, the demoted, Pre-existing:).
+# (review_valid): every item but the blocking ones left (Non-blocking:, the demoted, Pre-existing:);
+# a [regression] that blocks from Non-blocking: is one left, so it gets the fix round, no ticket.
 # Else (a verdict posted by hand, or from before §8) the items of its Non-blocking section, blank
 # lines and "none" dropped.
 nonblocking_of() {

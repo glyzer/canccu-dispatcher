@@ -25,10 +25,16 @@ Review verdict: <pass|changes> <sha>
 
 - **Classes.** Blocking: `correctness`, `security`, `criterion` (an acceptance criterion not met),
   `contract` (a name, default, text or format of this file not used as written), `data-loss`
-  (data lost that the issue does not ask to remove), `test` (a behaviour change without a test that failed before it). Never blocking: `style`,
+  (data lost that the issue does not ask to remove), `test` (a behaviour change without a test that failed before it),
+  `regression` (behaviour that works on main breaks with this PR; its `Evidence:` line names what
+  main does and what the PR does). Never blocking: `style`,
   `docs`, `simplify`, `test-gap` (a test that could be better), `other`. A finding under
   `Blocking:` with a never-blocking class, no class, or no `Evidence:` line counts as
   non-blocking; the verdict is `changes` only when at least one blocking finding is left.
+- **A regression blocks wherever it is listed:** a `regression` with `Evidence:` under
+  `Non-blocking:` blocks like one under `Blocking:`, and leaves `<n>` for `<b>`. The unchanged and
+  placement demotions do not apply to it; a settled one (a person's decision) does not block.
+  Under `Pre-existing:` it is no regression (the base has the bug) and never blocks.
 - **Pre-existing:** the bug happens at the base too, with the same input; a changed line that
   calls it, or sits next to it, does not make it new. It is new only when the diff adds a path to
   it, and then the finding names that line as `Reached by: <file:line>`. `test` and `criterion`

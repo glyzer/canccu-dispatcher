@@ -40,7 +40,8 @@ a `test` or `criterion` finding is never pre-existing.
 fix-check's, `pass` or `changes`, once per verdict and head) the dispatcher files the items under
 "Non-blocking:" (with the demoted and the pre-existing ones) as checklist lines in the body of one
 ticket per step, `Follow-ups: step <title>`, or `Follow-ups: fast lane` for an issue outside a
-step ([`findings.md`](findings.md#the-follow-up-ticket)). The
+step ([`findings.md`](findings.md#the-follow-up-ticket)). A `[regression]` with `Evidence:`
+blocks from that section too, so it is not filed. The
 fix run of a `changes` verdict gets only the blocking findings, and the fix-check checks only
 those (its file opens with `Change:` too). They are saved to `reviews/<pr>/<head>.findings.md`
 before the fix run starts; its prompt names that file and inlines at most their first 3,000
