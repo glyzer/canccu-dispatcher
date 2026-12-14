@@ -17,6 +17,7 @@ later; later 7400
 ok "nothing running, ready or waiting for IDLE_ALARM_MIN: one queue-empty" eq "$(kinds queue-empty)" 1
 ok "… class ask, owner po without a leader" eq "$(field queue-empty 3) $(field queue-empty 4)" "po ask"
 ok "… it says what waits" grep -qF '1 follow-up open' <<<"$(field queue-empty 9)"
+ok "… without a notes count" not grep -qw 'notes' <<<"$(field queue-empty 9)"
 ok "… canccu-status's line" grep -qE '^idle since 2030-11-05T12:00:00Z: nothing ready' <<<"$(lib idle_status)"
 live_lock 9; later 7500
 ok "work starts: the line is closed" eq "$(kinds closed)" 1

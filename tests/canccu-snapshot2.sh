@@ -55,8 +55,8 @@ ok "snapshot: steps[]: the plan" eq "$(sj '.steps[0].plan | [.wave, (.at|type), 
 ok "snapshot: steps[]: each package's stage and risk class" \
   eq "$(sj '[.steps[0].plan.packages[] | "\(.name):\(.key):\(.state):\(.risk):\(.risk_effective):\(.pr):\(.branch)"] | join(" ")')" \
   "auth:pkg-12-auth:review:high:high:50:pkg-12-auth list:104:blocked:low:low:null:null"
-ok "snapshot: steps[]: health and notes" eq "$(sj '.steps[0] | [.health.state, .health.key, (.notes[0] | "\(.kind) \(.pr) \(.text)")] | join(" | ")')" \
-  "n/a | pkg-12-health | follow-up 50 split the parser"
+ok "snapshot: steps[]: health, and no notes though an old notes file is on disk" \
+  eq "$(sj '.steps[0] | [.health.state, .health.key, (.notes | tostring)] | join(" | ")')" "n/a | pkg-12-health | []"
 ok "snapshot: the current step" eq "$(sj .current_step)" 12
 ok "snapshot: a running package: package, issues, risk, the lead issue" \
   eq "$(sj '.running[] | select(.key == "review-50") | [.package, (.issues|tostring), .risk, .issue, .kind] | map(tostring) | join(" ")')" "pkg-12-auth [101,103] high 101 review"
@@ -126,11 +126,6 @@ for part in '.other_runs[0]' '.step_overview[1]' '.step_overview[1].issues[0]' '
 done
 ok "fixture steps.json: schema 2" eq "$(jq .schema "$F")" 2
 
-# a step without a notes file yet: no notes, and nothing in dispatch.log
-rm -f "$CANCCU_HOME/steps/12.notes"; : > "$CANCCU_HOME/dispatch.log"; dispatch --once
-ok "snapshot: a step without a notes file has no notes" eq "$(sj '.steps[0].notes | tostring')" "[]"
-ok "… and dispatch.log has no error for it" not grep -F "12.notes" "$CANCCU_HOME/dispatch.log"
-
 # (the monitor's inbox): where a needs-you unit parked, a unit's CI state and its CI wait cap,
 # a needs-you unit's issues, repeated events folded
 env_new snap62
@@ -178,22 +173,21 @@ jq -nc '[range(1; 301) | {number: (1000 + .), title: ("Checkpoint \(.) " + ("c" 
          labels: [{name: "checkpoint"}]}]' > "$FAKE/cps.json"
 jq -nc '[range(1; 301) | {number: (100 + .), title: ("Issue \(.) " + ("t" * 512)), labels: [], body: ("b" * 1024),
          milestone: {title: "3 Events"}}]' > "$FAKE/issues.json"
-# the step's plan (one merged package with a 300 KiB reason) and 300 notes of 1 KiB
+# the step's plan (one merged package with a 300 KiB reason)
 mkdir -p "$CANCCU_HOME/steps"
 jq -nc '{schema: 1, step: 12, wave: 1, packages: [{name: "big", issues: [101], risk: "low", risk_reason: ("r" * 307200),
          areas: [], depends_on: []}]}' > "$CANCCU_HOME/steps/12.plan-1.json"
 printf 'phase=running\nwave=1\nplan=%s\nplan_at=%s\nstarted_at=%s\ntitle=3 Events\n' \
   "$CANCCU_HOME/steps/12.plan-1.json" "$((NOW - 600))" "$((NOW - 3600))" > "$CANCCU_HOME/steps/12"
 printf 'pkg-12-big\tbig\t1\t101\tlow\t50\tmerged\n' > "$CANCCU_HOME/steps/12.packages"
-jq -rn --arg at "$((NOW - 50))" 'range(300) | "\($at)\tfollow-up\t50\t" + ("n" * 1024)' > "$CANCCU_HOME/steps/12.notes"
 dispatch --once; S=$CANCCU_HOME/status.json
 ok "#54: the reads are over 256 KiB" eq "$(( $(wc -c < "$FAKE/issues.json") > 262144 && $(wc -c < "$FAKE/cps.json") > 262144 ))" 1
 # the calls whose stderr is kept; those that drop it (2>/dev/null) are caught by the values below
 ok "#54: no argument-limit error in the pass's output or log" not grep -q 'Argument list too long' "$E/out" "$CANCCU_HOME/dispatch.log"
 ok "#54: the step logic acts: the step is current" eq "$(sj '[.pass.ok, .current_step, (.stale | length)] | map(tostring) | join(" ")')" "true 12 0"
-ok "#54: the snapshot holds the milestones, the step's plan, notes and issues" \
-  eq "$(sj '[.milestones[0].title, .steps[0].milestone, (.steps[0].plan.packages[0].risk_reason | length), (.steps[0].notes | length),
-             (.step_overview[0].issues | length)] | map(tostring) | join(" ")')" "3 Events 12 307200 300 300"
+ok "#54: the snapshot holds the milestones, the step's plan and issues" \
+  eq "$(sj '[.milestones[0].title, .steps[0].milestone, (.steps[0].plan.packages[0].risk_reason | length),
+             (.step_overview[0].issues | length)] | map(tostring) | join(" ")')" "3 Events 12 307200 300"
 route 'issue list -R example-org/web -s open*' FAIL
 dispatch --once
 ok "#54: a pass that cannot read GitHub keeps the large previous snapshot" \

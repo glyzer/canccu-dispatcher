@@ -197,7 +197,9 @@ ok "every item answered: the step is due again" eq "$(runs_of)" 1
 ienv filed
 { issue 90 epic "" "3 Events"; issue 201 follow-up "" "3 Events"; issue 301 "" "" "3 Events" | jq '.title = "Fix the export date"'
   issue 302 "" "" "4 Later"; } | issues
+mkdir -p "$CANCCU_HOME/steps"; printf '1\tfollow-up\t50\tsplit the parser\n' > "$CANCCU_HOME/steps/12.notes"
 P=$(lib eval 'MILESTONES=$(cat '"$FAKE"'/ms.json); ISSUES=$(cat '"$FAKE"'/issues.json); intake_prompt 12')
+ok "prompt: no notes clause" not grep -qE "step's notes|split the parser" <<<"$P"
 filed=${P#*already filed: do not draft these again}; filed=${filed%%. At most*}
 ok "prompt: the step's open issues are listed by number and title" grep -qF '#301 Fix the export date' <<<"$filed"
 ok "… not another step's" not grep -qF '#302' <<<"$filed"

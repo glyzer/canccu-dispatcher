@@ -17,6 +17,5 @@ not ours (never reviewed, merged or commented on):
 queue (fast lane, next 5 runnable): #3 
 step: 1 Search · wave 1 · running · $2.00/$400
   package search-box · normal risk · pending · 101, 102
-  notes: 0
 Waiting for the product owner (open, neither ready nor blocked):
   none

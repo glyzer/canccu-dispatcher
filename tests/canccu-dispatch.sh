@@ -1110,6 +1110,8 @@ ok "in-progress PR without a worker is adopted and reviewed" grep -q -- '--key r
 env_new digest DIGEST=on DIGEST_HOUR_UTC=6
 printf '%s\t5\t50\tauto\tfeat: thing\n%s\t4\t40\taccepted\told one\n' "$((NOW - 3600))" "$((NOW - 90000))" > "$CANCCU_HOME/merged.log"
 { issue 8 needs-you; } | issues
+# a notes file an earlier release left on disk: nothing reads it
+mkdir -p "$CANCCU_HOME/steps"; printf '%s\tfollow-up\t50\tsplit the parser\n' "$((NOW - 50))" > "$CANCCU_HOME/steps/12.notes"
 json runs.json '[{"headSha": "x", "status": "completed", "conclusion": "success", "workflowName": "ci"}]'
 dispatch --once
 f="$CANCCU_HOME/digest/2030-11-05.md"
@@ -1118,6 +1120,7 @@ ok "digest lists the merge of the last 24 h" grep -qF -- '- #5 feat: thing · PR
 ok "digest leaves out older merges" not grep -qF 'old one' "$f"
 ok "digest lists needs-you" grep -qF -- '- #8 Issue 8' "$f"
 ok "digest CI on main" grep -qF '**CI on main:** green' "$f"
+ok "digest has no notes section" not grep -qE 'Notes for the leader|split the parser' "$f"
 ok "digest comment on DIGEST_ISSUE" has gh.log "issue comment 42 -R example-org/web --body-file $f"
 : > "$FAKE/gh.log"; dispatch --once
 ok "digest once a day" hasnt gh.log "issue comment 42"
