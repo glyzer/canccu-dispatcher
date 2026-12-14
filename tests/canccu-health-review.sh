@@ -32,7 +32,7 @@ ok "harness: no inherited GH_CONFIG_DIR, CANCCU_GH_OWNER or GIT_CONFIG_* (a canc
 
 # ---------------------------------------------------------------- 1: the digest without DIGEST_ISSUE
 
-env_new digest-noissue DIGEST_HOUR_UTC=6 DIGEST_ISSUE=
+env_new digest-noissue DIGEST=on DIGEST_HOUR_UTC=6 DIGEST_ISSUE=
 { issue 8 needs-you; } | issues
 dispatch --dry-run
 ok "digest: no DIGEST_ISSUE → --dry-run says it would not post" grep -qF "would: write $CANCCU_HOME/digest/2030-11-05.md (DIGEST_ISSUE is empty: not posted)" "$E/out"
@@ -42,7 +42,7 @@ ok "… the file is written" test -s "$f"
 ok "… and never posted" eq "$(grep -c '^issue comment .*--body-file' "$FAKE/gh.log")" 0
 ok "… logged as not posted" grep -q 'digest written; DIGEST_ISSUE is empty: not posted' "$CANCCU_HOME/dispatch.log"
 
-env_new digest-retry DIGEST_HOUR_UTC=6
+env_new digest-retry DIGEST=on DIGEST_HOUR_UTC=6
 { issue 8 needs-you; } | issues
 echo 'fail:issue comment' >> "$FAKE/routes"
 dispatch --once

@@ -75,13 +75,25 @@ ok "… on one line" eq "$(probs | wc -l)" 1
 echo ALLOW_DEFAULT_GH_LOGIN=1 >> "$C/projects/web/config"; doctor
 ok "… ALLOW_DEFAULT_GH_LOGIN=1: no problem" eq "$rc $(probs)" "0 no problems found"
 
+# DIGEST=off (#570) with a key only the digest reads: a warning, no problem
+clean_host digest-off
+for k in DIGEST_ISSUE=42 NOTIFY_DIGEST_HOUR=9; do
+  cp "$C/projects/web/config" "$E/keep"; echo "$k" >> "$C/projects/web/config"; doctor
+  ok "$k with DIGEST=off: one warning, the exit code unchanged" \
+    eq "$rc $(line '^project web: DIGEST_ISSUE or NOTIFY_DIGEST_HOUR is set but DIGEST=off: no digest is written$') $(line '^no problems found$')" "0 1 1"
+  echo DIGEST=on >> "$C/projects/web/config"; doctor
+  ok "… none with DIGEST=on" eq "$rc $(line 'no digest is written')" "0 0"
+  cp "$E/keep" "$C/projects/web/config"
+done
+
 # a retired key (#567) is a warning: named with its file, and no problem
 clean_host retired
 echo 'CONTEXT_PACK_MODEL=cheap-model' >> "$C/projects/web/config"; echo 'BUDGET_PACK="30 1 15"' >> "$C/config"
+echo REVIEW_BRAKE=off >> "$C/projects/web/config"
 warned() { line "^~/.canccu/$1: $2 was removed in 1.2; delete the line (it has no effect)\$"; }
 doctor
 ok "a retired key: a warning per key and file, the exit code unchanged" \
-  eq "$rc $(warned projects/web/config CONTEXT_PACK_MODEL) $(warned config BUDGET_PACK) $(line '^no problems found$')" "0 1 1 1"
+  eq "$rc $(warned projects/web/config CONTEXT_PACK_MODEL) $(warned config BUDGET_PACK) $(warned projects/web/config REVIEW_BRAKE) $(line '^no problems found$')" "0 1 1 1 1"
 rm -r "$C/projects/web/gh"; doctor
 ok "… next to a problem: exit 1, the warnings still there" eq "$rc $(warned config BUDGET_PACK) $(line 'no gh login')" "1 1 1"
 rm -r "$C/projects"; doctor

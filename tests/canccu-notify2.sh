@@ -55,9 +55,9 @@ for kv in "NOTIFY_KINDS='accept plan question needs-you checkpoint step-done wav
 done
 tg notify2-doctor QUIET_HOURS=late
 ok "doctor: a QUIET_HOURS that is no <hour>-<hour> is a line" grep -q 'QUIET_HOURS=late' <<<"$(lib notify_problem)"
-tg notify2-doctor-digest QUIET_HOURS=22-07 NOTIFY_DIGEST_HOUR=6
+tg notify2-doctor-digest DIGEST=on QUIET_HOURS=22-07 NOTIFY_DIGEST_HOUR=6
 ok "doctor: a NOTIFY_DIGEST_HOUR inside QUIET_HOURS is a line" grep -q 'NOTIFY_DIGEST_HOUR=6 falls inside QUIET_HOURS=22-07' <<<"$(lib notify_problem)"
-tg notify2-doctor-digest-ok QUIET_HOURS=22-07 NOTIFY_DIGEST_HOUR=7
+tg notify2-doctor-digest-ok DIGEST=on QUIET_HOURS=22-07 NOTIFY_DIGEST_HOUR=7
 ok "… not one at the end of them" not grep -q 'NOTIFY_DIGEST_HOUR' <<<"$(lib notify_problem)"
 
 # ---------------------------------------------------------------- kinds
@@ -156,7 +156,7 @@ ok "… and counts it once against the cap" eq "$(grep -c '^2030-11-06	' "$(ND)/
 
 # ---------------------------------------------------------------- the daily cap and the digest
 
-tg notify2-cap NOTIFY_BATCH_MIN=0 NOTIFY_KINDS=idle NOTIFY_MAX_PER_DAY=2 NOTIFY_DIGEST_HOUR=18
+tg notify2-cap DIGEST=on NOTIFY_BATCH_MIN=0 NOTIFY_KINDS=idle NOTIFY_MAX_PER_DAY=2 NOTIFY_DIGEST_HOUR=18
 for u in 8 9 10 11; do lib feed po ask idle "$u" "-" "https://github.com/example-org/web/issues/$u" "#$u sits in check for 61 min with nothing running" >/dev/null; done
 ok "over NOTIFY_MAX_PER_DAY: the first two go" eq "$(grep -c '^sendMessage .*#[89] sits in' "$FAKE/tg.log")" 2
 ok "… one line says the rest waits for the digest" eq "$(loud | grep -c 'daily cap of 2 messages.*the rest waits for the digest at 18:00')" 1
@@ -178,7 +178,7 @@ ok "… once a day: nothing more that day, and the capped items are not sent aga
 tick "$(at 18:00 1)"
 ok "… the next day's digest" eq "$(grep -c '^sendMessage .*Daily digest 2030-11-06' "$FAKE/tg.log")" 1
 
-tg notify2-digest NOTIFY_DIGEST_HOUR=18
+tg notify2-digest DIGEST=on NOTIFY_DIGEST_HOUR=18
 printf '%s\t7\t70\taccepted by octo (label)\tEvents page\n' "$(at 09:05)" > "$CANCCU_HOME/merged.log"
 printf '%s\tweb\t7\t1.25\tbuild\n' "$(at 08:00)" > "$WORKERS_DIR/spend.log"
 tick "$(at 18:00)"
@@ -189,13 +189,25 @@ ok "… the budget" grep -q 'Spent in 24 h: \$1.25 over 1 run' <<<"$d"
 ok "… and what waits for the product owner" grep -q '\\nWaiting for you: none' <<<"$d"
 ok "… a reply in its topic reaches the inbox (the topic is open)" eq "$(awk -F '\t' '$1 == "t101" { print $5 }' "$(ND)/topics")" open
 
-tg notify2-remind NOTIFY_BATCH_MIN=0 NOTIFY_REMIND_H=12 NOTIFY_DIGEST_HOUR=1
+# DIGEST=off (#570): NOTIFY_DIGEST_HOUR sends nothing, and the cap line promises no digest
+tg notify2-digest-off NOTIFY_DIGEST_HOUR=18
+printf '%s\t7\t70\taccepted by octo (label)\tEvents page\n' "$(at 09:05)" > "$CANCCU_HOME/merged.log"
+tick "$(at 18:00)"
+ok "DIGEST=off: no Telegram digest" eq "$(calls sendMessage) $(calls createForumTopic)" "0 0"
+ok "… and the doctor's quiet-hours line for it is gone" \
+  eq "$(CANCCU_NOW=$NOW lib eval 'QUIET_HOURS=17-19; notify_problem')" ""
+tg notify2-cap-off NOTIFY_BATCH_MIN=0 NOTIFY_KINDS=idle NOTIFY_MAX_PER_DAY=1 NOTIFY_DIGEST_HOUR=18
+for u in 8 9; do lib feed po ask idle "$u" "-" "https://github.com/example-org/web/issues/$u" "#$u sits in check" >/dev/null; done
+ok "… over the cap: the rest waits until tomorrow, not for a digest" \
+  eq "$(loud | grep -c 'the rest waits until tomorrow')" 1
+
+tg notify2-remind DIGEST=on NOTIFY_BATCH_MIN=0 NOTIFY_REMIND_H=12 NOTIFY_DIGEST_HOUR=1
 units 5; acc 5
 tick "$(at 01:00 1)"
 ok "NOTIFY_REMIND_H: an item open longer is listed again in the digest" \
   grep -q 'Open longer than 12 h:\\n- #5 accept: plan tier https://github.com/example-org/web/pull/50' <<<"$(call sendMessage 2)"
 ok "… never as a message of its own" eq "$(calls sendMessage)" 2
-tg notify2-remind-off NOTIFY_BATCH_MIN=0 NOTIFY_DIGEST_HOUR=1
+tg notify2-remind-off DIGEST=on NOTIFY_BATCH_MIN=0 NOTIFY_DIGEST_HOUR=1
 units 5; acc 5
 tick "$(at 01:00 1)"
 ok "NOTIFY_REMIND_H=0: no reminder" not grep -q 'Open longer' <<<"$(call sendMessage 2)"

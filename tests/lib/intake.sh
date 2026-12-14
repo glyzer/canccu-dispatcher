@@ -5,10 +5,11 @@
 
 ms() { jq -nc --argjson n "$1" --arg t "$2" '{number: $n, title: $t, open_issues: 0, closed_issues: 0, due_on: null}'; }
 # ienv <name> [config...]: step "3 Events" (milestone 12), epic 90, wave 1 with package a still
-# running, follow-ups 201 (by octo) and 202 (by another author), nothing ready
+# running, follow-ups 201 (by octo) and 202 (by another author), nothing ready. INTAKE=on: these test
+# the automatic run; a config line in "$@" wins
 ienv() {
   local n=$1; shift
-  env_new "$n" "$@"
+  env_new "$n" INTAKE=on "$@"
   ms 12 "3 Events" | jq -s . > "$FAKE/ms.json"
   jq -nc '{number: 95, title: "Checkpoint 95", state: "OPEN", milestone: {title: "3 Events"}, labels: [{name: "checkpoint"}]}' | jq -s . > "$FAKE/cps.json"
   json c90.json '{"comments": []}'; route 'issue view 90 *' c90.json; route 'api -X PATCH *' empty.json

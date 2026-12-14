@@ -44,6 +44,9 @@ ok "compose noise: the failure and its error" eq "$(grep -cE 'FAIL  e2e/checkout
 ok "… none of the compose logs or the teardown, though they hold FAIL and Error:" \
   not grep -qE 'web-1|db-1|Container|Network|docker compose|ECONNREFUSED|##\[' <<<"$d"
 ok "no failure line → an empty digest (the caller takes the tail)" eq "$(digest nomatch)" ""
+# the digest text is not kept in DIGEST: that name is the daily digest's setting (#570)
+ok "reading the CI logs leaves the DIGEST setting alone" \
+  eq "$(lib eval 'DIGEST=on; ci_digest_jobs </dev/null; printf %s "$DIGEST"')" on
 ok "CI_DIGEST_PATTERN empty → an empty digest too" eq "$(lib eval "CI_DIGEST_PATTERN=; ci_log_clean < '$fx/vitest.log' | ci_log_digest 120")" ""
 ok "a digest never has more lines than asked" eq "$(digest vitest 5 | wc -l)" 5
 

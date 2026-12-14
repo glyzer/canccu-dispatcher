@@ -67,7 +67,7 @@ ok "… and no reviewer login" grep -q '^model: the account default · reviews: 
 
 # every text the tool posts to GitHub shows a path under $HOME as ~/…: a needs-you that quotes a
 # worker's report, a review that could not be posted (the token path), a ping, the digest
-env_new home-paths "REVIEWER_TOKEN_FILE=/home/someone/.canccu/reviewer-token" PING_KINDS=all "DIGEST_HOUR_UTC=0"
+env_new home-paths "REVIEWER_TOKEN_FILE=/home/someone/.canccu/reviewer-token" PING_KINDS=all DIGEST=on "DIGEST_HOUR_UTC=0"
 { issue 5 in-progress; issue 6 in-progress; } | issues
 p=$(pr 50 6 "$HA"); printf '%s\n' "$p" | prs
 json pr50.json "$(detail "$p" 2030-11-05T10:00:00Z)"; route 'pr view 50 *' pr50.json

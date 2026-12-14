@@ -22,4 +22,3 @@ one pass would:
 2030-11-05T12:00:00Z #3 started: Issue 3
   would: gh pr edit 70 -R example-org/web --body-file <the PR body with the ask form>
   would: gh pr edit 70 -R example-org/web --add-label needs-you
-  would: write <home>/.canccu/projects/web/digest/2030-11-05.md (DIGEST_ISSUE is empty: not posted)

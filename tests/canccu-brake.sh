@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# tests/canccu-brake.sh — the review brake (#195, contracts §8): the escaped defects against the
-# baseline engage it, a review in the brake blocks as before Q1, only the product owner releases
-# it; and canccu-status --kpi-review.
+# tests/canccu-brake.sh — the review brake (#195, contracts §8): only the product owner engages
+# and releases it (#571), a review in the brake blocks as before Q1; and canccu-status
+# --kpi-review with its baseline.
 # shellcheck source=lib/harness.sh
 . "$(dirname "$0")/lib/harness.sh"
 
@@ -21,88 +21,58 @@ regress() {
 feedline() { tail -1 "$CANCCU_HOME/events" | cut -f3-; }
 TRIGGER_TEXT="Reviews block as before Q1 until you run canccu-dispatcher brake release"
 
-# ---------------------------------------------------------------- the trigger
+# ---------------------------------------------------------------- the switch
 
-env_new brake-engage
+bk() { out=$(CANCCU_ACTOR=${actor:-} PATH="$fb:$PATH" "$root/bin/canccu-dispatcher" brake "$@" 2>&1); rc=$?; }
+
+# only the switch engages it (#571): escaped defects above the baseline are a report
+env_new brake-no-auto
 echo "2030-10-15T00:00:00Z 0.10 1.00 10" > "$CANCCU_HOME/brake-baseline"
 merged 101 110
-regress '[{"number": 90, "body": "It broke.\nRegression of: #103"}, {"number": 91, "body": "no line"}]' \
-        '[{"number": 92, "body": "**Regression of:** #107"}]'
+regress '[{"number": 90, "body": "Regression of: #103"}, {"number": 93, "body": "Regression of: #104"}]' '[]'
 dispatch --once
-ok "a baseline of 0.1 and a window at 0.2: the brake engages, with the time and the trigger" \
-  eq "$(cat "$CANCCU_HOME/brake" 2>/dev/null)" "2030-11-05T12:00:00Z escaped defects 0.20/PR over the last 10 merged PRs, baseline 0.10/PR"
+ok "escaped defects over the baseline do not engage the brake" not test -e "$CANCCU_HOME/brake"
+ok "… no feed line" not grep -q 'Review brake' "$CANCCU_HOME/events"
+
+env_new brake-on
+for a in leader run; do
+  actor=$a; bk on
+  ok "brake on as $a is refused, as a locked setting" eq "$rc $out" "3 canccu-dispatcher: refused: only the product owner engages the review brake"
+  ok "… the brake stays off" not test -e "$CANCCU_HOME/brake"
+done
+ok "… the refusals are in the actions log" eq "$(cut -f2- "$CANCCU_HOME/actions.log")" "$(printf 'leader\tbrake on\t-\trefused\nrun\tbrake on\t-\trefused')"
+actor=""; bk on --why $'two bugs\nin a day'
+ok "brake on as po engages it" eq "$rc" 0
+ok "… with the time and the reason, on one line" eq "$(cat "$CANCCU_HOME/brake" 2>/dev/null)" "2030-11-05T12:00:00Z set by hand: two bugs in a day"
 ok "… one feed line for the product owner" \
-  eq "$(feedline)" "$(printf 'po\task\tneeds-you\t-\t-\t-\tReview brake on: escaped defects 0.20/PR over the last 10 merged PRs, baseline 0.10/PR. %s' "$TRIGGER_TEXT")"
-ok "… and the same text in the log" grep -qF "Review brake on: escaped defects 0.20/PR over the last 10 merged PRs, baseline 0.10/PR. $TRIGGER_TEXT" "$CANCCU_HOME/dispatch.log"
-ok "… the regressions are cached in the project's home" eq "$(tail -n +2 "$CANCCU_HOME/regressions")" "$(printf '90\t103\n92\t107')"
+  eq "$(feedline)" "$(printf 'po\task\tneeds-you\t-\t-\t-\tReview brake on: set by hand: two bugs in a day. %s' "$TRIGGER_TEXT")"
+ok "… the actions-log line" eq "$(tail -1 "$CANCCU_HOME/actions.log")" "$(printf '2030-11-05T12:00:00Z\tpo\tbrake on\t-\tengaged')"
 n=$(grep -c . "$CANCCU_HOME/events")
+bk on
+ok "a second brake on keeps the first trigger and writes no line" \
+  eq "$rc $(cut -d' ' -f2- "$CANCCU_HOME/brake") $(grep -c . "$CANCCU_HOME/events")" "0 set by hand: two bugs in a day $n"
 dispatch --once
-ok "… a second pass writes no second line" eq "$(grep -c . "$CANCCU_HOME/events")" "$n"
-ok "canccu-status shows it" grep -qxF "brake: on since 2030-11-05T12:00:00Z (escaped defects 0.20/PR over the last 10 merged PRs, baseline 0.10/PR)" \
+ok "canccu-status shows it" grep -qxF "brake: on since 2030-11-05T12:00:00Z (set by hand: two bugs in a day)" \
   <<<"$(PATH="$fb:$PATH" "$root/bin/canccu-status" 2>&1)"
 ok "the snapshot has it for the monitor" eq "$(jq -r .pass.brake "$CANCCU_HOME/status.json")" \
-  "on since 2030-11-05T12:00:00Z (escaped defects 0.20/PR over the last 10 merged PRs, baseline 0.10/PR)"
+  "on since 2030-11-05T12:00:00Z (set by hand: two bugs in a day)"
+bk off
+ok "brake off releases it" eq "$rc $out $(test -e "$CANCCU_HOME/brake" && echo on)" "0 review brake released "
+bk on --project web
+ok "brake on without --why says so" eq "$rc $(cut -d' ' -f2- "$CANCCU_HOME/brake")" "0 set by hand: no reason given"
+bk release --why x
+ok "--why without on is a usage error" eq "$rc" 2
 
-env_new brake-at-baseline
-echo "2030-10-15T00:00:00Z 0.10 1.00 10" > "$CANCCU_HOME/brake-baseline"
-merged 101 110
-regress '[{"number": 90, "body": "Regression of: #103"}]' '[]'
-dispatch --once
-ok "a window at the baseline: no brake" not test -e "$CANCCU_HOME/brake"
-ok "… no feed line" not grep -q 'Review brake' "$CANCCU_HOME/events"
-dispatch --once
-ok "… GitHub's search is read once an hour at most" eq "$(grep -c 'Regression of' "$FAKE/gh.log")" 2
-
-env_new brake-off REVIEW_BRAKE=off
-echo "2030-10-15T00:00:00Z 0.10 1.00 10" > "$CANCCU_HOME/brake-baseline"
-merged 101 110
-regress '[{"number": 90, "body": "Regression of: #103"}, {"number": 93, "body": "Regression of: #104"}]' '[]'
-dispatch --once
-ok "REVIEW_BRAKE=off: a window above the baseline never engages" not test -e "$CANCCU_HOME/brake"
-ok "… and GitHub is not searched" not grep -q 'Regression of' "$FAKE/gh.log"
-
-env_new brake-zero-baseline-one
-echo "2030-10-15T00:00:00Z 0.00 1.00 10" > "$CANCCU_HOME/brake-baseline"
-merged 101 110
-regress '[{"number": 90, "body": "Regression of: #103"}]' '[]'
-dispatch --once
-ok "baseline 0.00 and 1 escaped defect in the window: the brake stays off (#451)" not test -e "$CANCCU_HOME/brake"
-
-env_new brake-zero-baseline-two
-echo "2030-10-15T00:00:00Z 0.00 1.00 10" > "$CANCCU_HOME/brake-baseline"
-merged 101 110
-regress '[{"number": 90, "body": "Regression of: #103"}, {"number": 93, "body": "Regression of: #104"}]' '[]'
-dispatch --once
-ok "baseline 0.00 and 2 escaped defects: it engages" test -e "$CANCCU_HOME/brake"
-
-env_new brake-zero-baseline-multi
-echo "2030-10-15T00:00:00Z 0.00 1.00 10" > "$CANCCU_HOME/brake-baseline"
-merged 101 110
-regress '[{"number": 200, "body": "Regression of: #103, #104"}]' '[]'
-dispatch --once
-ok "baseline 0.00 and one issue naming two PRs of the window: the brake stays off" not test -e "$CANCCU_HOME/brake"
-
+# the regressions the KPI report and \`canccu-dispatcher regressions\` count
 env_new brake-recurring-title
-echo "2030-10-15T00:00:00Z 0.00 1.00 10" > "$CANCCU_HOME/brake-baseline"
-merged 101 110
 regress '[{"number": 90, "title": "Recurring finding: docs in a.md", "body": "Regression of: #103, #104, #105"}]' '[]'
-dispatch --once
-ok "a Recurring finding: issue with a Regression of: line adds 0 (open issues filed before #451)" not test -e "$CANCCU_HOME/brake"
-ok "… it is not in the regressions the brake keeps" eq "$(tail -n +2 "$CANCCU_HOME/regressions" | grep -c .)" 0
+lib escaped_refresh
+ok "a Recurring finding: issue with a Regression of: line adds 0 (open issues filed before #451)" eq "$(tail -n +2 "$CANCCU_HOME/regressions" | grep -c .)" 0
 
 env_new brake-recurring-pr
-echo "2030-10-15T00:00:00Z 0.00 1.00 10" > "$CANCCU_HOME/brake-baseline"
-merged 101 110
 regress '[]' '[{"number": 92, "title": "Recurring finding: docs in a.md", "body": "Regression of: #107"}]'
-dispatch --once
+lib escaped_refresh
 ok "a PR titled Recurring finding: with a Regression of: line counts" eq "$(tail -n +2 "$CANCCU_HOME/regressions")" "$(printf '92\t107')"
-
-env_new brake-window BRAKE_WINDOW=5
-echo "2030-10-15T00:00:00Z 0.10 1.00 10" > "$CANCCU_HOME/brake-baseline"
-merged 101 110
-regress '[{"number": 90, "body": "Regression of: #103"}, {"number": 93, "body": "Regression of: #104"}]' '[]'
-dispatch --once
-ok "BRAKE_WINDOW=5: regressions of older PRs fall out of the window" not test -e "$CANCCU_HOME/brake"
 
 # ---------------------------------------------------------------- the baseline
 
@@ -112,22 +82,21 @@ merged 107 108 "$((T0 + 30 * 86400))"           # after it
 printf '%s\t%s\t%s\tfull\tpass\t0\t0\t0\t0\t-\n' "$(lib iso "$((T0 + 29 * 86400))")" 107 "$HA" > "$CANCCU_HOME/reviews.log"
 printf '%s\tweb\treview-%s\t1.00\treview\tm\n' "$((T0 - 60))" 101 "$((T0 - 60))" 101 "$((T0 - 60))" 102 "$((T0 + 86400))" 103 > "$WORKERS_DIR/spend.log"
 regress '[{"number": 90, "body": "Regression of: #102"}, {"number": 93, "body": "Regression of: #108"}]' '[]'
-lib brake_tick
+lib brake_baseline >/dev/null
 ok "the baseline: the 6 PRs merged before the first review-log line, escaped and rounds per PR" \
   eq "$(cat "$CANCCU_HOME/brake-baseline" 2>/dev/null)" "2030-11-05T12:00:00Z 0.17 0.50 6"
 echo "2030-11-05T12:00:00Z 0.90 0.50 6" > "$CANCCU_HOME/brake-baseline"
-lib brake_tick
-ok "… written once: a later pass keeps it" eq "$(cut -d' ' -f2 "$CANCCU_HOME/brake-baseline")" 0.90
+lib brake_baseline >/dev/null
+ok "… written once: a later read keeps it" eq "$(cut -d' ' -f2 "$CANCCU_HOME/brake-baseline")" 0.90
 
 env_new brake-no-baseline
 merged 101 104
 merged 107 108 "$((T0 + 30 * 86400))"
 printf '%s\t%s\t%s\tfull\tpass\t0\t0\t0\t0\t-\n' "$(lib iso "$((T0 + 29 * 86400))")" 107 "$HA" > "$CANCCU_HOME/reviews.log"
 regress '[{"number": 90, "body": "Regression of: #108"}, {"number": 91, "body": "Regression of: #107"}]' '[]'
-lib brake_tick
+lib brake_baseline >/dev/null
 ok "fewer than 5 PRs before the first review-log line: no baseline" not test -e "$CANCCU_HOME/brake-baseline"
-ok "… so the trigger is off" not test -e "$CANCCU_HOME/brake"
-ok "… canccu-status says so" grep -qF "brake: no baseline (4 PRs merged before the first review-log line, 5 needed): the escaped-defect trigger is off" \
+ok "… canccu-status has no brake line: nothing engages it by itself" not grep -q '^brake:' \
   <<<"$(PATH="$fb:$PATH" "$root/bin/canccu-status" 2>&1)"
 
 # ---------------------------------------------------------------- a review in the brake
@@ -191,7 +160,6 @@ ok "… and REVIEW_LIGHT is off" eq "$(lrc)" full
 
 env_new brake-release
 echo "2030-11-05T11:00:00Z escaped defects 0.20/PR" > "$CANCCU_HOME/brake"
-bk() { out=$(CANCCU_ACTOR=${actor:-} PATH="$fb:$PATH" "$root/bin/canccu-dispatcher" brake "$@" 2>&1); rc=$?; }
 bk
 ok "brake with no argument prints the state" eq "$rc $out" "0 brake: on since 2030-11-05T11:00:00Z (escaped defects 0.20/PR)"
 for a in leader run; do
@@ -231,6 +199,14 @@ ok "… since the baseline" grep -qxF \
 ok "… at the baseline" grep -qxF \
   "at the baseline (5 merged PRs, 2030-10-15T00:00:00Z): rounds 2.00/PR · blocking by class: - · demoted - · escaped 0.20/PR" <<<"$out"
 ok "… three lines" eq "$(grep -c . <<<"$out")" 3
+
+env_new brake-kpi-baseline
+merged 101 106
+printf '%s\t107\t%s\tfull\tpass\t0\t0\t0\t0\t-\n' "$(lib iso "$((T0 + 29 * 86400))")" "$HA" > "$CANCCU_HOME/reviews.log"
+regress '[{"number": 90, "body": "Regression of: #102"}]' '[]'
+ok "--kpi-review with no brake-baseline yet: it computes and writes it" grep -qxF \
+  "at the baseline (6 merged PRs, 2030-11-05T12:00:00Z): rounds 0.00/PR · blocking by class: - · demoted - · escaped 0.17/PR" \
+  <<<"$(PATH="$fb:$PATH" "$root/bin/canccu-status" --kpi-review 2>&1)"
 
 # ---------------------------------------------------------------- the reviewer's test set (#196)
 
@@ -289,14 +265,11 @@ ok "… the case missed" grep -qx 'defect-security missed' "$E/out"
 ok "… the log line names it, with the model and effort" \
   eq "$(tail -n 1 "$CANCCU_HOME/review-set.log")" "2030-11-05T12:00:00Z $RS_SHA some-model medium 5 1 0 defect-security"
 ok "… the baseline stays the first run's" grep -q ' default high 0 ' "$CANCCU_HOME/review-set-baseline"
-ok "… and the brake engages (REVIEW_BRAKE=auto), with the trigger" \
-  eq "$(cat "$CANCCU_HOME/brake" 2>/dev/null)" "2030-11-05T12:00:00Z review set missed defect-security"
-ok "… one feed line for the product owner" \
-  eq "$(tail -1 "$CANCCU_HOME/events" | cut -f3-)" "$(printf 'po\task\tneeds-you\t-\t-\t-\tReview brake on: review set missed defect-security. %s' "$TRIGGER_TEXT")"
-n=$(grep -c . "$CANCCU_HOME/events")
-rs
-ok "… a second red run while it is on: still red, the brake and its trigger unchanged" \
-  eq "$rc $(cat "$CANCCU_HOME/brake") $(grep -c . "$CANCCU_HOME/events")" "1 2030-11-05T12:00:00Z review set missed defect-security $n"
+ok "… the brake stays off: it is manual (#571)" not test -e "$CANCCU_HOME/brake"
+RED="review set missed defect-security; the brake is manual: run canccu-dispatcher brake on to engage it"
+ok "… one info line for the product owner" \
+  eq "$(tail -1 "$CANCCU_HOME/events" | cut -f3-)" "$(printf 'po\tinfo\treview-set-red\t-\t-\t-\t%s' "$RED")"
+ok "… and the same text in the log" grep -qF "$RED" "$CANCCU_HOME/dispatch.log"
 
 # #450.3: the committed baseline is read by the run: a missed defect is red against it
 env_new review-set-committed
@@ -327,8 +300,9 @@ ok "the other cases' expect lines name one place" \
 
 env_new review-set-block
 rs; echo clean-help > "$FAKE/rs-block"; rs
-ok "a clean case blocked, more than at the baseline: red, and the brake names it" \
-  eq "$rc $(grep -c '^clean-help blocked$' "$E/out") $(cut -d' ' -f2- "$CANCCU_HOME/brake" 2>/dev/null)" "1 1 review set missed clean-help"
+red() { tail -1 "$CANCCU_HOME/events" | cut -f9 | cut -d';' -f1; }
+ok "a clean case blocked, more than at the baseline: red, and the line names it" \
+  eq "$rc $(grep -c '^clean-help blocked$' "$E/out") $(red)" "1 1 review set missed clean-help"
 ok "… the log counts it as clean-blocked" eq "$(tail -n 1 "$CANCCU_HOME/review-set.log" | cut -d' ' -f5-)" "6 0 1 clean-help"
 
 # #371 (R5): a blocked clean case is red whatever the baseline; the files of the cases that went
@@ -336,7 +310,7 @@ ok "… the log counts it as clean-blocked" eq "$(tail -n 1 "$CANCCU_HOME/review
 env_new review-set-block-base
 echo clean-help > "$FAKE/rs-block"; rs
 ok "no baseline, a clean case blocked: the baseline written, and red all the same" \
-  eq "$rc $(cut -d' ' -f5 "$CANCCU_HOME/review-set-baseline") $(grep -c '^red: clean-help$' "$E/out") $(cut -d' ' -f2- "$CANCCU_HOME/brake" 2>/dev/null)" \
+  eq "$rc $(cut -d' ' -f5 "$CANCCU_HOME/review-set-baseline") $(grep -c '^red: clean-help$' "$E/out") $(red)" \
   "1 1 1 review set missed clean-help"
 echo defect-test > "$FAKE/rs-miss"; rs
 ok "… the next run blocking it again is red all the same" eq "$rc $(grep -c '^red: .*clean-help' "$E/out")" "1 1"
@@ -348,17 +322,13 @@ ok "… each the review the case got" grep -qF '[correctness] bin/tally:7 — pl
 rm -rf "$FAKE/rs-block" "$FAKE/rs-miss" "$kd"; rs
 ok "a run with nothing wrong keeps no files and names none" eq "$rc $(grep -c 'review files' "$E/out")" "0 0"
 
-env_new review-set-off REVIEW_BRAKE=off
-rs; echo defect-test > "$FAKE/rs-miss"; rs
-ok "REVIEW_BRAKE=off: a red run engages no brake" eq "$rc $(test -e "$CANCCU_HOME/brake" && echo on)" "1 "
-
 env_new review-set-light
 rs --light
 ok "--light: the light review's prompt (#216)" grep -qF "This is a light review: do not run the code-review skill" "$FAKE/rs-prompt-defect-test"
 ok "… a baseline of its own, its effort low" eq "$(cut -d' ' -f3-5 "$CANCCU_HOME/review-set-baseline-light" 2>/dev/null) $(test -e "$CANCCU_HOME/review-set-baseline" && echo both)" "default light 0 "
 ok "… marked light in the log" eq "$(cut -d' ' -f3-4 "$CANCCU_HOME/review-set.log")" "default light"
 echo defect-contract > "$FAKE/rs-miss"; rs --light
-ok "… judged against its own baseline: red" eq "$rc $(cut -d' ' -f2- "$CANCCU_HOME/brake" 2>/dev/null)" "1 review set missed defect-contract"
+ok "… judged against its own baseline: red" eq "$rc $(red)" "1 review set missed defect-contract"
 rs --light --effort high
 ok "--light with --effort: a usage error (the light review runs at low)" eq "$rc" 2
 rs --effort extreme

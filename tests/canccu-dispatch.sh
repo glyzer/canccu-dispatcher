@@ -1015,7 +1015,7 @@ ok "in-progress PR without a worker is adopted and reviewed" grep -q -- '--key r
 
 # ---------------------------------------------------------------- digest
 
-env_new digest DIGEST_HOUR_UTC=6
+env_new digest DIGEST=on DIGEST_HOUR_UTC=6
 printf '%s\t5\t50\tauto\tfeat: thing\n%s\t4\t40\taccepted\told one\n' "$((NOW - 3600))" "$((NOW - 90000))" > "$CANCCU_HOME/merged.log"
 { issue 8 needs-you; } | issues
 json runs.json '[{"headSha": "x", "status": "completed", "conclusion": "success", "workflowName": "ci"}]'
@@ -1029,14 +1029,14 @@ ok "digest CI on main" grep -qF '**CI on main:** green' "$f"
 ok "digest comment on DIGEST_ISSUE" has gh.log "issue comment 42 -R example-org/web --body-file $f"
 : > "$FAKE/gh.log"; dispatch --once
 ok "digest once a day" hasnt gh.log "issue comment 42"
-env_new digest-quiet DIGEST_HOUR_UTC=6
+env_new digest-quiet DIGEST=on DIGEST_HOUR_UTC=6
 json runs.json '[{"headSha": "x", "status": "completed", "conclusion": "success", "workflowName": "ci"}]'
 dispatch --once
 ok "quiet day: file written" test -s "$CANCCU_HOME/digest/2030-11-05.md"
 ok "quiet day: no comment" hasnt gh.log "issue comment 42"
 # the cost section: in the written digest, and an alert alone makes a quiet day post
 for al in 1 5; do
-  env_new "digest-cost-$al" DIGEST_HOUR_UTC=6 COST_ROUNDS_ALERT=$al
+  env_new "digest-cost-$al" DIGEST=on DIGEST_HOUR_UTC=6 COST_ROUNDS_ALERT=$al
   json runs.json '[{"headSha": "x", "status": "completed", "conclusion": "success", "workflowName": "ci"}]'
   for i in 1 2 3; do printf '%s\tweb\t13\t1.00\tfix\n' "$((NOW - i * 600))"; done > "$WORKERS_DIR/spend.log"
   dispatch --once
@@ -1044,14 +1044,20 @@ for al in 1 5; do
   ok "… posted only with an alert (alert $al: $([ $al = 1 ] && echo 3 rounds is over it || echo none))" \
     eq "$(grep -c '^issue comment 42 ' "$FAKE/gh.log")" "$([ $al = 1 ] && echo 1 || echo 0)"
 done
-env_new digest-early DIGEST_HOUR_UTC=13
+# the default (#570): no digest, DIGEST_ISSUE set or not
+env_new digest-off DIGEST_HOUR_UTC=6
+printf '%s\t5\t50\tauto\tfeat: thing\n' "$((NOW - 3600))" > "$CANCCU_HOME/merged.log"
+dispatch --once
+ok "no DIGEST set: no digest file is written" test ! -e "$CANCCU_HOME/digest/2030-11-05.md"
+ok "… and nothing is posted on DIGEST_ISSUE" hasnt gh.log "issue comment 42"
+env_new digest-early DIGEST=on DIGEST_HOUR_UTC=13
 printf '%s\t5\t50\tauto\tfeat\n' "$((NOW - 60))" > "$CANCCU_HOME/merged.log"
 dispatch --once
 ok "before DIGEST_HOUR_UTC: no digest" test ! -e "$CANCCU_HOME/digest/2030-11-05.md"
 
 # ---------------------------------------------------------------- dry run
 
-env_new dry DIGEST_HOUR_UTC=6
+env_new dry DIGEST=on DIGEST_HOUR_UTC=6
 { issue 1 ready; issue 5 in-progress; issue 6 in-progress,plan-ok; } | issues
 p=$(pr 50 5 $HA); printf '%s\n' "$p" | prs
 json pr50.json "$(detail "$p" 2030-11-05T10:00:00Z "$(vcomment 2030-11-05T11:00:00Z "Review verdict: pass $HA")")"; route 'pr view 50 *' pr50.json
@@ -1273,7 +1279,7 @@ ok "… a gh error is logged and the accept goes on" \
   eq "$(grep -c '#5 PR #50: gh error writing the ask block; tried again next pass' "$CANCCU_HOME/dispatch.log") $(st 5 phase)" "1 accept"
 # the digest's Pace section (#216 D6): only with PACE on
 for m in cap off; do
-  env_new "digest-pace-$m" DIGEST_HOUR_UTC=0 "PACE=$m"
+  env_new "digest-pace-$m" DIGEST=on DIGEST_HOUR_UTC=0 "PACE=$m"
   mkdir -p "$WORKERS_DIR"
   jq -n --argjson at "$((NOW - 60))" --argjson wr "$((NOW + 4 * 86400))" \
     '{at: $at, info: {unifiedWindows: {five_hour: {utilization: 0.1, resetsAt: ($at + 3600)}, seven_day: {utilization: 0.6, resetsAt: $wr}}}}' > "$WORKERS_DIR/usage.json"
