@@ -131,7 +131,8 @@ is only ever added under it.
 
 - `version`: the installed version;
 - `ok`: `true` when it exits 0;
-- `problems`: one `{"project", "text"}` per problem line; `project` is the project's name for a
+- `problems`: one `{"project", "text"}` per problem line, and per warning (a retired key,
+  [`../upgrading.md`](../upgrading.md#11--12), which leaves `ok` as it is); `project` is the project's name for a
   line `project <name>: …` (the prefix is cut from `text`), else `null`;
 - `host`: the `host:` lines, without the prefix.
 

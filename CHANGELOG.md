@@ -10,6 +10,13 @@ Every release of canccu-dispatcher, newest first. The version is in `VERSION`;
 
 - Every merged unit writes one `merged` info line to the feed (owner `leader` with `LEADER=on`,
   else `po`), so `canccu-dispatcher wait --owner leader|po` delivers each merge (#565).
+- A config file that still sets a removed key gets one warning: in `canccu-dispatcher doctor`
+  (never a failure) and once in the dispatcher's log (#567).
+
+**Removed:**
+
+- The context pack and its keys `CONTEXT_PACK_MODEL` and `BUDGET_PACK` (#567,
+  [upgrading](docs/upgrading.md#11--12)).
 
 **Changed:**
 

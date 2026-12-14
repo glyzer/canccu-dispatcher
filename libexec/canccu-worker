@@ -31,7 +31,7 @@
 # turns= / cost= / min=  the run's budget, required: turns, USD (claude reports cost in USD), minutes
 # WORKER_ADD_DIRS  space-separated dirs passed as --add-dir; WORKER_EFFORT  --effort (empty: the account's)
 # WORKER_TMPDIR_MODE  disk (default): TMPDIR, TMP and TEMP are the run's own workers/tmp/<repo>-<key>.<pid>, removed when it ends; system: inherited
-# WORKER_PRE_PUSH_CMD/_MAX_SEC, WORKER_BASE_BRANCH: the pre-push hook and --no-verify guard; WORKER_PACK_*: a context pack first
+# WORKER_PRE_PUSH_CMD/_MAX_SEC, WORKER_BASE_BRANCH: the pre-push hook and --no-verify guard
 # WORKER_RUN_TYPE  the run's type for its spend.log line (build, fix, review, …); empty: -
 # WORKER_TEST_CMD  the project's test command (TEST_CMD): its calls' count and seconds go in the
 #          spend.log line's outcome (tests=, test_secs=); unset: tests/run; empty: not measured
@@ -51,8 +51,6 @@ if [ -z "${CANCCU_HOME:-}" ] || [ "${WORKERS_DIR:-}" != "$CANCCU_HOME/workers" ]
 fi
 # shellcheck source=../lib/canccu-engine.sh
 . "$LIB/canccu-engine.sh"
-# shellcheck source=../lib/canccu-pack.sh
-. "$LIB/canccu-pack.sh"
 
 usage() { sed -n '7,10s/^# \{0,1\}//p' "$self" >&2; exit 2; }
 
@@ -132,9 +130,8 @@ run() {
     if mkdir -p "$WORKERS_DIR/tmp" && mkdir -m 700 "$run_tmp"; then export TMPDIR=$run_tmp TMP=$run_tmp TEMP=$run_tmp
     else echo "could not make the run's temp dir $run_tmp; the run uses the inherited TMPDIR" >> "$base.log"; run_tmp=""; fi
   fi
-  run_tmux_start "$run_tmp" || echo "could not make the run's tmux dir; its tmux is the inherited server" >> "$base.log"   # before the pack's claude
+  run_tmux_start "$run_tmp" || echo "could not make the run's tmux dir; its tmux is the inherited server" >> "$base.log"
   prepush_setup "$dir" "$(dirname "$self")"; export CANCCU_RUN_KEY=$key   # the guard hook's log line names it
-  pack_run "$repo" "$key" "$dir" "$base.log"; run_t0=$(date +%s)   # the build's seconds start after it
   [[ ($key =~ ^[0-9]+$ || $keep == 1) && $fresh != 1 ]] || rm -f "$base.id"
 
   # watchdog <pid>: when the log stops growing for WORKER_STALL_MIN minutes, flag it and kill the
@@ -388,9 +385,8 @@ printf 'repo=%s\nkey=%s\nkind=worker\npid=\nwindow=\nsession=%s\nwname=%s\nword=
   "$repo" "$key" "$TMUX_SESSION" "$name" "${prompt:0:200}" "$(date +%s)" "$exclusive" "$isolated" > "$lock"
 # the prompts reach the run as files: tmux refuses an argument (or -e value) over 16 KB
 pf="$WORKERS_DIR/$repo-$key.prompt"; (umask 077; printf '%s' "$prompt" > "$pf") || { rm -f "$lock"; die "cannot write $pf"; }
-[ -z "${WORKER_PACK_PROMPT:-}" ] || { (umask 077; printf '%s' "$WORKER_PACK_PROMPT" > "$pf.pack"); export WORKER_PACK_PROMPT_FILE=$pf.pack; }
 win=$(tmux_window "$name" "$dir" "$self" __run "$repo" "$key" "$turns" "$cost" "$mins" \
-        "$model" "$pf" "$dir" "$sources" "$keep" "$fresh" "$o_effort") || { rm -f "$lock" "$pf" "$pf.pack"; die "tmux failed to open a window"; }
+        "$model" "$pf" "$dir" "$sources" "$keep" "$fresh" "$o_effort") || { rm -f "$lock" "$pf"; die "tmux failed to open a window"; }
 sed -i "s/^window=.*/window=$win/" "$lock"
 flock -u 9
 

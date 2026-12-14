@@ -61,6 +61,15 @@ pending", and `canccu-status`, the monitor and the snapshot (`pass.upgrade`) sho
 
 The monitor is not restarted: restart it by hand as in step 5.
 
+## 1.1 → 1.2
+
+**Removed keys.** A line that sets one of these has no effect. `canccu-dispatcher doctor` names the
+file and the key (a warning: its exit code does not change), and the dispatcher logs the same line
+once per key. Delete the line.
+
+- `CONTEXT_PACK_MODEL`, `BUDGET_PACK`: the context pack before a package's first build is gone
+  (#567). A `.canccu/` line in a clone's `info/exclude` may stay.
+
 ## Before you upgrade
 
 - Read the release's `CHANGELOG.md` entry. A new config key gets its default by itself, as long
