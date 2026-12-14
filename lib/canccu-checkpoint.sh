@@ -252,7 +252,7 @@ step_tick() {
     running)
       # when the wave was first over: lookahead_held's measure of one wave's time
       if wave_over "$m" && [ -z "$(step_get "$m" "w$(step_get "$m" wave)_end")" ]; then step_set "$m" "w$(step_get "$m" wave)_end=$(now)"; fi
-      if wave_over "$m"; then step_set "$m" phase=idle; log "step $(step_title "$m"): wave $(step_get "$m" wave) is over"
+      if wave_over "$m"; then step_set "$m" phase=idle; log "step $(step_title "$m"): wave $(step_get "$m" wave) is over$(wave_waits "$m")"
       elif wave_rolls "$m"; then step_set "$m" phase=idle; log "step $(step_title "$m"): wave $(step_get "$m" wave) rolls on; planning the next one"; fi ;;
     # an accept that came after the wave was over lets a dependant start: the wave goes on
     idle) wave_can_start "$m" && { step_set "$m" phase=running; log "step $(step_title "$m"): wave $(step_get "$m" wave) goes on"; } ;;

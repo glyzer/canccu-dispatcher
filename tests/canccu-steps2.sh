@@ -714,7 +714,7 @@ dispatch --once
 ok "… the health unit is finished" test ! -e "$CANCCU_HOME/state/pkg-12-health"
 # ---------------------------------------------------------------- asks go on the checkpoint, never the epic (#568)
 
-BADP='{"schema":1,"step":12,"wave":1,"packages":[{"name":"a","issues":[101,999],"risk":"low","risk_reason":"x","areas":[],"depends_on":[]}]}'
+BADP='{"schema":1,"step":12,"wave":1,"packages":[{"name":"a","issues":[999],"risk":"low","risk_reason":"x","areas":[],"depends_on":[]}]}'
 sget() { sed -n "s/^$1=//p" "$CANCCU_HOME/steps/12" | tail -1; }
 ghn() { grep -cE -- "$1" "$FAKE/gh.log"; }
 feed_asks() { awk -F '\t' '$4 == "ask" && $5 == "needs-you"' "$CANCCU_HOME/events" 2>/dev/null | wc -l; }

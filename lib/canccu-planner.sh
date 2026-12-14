@@ -103,12 +103,41 @@ plan_allowed() {
     if (( rc == 0 )); then ok+="$n "; elif (( rc == 2 )); then ur+="$n "; fi
   done
   jq -nc --arg ok "$ok" --arg ur "$ur" --arg used "$(step_pkg_names "$1" "$c" | grep . | sort -u | tr '\n' ' ')" --slurpfile k <(printf '%s' "$k") \
-    --arg merged "$(awk -F '\t' '$7 == "merged" { printf "%s ", $2 }' "$CANCCU_HOME/steps/$1.packages" 2>/dev/null)" \
+    --slurpfile merged <(plan_merged "$1") \
     '{issues: ($ok | split(" ") | map(select(. != "") | {number: tonumber})),
       earlier: ($used | split(" ") | map(select(. != "") | {name: .})),
       carried: [$k[0][] | {name}],
-      merged: ($merged | split(" ") | map(select(. != "") | {name: .})),
+      merged: $merged[0],
       unread: ($ur | split(" ") | map(select(. != "") | tonumber))}'
+}
+# plan_cut <plan JSON> <carried JSON> <handed "a b"> <merged JSON> → {"plan", "cut": [numbers]}:
+# the plan without the issues the planner was not handed (#583): one bad package must not cost the
+# valid ones. A package left empty goes; a dependency on it moves to the carried packages holding
+# its issues (its name may be one of theirs, or merged: then it stays). With no package left, or a
+# plan too malformed to cut, the plan stays as it is: plan_validate refuses it with its reasons.
+plan_cut() {
+  jq -c --slurpfile c <(printf '%s' "$2") --arg handed "$3" --slurpfile g <(printf '%s' "$4") '
+    ($handed | split(" ") | map(select(. != "") | tonumber)) as $h
+    | (.packages | map(. as $p
+        | if (.issues | type) == "array" then .issues |= map(select(type != "number" or IN($h[]))) else . end
+        | {was: $p, now: .})) as $all
+    | [ $all[] | select((.now.issues == []) and (.was.issues != [])) | .was ] as $gone
+    | [ $all[] | select((.now.issues != []) or (.was.issues == [])) | .now ] as $kept
+    | [ .packages[].issues[]? | numbers | select(IN($h[]) | not) ] as $cut
+    | ([ $c[0][].name, $g[0][].name, $kept[].name ]) as $known
+    | ($gone | map(select((.name | type) == "string" and (.name | IN($known[]) | not))
+        | .issues as $is | {key: .name, value: [ $c[0][] | select(any(.issues[]; IN($is[]))) | .name ]})
+        | from_entries) as $to
+    | if ($cut | length) == 0 or ($kept | length) == 0 then {plan: ., cut: []}
+      else .packages = ($kept | map(if (.depends_on | type) == "array"
+             then .depends_on |= (map(if type == "string" and $to[.] != null then $to[.][] else . end) | unique)
+             else . end))
+        | {plan: ., cut: ($cut | unique)}
+      end' <<<"$1" 2>/dev/null || jq -nc --slurpfile p <(printf '%s' "$1") '{plan: $p[0], cut: []}'
+}
+# plan_merged <m>: the names of the step's packages merged so far (JSON array of {name})
+plan_merged() {
+  awk -F '\t' '$7 == "merged" { print $2 }' "$CANCCU_HOME/steps/$1.packages" 2>/dev/null | jq -Rsc 'split("\n") | map(select(. != "") | {name: .})'
 }
 # CARRY_JQ: carry_kept($new): of the carried packages (the input), those a plan holding the issues
 # $new keeps: not one with an issue the plan holds (an issue is in one package), nor, transitively,

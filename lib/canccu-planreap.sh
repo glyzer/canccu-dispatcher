@@ -9,7 +9,7 @@
 # invalid one of a wave goes back to the planner once (plan_fix_due), a second is the lead's; a
 # usage limit backs off and plans again.
 reap_planner() {
-  local m=$1 w s last kind=none status="" v err own plan tmp carried allowed ur ov
+  local m=$1 w s last kind=none status="" v err own plan tmp carried allowed ur ov cut
   s=$(step_get "$m" planner_started); [ -n "$s" ] || return 0
   run_alive "plan-$m" && return 0
   [ -e "$(run_lock "plan-$m")" ] && mut "$CANCCU_WORKER" --unlock "$REPO_NAME" "plan-$m" >/dev/null
@@ -32,12 +32,15 @@ reap_planner() {
   own="$CANCCU_HOME/steps/$m.plan-$w.json"
   if (( ! CANCCU_DRY )); then mkdir -p "${own%/*}" && tmp=$(mktemp "${own%/*}/.plan.XXXXXX") || { log "step $m: cannot write $own"; return 0; }
   else own=$(mktemp "${CANCCU_DRY_TMP:-${TMPDIR:-/tmp}}/plan.XXXXXX") && tmp=$(mktemp "${own%/*}/.plan.XXXXXX") || return 0; fi
-  printf '%s\n' "$plan" > "$tmp" || { rm -f -- "$tmp"; log "step $m: cannot write $own"; return 0; }
   # the last wave's live packages (waiting for an accept or needs-you, or behind one) go on in
   # this one; a package of the plan may depend on one of them
   if ! carried=$(carried_packages "$m"); then
     rm -f -- "$tmp"; step_needs_you "$m" "the plan of wave $w could not take over the unfinished packages of wave $(step_get "$m" wave) (their plan $(step_get "$m" plan) cannot be read)"; return 0
   fi
+  # before carry_kept: a carried package whose issue the planner listed again stays carried
+  v=$(plan_cut "$plan" "$carried" "$(step_get "$m" plan_issues)" "$(plan_merged "$m")")
+  plan=$(jq -c .plan <<<"$v") cut=$(jqr '.cut | map("#\(.)") | join(", ")' <<<"$v")
+  printf '%s\n' "$plan" > "$tmp" || { rm -f -- "$tmp"; log "step $m: cannot write $own"; return 0; }
   allowed=$(plan_allowed "$m" "$carried" "$(carry_kept "$plan" "$carried")")
   # a planned issue whose blockers could not be read is neither allowed nor refused: the plan
   # waits for the next pass's read (planner_started again), never for the lead
@@ -46,6 +49,7 @@ reap_planner() {
     rm -f -- "$tmp"; step_set "$m" planner_started="$s"
     log "step $(step_title "$m"): a blockers read failed while checking the plan of wave $w; checked again next pass ($ur)"; return 0
   fi
+  [ -z "$cut" ] || log "step $(step_title "$m"): wave $w: left out of the plan, not in the list the planner was given: $cut"
   v=$(plan_validate "$tmp" "$allowed" "$m" "$w" "$(running_areas "$m")")
   err=$(jqr '.errors | join("; ")' <<<"$v")
   if [ -n "$err" ]; then

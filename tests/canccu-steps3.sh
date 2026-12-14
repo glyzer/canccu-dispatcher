@@ -35,7 +35,7 @@ planned() {
 
 # ---------------------------------------------------------------- an invalid plan's fix run (#372, S4)
 
-BADP='{"schema":1,"step":12,"wave":1,"packages":[{"name":"a","issues":[101,999],"risk":"low","risk_reason":"x","areas":[],"depends_on":[]}]}'
+BADP='{"schema":1,"step":12,"wave":1,"packages":[{"name":"a","issues":[999],"risk":"low","risk_reason":"x","areas":[],"depends_on":[]}]}'
 GOODP='{"schema":1,"step":12,"wave":1,"packages":[{"name":"a","issues":[101],"risk":"low","risk_reason":"x","areas":[],"depends_on":[]}]}'
 # fixenv <name> [config...]: the planner of wave 1 runs; ready 101 and 103 (the epic 90 unless NOEPIC)
 fixenv() {
@@ -64,6 +64,50 @@ fixenv planfix-prose
 rm -f "$WORKERS_DIR/web-plan-12.lock"; last plan-12 done "not a plan"; dispatch --once
 ok "plan fix (#372): a final message that is not JSON gets the fix run too" \
   eq "$(plans) $(grep -- '--key plan-12' "$FAKE/worker.log" | tail -1 | grep -c 'The errors: not JSON')" "2 1"
+
+# ---------------------------------------------------------------- a plan naming an issue it was not given (#583)
+
+dlog() { cat "$CANCCU_HOME/dispatch.log"; }
+wpkgs() { jq -c '[.packages[] | "\(.name):\(.issues | join(","))>\(.depends_on | join(","))"]' "$CANCCU_HOME/steps/12.plan-2.json"; }
+# pk <name> <issues> [depends on, JSON]: a package of a planner's plan
+pk() { jq -nc --arg n "$1" --argjson i "[$2]" --argjson d "${3:-[]}" '{name: $n, issues: $i, risk: "low", risk_reason: "x", areas: [], depends_on: $d}'; }
+plan2() { printf '{"schema":1,"step":12,"wave":2,"packages":[%s]}' "$(IFS=,; echo "$*")"; }
+# oldenv <name>: package "old" of wave 1 (#101) waits on needs-you; the planner of wave 2 runs for 104 and 105
+oldenv() {
+  senv "$1" 0
+  { issue 90 epic "" "3 Events"; issue 95 checkpoint "" "3 Events"; issue 101 in-progress,needs-you "" "3 Events"
+    issue 104 ready "" "3 Events"; issue 105 ready "" "3 Events"; } | issues
+  wave 1 "$(printf '{"schema":1,"step":12,"wave":1,"packages":[%s]}' "$(pk old 101)")"
+  state 101 pkg=old step=12 wave=1 members=101 branch=101-x phase=needs-you
+  dispatch --once
+}
+oldenv foreign-pkg
+planned 2 "$(plan2 "$(pk d 104)" "$(pk again 101)")"; dispatch --once
+ok "foreign issue (#583): the valid package starts, no needs-you, no fix run" \
+  eq "$(started 104 && echo y) $(grep -c 'the plan of wave 2 is invalid' <<<"$(dlog)") $(plans)" "y 0 1"
+ok "… the extra issue is logged as left out" grep -q 'wave 2: left out of the plan, not in the list the planner was given: #101' <<<"$(dlog)"
+ok "… the running package is still carried" eq "$(wpkgs)" '["d:104>","old:101>"]'
+
+oldenv foreign-mixed
+planned 2 "$(plan2 "$(pk d 104,101)" "$(pk e 105 '["again"]')" "$(pk again 101)")"; dispatch --once
+ok "foreign issue (#583): cut from a mixed package; a dependency on the dropped package moves to the one that holds the issue" \
+  eq "$(wpkgs)" '["d:104>","e:105>old","old:101>"]'
+ok "… the other package starts, the dependant waits" eq "$(started 104 && echo y) $(started 105 && echo y)" "y "
+
+oldenv foreign-reused
+planned 2 "$(plan2 "$(pk d 104 '["old"]')" "$(pk old 101)")"; dispatch --once
+ok "foreign issue (#583): the running package listed again under its name is dropped, not a reused name" \
+  eq "$(wpkgs) $(grep -c needs-you <<<"$(dlog)")" '["d:104>old","old:101>"] 0'
+ok "wave over (#583): the log says why nothing of it started" grep -qF 'wave 2 is over (not started: d waits for old)' <<<"$(dlog)"
+
+oldenv foreign-all
+BAD2=$(plan2 "$(pk again 101)")
+planned 2 "$BAD2"; dispatch --once
+ok "every package foreign (#583): the reason is logged and the planner runs again" \
+  eq "$(grep -c 'the plan of wave 2 is invalid: issue #101 is unknown.*the planner fixes it once' <<<"$(dlog)") $(plans)" "1 2"
+planned 2 "$BAD2"; dispatch --once
+ok "… a second time it is needs-you, and no wave 2 is planned or over" \
+  eq "$(sed -n 's/^phase=//p' "$CANCCU_HOME/steps/12") $(grep -cE 'wave 2 (planned|is over)' <<<"$(dlog)")" "needs-you 0"
 
 # ---------------------------------------------------------------- needs-you with no epic (#372, S3)
 

@@ -269,6 +269,23 @@ wave_over() {
   done < <(plan_states "$1")
   return 0
 }
+# wave_waits <m>: " (not started: …)" for the "wave is over" line: why packages of the plan never
+# started (#583); "" when all did
+wave_waits() {
+  local nm s d w out=""
+  while IFS=$'\t' read -r nm s _; do
+    case $s in
+      blocked)
+        w=""
+        for d in $(plan_packages "$1" | awk -F '\t' -v n="$nm" '$1 == n { print $4 }'); do
+          [ "$(package_status "$1" "$d")" = merged ] || w+="${w:+, }$d"
+        done
+        out+="${out:+; }$nm waits for ${w:-a blockers read}" ;;
+      refused) out+="${out:+; }$nm has an issue that is not eligible" ;;
+    esac
+  done < <(plan_states "$1")
+  [ -z "$out" ] || echo " (not started: $out)"
+}
 # wave_can_start <m>: a package of the current plan could start now (pending)
 wave_can_start() { plan_states "$1" | cut -f2 | grep -qx pending; }
 # wave_rolls <m>: WAVE_ROLLING=1, nothing of the wave waits to start and a run slot is free (the
