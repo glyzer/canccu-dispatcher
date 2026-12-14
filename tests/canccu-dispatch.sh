@@ -252,6 +252,37 @@ state 5 phase=work "started=$NOW"; last 5 "done" 'plan written'
 dispatch --once
 ok "draft plan PR → needs-you plan ready" has gh.log "plan ready for OK: https://github.com/example-org/web/pull/50"
 
+# #563: the pass's PR list may say draft for a PR the worker has marked ready since: read it live
+# draftenv <name> <live answer: a file, or FAIL> <seconds since the run ended>: unit 5 in check on
+# a PR the list has as draft
+draftenv() {
+  env_new "$1"
+  { issue 5 in-progress; } | issues
+  p=$(pr 50 5 $HA green "" true); printf '%s\n' "$p" | prs
+  route 'pr view 50 *--json isDraft' "$2"
+  json ready.json '{"isDraft": false}'; json draft.json '{"isDraft": true}'
+  json pr50.json "$(detail "$(jq '.isDraft = false' <<<"$p")" 2030-11-05T10:00:00Z)"; route 'pr view 50 *' pr50.json
+  state 5 phase=check "check_at=$NOW" pr=50
+  printf '%s\tweb\t5\t1.00\tbuild\n' "$((NOW - $3))" > "$WORKERS_DIR/spend.log"
+}
+asked_draft() { grep -c 'PR #50 is still a draft' "$FAKE/gh.log"; }
+
+draftenv draft-live-ready ready.json 30
+dispatch --once
+ok "a draft in the list but ready live → no needs-you, the review starts" \
+  eq "$(asked_draft) $(st 5 phase) $(grep -c -- '--key review-50' "$FAKE/worker.log")" "0 review 1"
+
+draftenv draft-grace draft.json 30
+dispatch --once
+ok "a draft live too, its run just ended → no needs-you yet" eq "$(asked_draft) $(st 5 phase)" "0 check"
+ok "… and the log says so" grep -qF '#5 PR #50 is a draft right after its run; checking again next pass' "$CANCCU_HOME/dispatch.log"
+CANCCU_NOW=$((NOW + 120)) dispatch --once
+ok "… after the grace, needs-you as before" eq "$(asked_draft) $(st 5 phase)" "1 needs-you"
+
+draftenv draft-gh-error FAIL 3600
+dispatch --once
+ok "a gh error on the live read → no needs-you, the next pass tries again" eq "$(asked_draft) $(st 5 phase)" "0 check"
+
 env_new reap-review-checks 'REVIEW_CHECKS="review-gate"'
 { issue 5 in-progress; } | issues
 p=$(pr 50 5 $HA green | jq '.statusCheckRollup += [{name: "review-gate", status: "COMPLETED", conclusion: "FAILURE", completedAt: "x"}]')

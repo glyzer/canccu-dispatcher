@@ -55,7 +55,7 @@ Every event has one class:
 |---|---|
 | time | UTC, `2030-01-31T10:00:00Z` |
 | id | a whole number, one higher than the line before; the first is 1 |
-| owner | `po` or `leader`; for class `info` `-`, or `leader` on a line the leader must act on (`step-done` with `LEADER=on`, `reply`, `stall`) |
+| owner | `po` or `leader`; for class `info` `-`, or `leader` on a line the leader must act on (`step-done` with `LEADER=on`, `reply`, `stall`), or whoever `wait --owner` delivers it to (`merged`) |
 | class | section 2 |
 | kind | the table below |
 | unit | the unit's key (`86`, `pkg-…`), or `-` |
@@ -86,6 +86,7 @@ Every event has one class:
 | `polish` | `info` | `-` | a step's deep review filed its polish issue |
 | `step-reopened` | `info` | `-` | a done step with new ready work was reopened (not pushed) |
 | `part-merged` | `info` | `-` | a merged part PR (`Part <n> of #<issue>` with `Refs`) queued its issue again |
+| `merged` | `info` | `leader` with `LEADER=on`, else `po` | a unit's PR merged, by any route: `#<n> merged: PR #<pr> (<how>): <title>` |
 | `closed` | `info` | `-` | see Settling below |
 
 - **No repeats:** one line per unit for each change of state. "Still waiting" writes nothing.

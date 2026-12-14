@@ -200,6 +200,24 @@ reap_answer() {
   fi
 }
 
+# draft_holds <n> <pr>: the pass's PR list says draft. The list is from the start of the pass and
+# the worker may have marked the PR ready since, so it is read live. 0: nothing more this pass (a gh
+# error, a run that ended under 120 s ago, or needs-you). 1: ready now.
+draft_holds() {
+  local n=$1 pr=$2 d end
+  d=$(ghj pr view "$pr" -R "$REPO" --json isDraft | jqr .isDraft)
+  case $d in
+    false) return 1 ;;
+    true) ;;
+    *) log "#$n PR #$pr: gh error; retrying next pass"; return 0 ;;
+  esac
+  end=$(awk -F '\t' -v r="$REPO_NAME" -v k="$n" '$2 == r && $3 == k && $1 + 0 > m { m = $1 + 0 } END { print m + 0 }' \
+    "$WORKERS_DIR/spend.log" 2>/dev/null)
+  if (( $(now) - ${end:-0} < 120 )); then log "#$n PR #$pr is a draft right after its run; checking again next pass"
+  else needs_you "$n" "PR #$pr is still a draft" "$(run_msg "$n")" "" work; fi
+  return 0
+}
+
 # check_pr <n>: the worker is done; the PR and its CI decide what happens next
 check_pr() {
   local n=$1 pr j head at rsha fix c why
@@ -223,11 +241,12 @@ check_pr() {
   if [ "$(pr_get "$pr" .isDraft)" = true ]; then
     if [ -n "$c" ]; then
       contract_resume "$n" "$pr" "$c" || return 0
-      st_set "$n" contract_merged=
+      st_set "$n" contract_merged=; return
     elif is_plan_pr "$n" "$pr"; then
       needs_you "$n" "plan ready for OK: $(pr_get "$pr" .url) — label this issue \`accepted\` to approve, or comment" "" plan work
-    else needs_you "$n" "PR #$pr is still a draft" "$(run_msg "$n")" "" work; fi
-    return
+      return
+    fi
+    draft_holds "$n" "$pr" && return
   fi
   [ -z "$c" ] || st_set "$n" contract_merged=
   # a conflicting PR gets no CI at all: main merged in now, not a no-checks needs-you later (fix-check waits on it too)

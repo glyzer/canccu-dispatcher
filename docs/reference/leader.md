@@ -47,7 +47,7 @@ the leader or a run, it is refused (`LEADER` is locked) and writes nothing. The 
   Their `env` sets `BASH_DEFAULT_TIMEOUT_MS=600000` and `BASH_MAX_TIMEOUT_MS=3600000`, so the
   wait's 3300 seconds fit in one Bash call.
 
-The kit is yours to edit once written; to start again from the templates, remove it and run
+The kit is yours to edit; to start again from the templates, remove it and run
 `canccu-init --leader` again (`LEADER` stays `on`). `canccu-up` reads `LEADER` when it creates the
 session: restart the session for a change to show. With `LEADER=on` and no kit, it says so and
 starts no leader: the pane stays `lead`, a plain `claude` in `~/code` (your own session, no
@@ -60,8 +60,8 @@ the `canccu-status` header (version, model, usage, project, runs), the open feed
 `info` lines) for the leader and for the product owner under their own headings, the current
 step and the next 5
 runnable issues, and the last 10 lines of `actions.log` (what a person or a leader did last,
-[`state.md`](state.md#a-projects-dir)). It is built from the same functions as `canccu-status`
-and is read only: it starts and changes nothing. The leader then follows the feed with
+[`state.md`](state.md#a-projects-dir)). It is read only, built from the same functions as
+`canccu-status`. The leader then follows the feed with
 `canccu-dispatcher wait --owner leader` ([below](#the-feed)).
 
 The leader ships with `canccu-ship <n>` only what the owner rule gave it: a unit in `accept`
@@ -168,8 +168,7 @@ The leader blocks on this wait alone: everything it acts on is a line of its own
 stalls (`stall`) included. Its template runs
 `canccu-dispatcher wait --owner leader --timeout 3300 ${ack:+--ack "$ack"}` in the background and,
 on `wait: nothing within 3300s`, starts it again with no other action: an idle leader takes one
-turn an hour, not one per Bash time limit. `canccu-dispatcher watch` stays for people at a
-terminal ([`lead-tools.md`](lead-tools.md)).
+turn an hour, not one per Bash time limit.
 
 | Kind | Written when | Check, and what to do |
 |---|---|---|
@@ -190,10 +189,11 @@ terminal ([`lead-tools.md`](lead-tools.md)).
 | `part-merged` | A merged PR that was a part of its issue queued the issue again (class `info`; [`merging.md`](merging.md#a-merged-pr-that-leaves-its-issue-open)) | Nothing |
 | `polish` | The deep review filed a step's polish issue (class `info`; the link is the issue) | Nothing |
 | `handover` | A leader's item went unacknowledged for 60 minutes and is now the product owner's | The product owner clears it as the item it replaces |
+| `merged` | A unit's PR merged (`info`; owner `leader`, `po` with `LEADER=off`): `#<n> merged: PR #<pr> (<how>): <title>` | Nothing |
 | `closed` | An item no longer waits (class `info`) | Nothing: drop the item it closes |
 
-`canccu-dispatcher watch` waits for the log lines a person at a terminal acts on, `stall` names what is stuck,
-`canccu-status --pace` shows the pace: [`lead-tools.md`](lead-tools.md).
+For people at a terminal: `canccu-dispatcher watch` waits for the log lines to act on, `stall` names
+what is stuck, `canccu-status --pace` shows the pace ([`lead-tools.md`](lead-tools.md)).
 
 `Follow-up:` and `Roadmap note:` lines from the step's PRs land in the digest and the checkpoint
 summary: the leader turns the ones you want into issues.

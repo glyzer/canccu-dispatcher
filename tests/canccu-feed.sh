@@ -319,6 +319,36 @@ json prs.json '[{"number":50,"author":{"login":"octo"},"mergeable":"CONFLICTING"
 dispatch --once
 ok "… LEADER=off: the pass writes no stall line" eq "$(cat "$(EV)" 2>/dev/null | grep -c "	stall	")" 0
 
+# ---------------------------------------------------------------- a merged unit's info line (#565)
+
+# merged_env <name> <how or empty> [config line...]: unit 5 whose PR 50 is merged and its issue closed
+merged_env() {
+  local how=$2; env_new "$1" "${@:3}"
+  json pr50.json '{"state": "MERGED", "title": "feat: a thing", "body": "Tier: fix"}'; route 'pr view 50 *' pr50.json
+  json issue5.json '{"state": "CLOSED", "labels": []}'; route 'issue view 5 *' issue5.json
+  state 5 phase=merging pr=50 "merge_sha=$HA" "how=$how" "merge_at=$((NOW - 60))"
+}
+# merged_lines: the merged lines, without time and id
+merged_lines() { awk -F '\t' '$5 == "merged"' "$(EV)" | cut -f3-; }
+
+merged_env feed-merged-leader auto LEADER=on
+dispatch --once
+ok "a merged unit writes one merged info line, owner leader with LEADER=on" eq "$(merged_lines)" \
+  $'leader\tinfo\tmerged\t5\t50\thttps://github.com/example-org/web/pull/50\t#5 merged: PR #50 (auto): feat: a thing'
+ok "… wait --owner leader gets it" grep -qF '#5 merged: PR #50 (auto)' <<<"$(lib feed_wait leader "" 1)"
+dispatch --once
+ok "… once" eq "$(grep -cP '\tmerged\t' "$(EV)")" 1
+
+merged_env feed-merged-po "" LEADER=off
+dispatch --once
+ok "… owner po with LEADER=off, a merge with no how is by hand" eq "$(merged_lines)" \
+  $'po\tinfo\tmerged\t5\t50\thttps://github.com/example-org/web/pull/50\t#5 merged: PR #50 (by hand): feat: a thing'
+
+merged_env feed-merged-dry auto
+( export CANCCU_DRY=1 PATH="$fb:$PATH"; . "$root/lib/canccu-common.sh"; . "$root/lib/canccu-aftermerge.sh"
+  unit_merged 5 50 "feat: a thing" ) > /dev/null 2>&1
+ok "… a dry run writes none" eq "$(lines)" 0
+
 # ---------------------------------------------------------------- merged but left open (#319), a dropped live comment (#369)
 
 env_new feed-merged-left LEADER=on
@@ -327,14 +357,14 @@ json pr50.json '{"state": "MERGED", "title": "Add a thing", "body": "Tier: fix",
 route 'pr view 50 *' pr50.json
 state 5 phase=merging pr=50 merge_sha=$HA how=auto "merge_at=$((NOW - 600))"
 dispatch --once
-ok "a merged PR that leaves its issue open → one ask line for the leader, kind needs-you" \
-  eq "$(lines) $(field 1 3) $(field 1 4) $(field 1 5) $(field 1 6) $(field 1 7)" "1 leader ask needs-you 5 50"
-ok "… naming the PR and the issue" eq "$(field 1 8) | $(field 1 9)" "https://github.com/example-org/web/issues/5 | #5 needs-you: PR #50 merged but did not close it; unit released"
+ok "a merged PR that leaves its issue open → after its merged line, one ask line for the leader, kind needs-you" \
+  eq "$(lines) $(field 1 5) | $(field 2 3) $(field 2 4) $(field 2 5) $(field 2 6) $(field 2 7)" "2 merged | leader ask needs-you 5 50"
+ok "… naming the PR and the issue" eq "$(field 2 8) | $(field 2 9)" "https://github.com/example-org/web/issues/5 | #5 needs-you: PR #50 merged but did not close it; unit released"
 ok "… the log line says needs-you:" grep -qF '#5 needs-you: PR #50 merged but left #5 open; unit released' "$CANCCU_HOME/dispatch.log"
 { issue 5 needs-you; } | issues
 ok "… canccu-status lists it under needs you" grep -qF '#5 · Issue 5 (labelled needs-you)' <(PATH="$fb:$PATH" "$root/bin/canccu-status" 2>&1)
 dispatch --once
-ok "… once" eq "$(lines)" 1
+ok "… once" eq "$(lines)" 2
 
 # a comment by USER_LOGIN posted while a run of unit 5 was alive (10:30-11:00, the spend log)
 env_new feed-live-comment
