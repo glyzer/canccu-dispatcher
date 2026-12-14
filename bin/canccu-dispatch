@@ -80,6 +80,7 @@ pass() {
   local n m go cred wn held rc open=() closed=()
   USAGE_NOW=$(usage_read)   # one usage reading for the whole pass
   feed_heartbeat
+  retired_keys_warn
   # a test stands for a pass that dies half-way (an unbound variable, a die in a helper)
   [ -n "${CANCCU_TEST_PASS_DIES:-}" ] && exit 3
   # what a run left that no unit or live run holds: its temp dir (the run killed before its

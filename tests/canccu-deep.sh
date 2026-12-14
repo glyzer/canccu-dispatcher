@@ -621,7 +621,7 @@ oldenv old-over-open
 { issue 90 epic "" "4 Search"; issue 44 ready "" "4 Search"; issue 41 ready "" "5 Later"; } | issues
 dpass
 ok "#307: the same step with open work: the budget hold opens" \
-  eq "$(sf budget_ny) $(grep -cE 'issue edit 90 .*needs-you' "$FAKE/gh.log") $(grep -c hold-budget-12 "$CANCCU_HOME/feed.open")" "1 1 1"
+  eq "$(sf budget_ny) $(grep -cE 'issue edit 90 .*needs-you' "$FAKE/gh.log") $(grep -c hold-budget-12 "$CANCCU_HOME/feed.open")" "1 0 1"
 oldenv old-over-dry
 before=$(cat "$CANCCU_HOME/steps/12")
 PATH="$E/sbin:$fb:$PATH" CANCCU_WORKER="$fb/worker" "$root/bin/canccu-dispatch" --dry-run > "$E/out" 2>&1
@@ -670,7 +670,7 @@ cpi 95 CLOSED "4 Search" | jq -s . > "$FAKE/cps.json"
 printf 'phase=done\nhealth=merged\ndeep=merged\ndone_at=%s\ntitle=4 Search\nepic=90\ncheckpoint=95\n' "$((NOW - 60))" > "$CANCCU_HOME/steps/12"
 dpass
 ok "tagged done step with new ready work → a stop for a new milestone, not reopened" \
-  eq "$(sf phase) $(grep -c '^issue comment 90 .*use a new milestone: the step was done and is tagged, and has new open work: #105' "$FAKE/gh.log") $(sf done_at | grep -c .)" "needs-you 1 1"
+  eq "$(sf phase) $(grep -c 'use a new milestone: the step was done and is tagged, and has new open work: #105' "$CANCCU_HOME/events") $(sf done_at | grep -c .)" "needs-you 1 1"
 
 echo "canccu-deep tests: $npass passed, $nfail failed"
 (( nfail == 0 ))

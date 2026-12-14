@@ -75,6 +75,18 @@ ok "… on one line" eq "$(probs | wc -l)" 1
 echo ALLOW_DEFAULT_GH_LOGIN=1 >> "$C/projects/web/config"; doctor
 ok "… ALLOW_DEFAULT_GH_LOGIN=1: no problem" eq "$rc $(probs)" "0 no problems found"
 
+# a retired key (#567) is a warning: named with its file, and no problem
+clean_host retired
+echo 'CONTEXT_PACK_MODEL=cheap-model' >> "$C/projects/web/config"; echo 'BUDGET_PACK="30 1 15"' >> "$C/config"
+warned() { line "^~/.canccu/$1: $2 was removed in 1.2; delete the line (it has no effect)\$"; }
+doctor
+ok "a retired key: a warning per key and file, the exit code unchanged" \
+  eq "$rc $(warned projects/web/config CONTEXT_PACK_MODEL) $(warned config BUDGET_PACK) $(line '^no problems found$')" "0 1 1 1"
+rm -r "$C/projects/web/gh"; doctor
+ok "… next to a problem: exit 1, the warnings still there" eq "$rc $(warned config BUDGET_PACK) $(line 'no gh login')" "1 1 1"
+rm -r "$C/projects"; doctor
+ok "… with no project yet, the global config's too" eq "$rc $(warned config BUDGET_PACK)" "0 1"
+
 clean_host off-path
 IPATH=${IPATH#"$P/bin:"}; hrun "$P/bin/canccu-dispatcher" doctor
 ok "the prefix bin dir not on the user's PATH: named" eq "$rc $(line '/.local/bin is not on PATH')" "1 1"

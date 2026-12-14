@@ -90,18 +90,18 @@ plan_fix_due() {
 }
 
 # step_needs_you <m> <reason> [stop]: the step waits for the lead: needs-you and a comment on its
-# epic (else its checkpoint). A stop (step_stop_reason) ends by itself once the lead fixed what it
+# checkpoint (step_ask_issue). A stop (step_stop_reason) ends by itself once the lead fixed what it
 # names; any other (the plan) when the lead removes the label. The plan failing while the step is
 # stopped keeps the stop: the step waits on the plan once the stop is resolved (ny_from, ny_next).
 step_needs_you() {
-  local m=$1 i; i=$(step_issue "$m")
+  local m=$1 i; i=$(step_ask_issue "$m")
   if [ "${3:-}" = stop ]; then
     if [ "$(step_get "$m" phase)" != needs-you ]; then step_set "$m" ny_from="$(step_get "$m" phase)"
     # it already waits on the plan: back to that, with its reason, once the stop is resolved
     elif [ -z "$(step_get "$m" ny_kind)" ]; then step_set "$m" ny_from=needs-you ny_next="$(step_get "$m" ny_reason)"; fi
     step_set "$m" phase=needs-you ny_kind=stop ny_reason="$(oneline 300 "$2")" ny_at="$(now)"
     log "step $(step_title "$m") stopped, needs-you: $2$(its_url "$( [ -n "$i" ] && issue_url "$i")")"
-    [ -n "$i" ] || { warn_once "noissue-$m" "step $(step_title "$m") needs you, but it has no open epic or checkpoint to say so on"; return 0; }
+    [ -n "$i" ] || { warn_once "noissue-$m" "step $(step_title "$m") needs you, but it has no open checkpoint to say so on"; return 0; }
     has_label "$i" needs-you || edit_issue "$i" --add-label needs-you
     comment_issue "$i" "**Needs you** (canccu-dispatch): step $(step_title "$m"): $2. Nothing of this step starts until that is sorted out; the dispatcher goes on by itself then."
     return 0
@@ -148,23 +148,23 @@ step_fit() {
   printf 'step %s%s%s%s' "$FIT_A" "$2" "$FIT_B" "$4"
 }
 
-# step_ny_ask <m> <reason>: a step's needs-you with no epic or checkpoint to say it on: a feed ask
+# step_ny_ask <m> <reason>: a step's needs-you with no checkpoint to say it on: a feed ask
 # (the lead's only sign of it) naming the command that frees it (lead_plan); NY_ASK_TAIL for a
 # caller that "plan again" does not fit
 step_ny_ask() {
   step_ask "step-ny-$1" "$1" "$(step_fit "$1" ": " "$2" \
-    "${NY_ASK_TAIL:-; no epic or checkpoint to answer on: run canccu-dispatcher plan --project $CANCCU_PROJECT $1 to plan again}")"
+    "${NY_ASK_TAIL:-; no checkpoint to answer on: run canccu-dispatcher plan --project $CANCCU_PROJECT $1 to plan again}")"
 }
 
-# step_ask <key> <m> <text>: the feed ask of a step with no epic or checkpoint, once while open
+# step_ask <key> <m> <text>: the feed ask of a step with no checkpoint, once while open
 step_ask() { feed_open "$1" po ask needs-you - - "https://github.com/$REPO/milestone/$2" "$3"; }
 
-# step_noissue_lines: for canccu-status, what the current steps with no epic or checkpoint wait on
+# step_noissue_lines: for canccu-status, what the current steps with no checkpoint wait on
 # a person for: with an issue its needs-you label lists it
 step_noissue_lines() {
   local m t n x _
   for m in $(current_step_ids); do
-    [ -z "$(step_issue "$m")" ] || continue
+    [ -z "$(step_ask_issue "$m")" ] || continue
     t=$(step_title "$m")
     [ "$(step_get "$m" phase)" = needs-you ] && echo "  step $t · $(step_get "$m" ny_reason)"
     [ -n "$(step_get "$m" budget_ny)" ] && echo "  step $t · reached STEP_BUDGET: no new run of it starts"
@@ -174,13 +174,36 @@ step_noissue_lines() {
   return 0
 }
 
-# plan_retry <m>: the lead removed needs-you from the epic: plan again with their comments
+# step_asks_move <m>: once per step: releases before #568 asked on the epic. That needs-you goes,
+# and what the step still waits on is asked again where asks go now; without that a step waiting
+# on its plan would plan again by itself, its checkpoint carrying no label to remove
+step_asks_move() {
+  local m=$1 e r
+  [ -z "$(step_get "$m" asks_moved)" ] || return 0
+  step_set "$m" asks_moved=1
+  e=$(step_get "$m" epic)
+  [ -n "$e" ] && _issue_open "$e" && has_label "$e" needs-you || return 0
+  [ "$(st_get "pkg-$m-health" phase)" != needs-you ] || return 0   # the health run's own label
+  [ "$(step_get "$m" phase)" = needs-you ] || [ -n "$(step_get "$m" budget_ny)$(step_get "$m" xblock_ny)" ] || return 0
+  edit_issue "$e" --remove-label needs-you
+  log "step $(step_title "$m"): needs-you removed from epic #$e; its asks go on the checkpoint or the feed now"
+  # budget_tick and xblock_tick ask again once what they have said is forgotten
+  step_over_budget "$m" && step_set "$m" budget_ny=
+  (( CANCCU_DRY )) || rm -f "$CANCCU_HOME/steps/$m.xblock"
+  [ "$(step_get "$m" phase)" = needs-you ] || return 0
+  r=$(step_get "$m" ny_reason)
+  if [ "$(step_get "$m" ny_kind)" = stop ]; then step_set "$m" ny_reason=   # step_tick says it again
+  elif [[ $r == "$INTAKE_NY"* ]]; then r=${r#"$INTAKE_NY"}; intake_needs_you "$m" "${r%.}"
+  else step_needs_you "$m" "$r"; fi
+}
+
+# plan_retry <m>: the lead removed needs-you from the checkpoint: plan again with their comments
 plan_retry() {
-  local m=$1 i c; i=$(step_issue "$m")
+  local m=$1 i c; i=$(step_ask_issue "$m")
   [ "$(step_get "$m" phase)" = needs-you ] || return 0
   [[ ${STEP_NY_NOW:-} == *" $m "* ]] && return 0
-  # no epic or checkpoint to answer on: it stays the lead's (never a new planner on its own)
-  [ -n "$i" ] || { warn_once "noissue-$m" "step $(step_title "$m") needs you, but it has no epic or checkpoint to answer on: add one"; return 0; }
+  # no checkpoint to answer on: it stays the lead's (never a new planner on its own)
+  [ -n "$i" ] || { warn_once "noissue-$m" "step $(step_title "$m") needs you, but it has no checkpoint to answer on: run canccu-dispatcher plan --project $CANCCU_PROJECT $m"; return 0; }
   has_label "$i" needs-you && return 0
   c=$(user_comments "$i" "" "$(step_get "$m" ny_at)")
   step_set "$m" phase=idle ny_reason= lead_adds="$(oneline 3000 "$c")"

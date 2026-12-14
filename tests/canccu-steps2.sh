@@ -53,7 +53,7 @@ dispatch --once
 ok "waves: a package still running → no planner, its dependant waits" eq "$(plans) $(grep -c -- '--name #104' "$FAKE/worker.log")" "0 0"
 ok "… an issue added mid-wave (105) is not started" not grep -q -- '#105' "$FAKE/worker.log"
 rm -f "$WORKERS_DIR/web-pkg-12-a.lock" "$CANCCU_HOME/state/pkg-12-a"; merged_pkg pkg-12-a a "101 103" 50
-{ issue 90 epic "" "3 Events"; issue 104 ready "" "3 Events"; issue 105 ready "" "3 Events"; } | issues
+{ issue 90 epic "" "3 Events"; issue 95 checkpoint "" "3 Events"; issue 104 ready "" "3 Events"; issue 105 ready "" "3 Events"; } | issues
 dispatch --once
 ok "waves: its dependency merged → the package of one starts next pass (key 104, branch 104-…)" \
   grep -qE -- '^--quiet --name #104 web 104 .*branch, 104-issue-104,' "$FAKE/worker.log"
@@ -86,7 +86,7 @@ PA='{"schema":1,"step":12,"wave":1,"packages":[
   {"name":"a","issues":[101],"risk":"high","risk_reason":"x","areas":[],"depends_on":[]},
   {"name":"c","issues":[102],"risk":"low","risk_reason":"y","areas":[],"depends_on":[]}]}'
 senv waves-accept 1
-{ issue 90 epic "" "3 Events"; issue 101 in-progress,awaiting-accept "" "3 Events"; issue 105 ready "" "3 Events"; } | issues
+{ issue 90 epic "" "3 Events"; issue 95 checkpoint "" "3 Events"; issue 101 in-progress,awaiting-accept "" "3 Events"; issue 105 ready "" "3 Events"; } | issues
 wave 1 "$PA"; acc 101 a 70; merged_pkg 102 c 102 71
 dispatch --once
 ok "waves: the rest merged, one package waits for the accept → wave 1 is over, the planner plans wave 2" \
@@ -159,7 +159,7 @@ ok "… the package is blocked, and its issues and its dependant's stay held" \
   eq "$(lib eval 'fetch; fetch_steps; package_status 12 b; held_issues 12' | tr '\n' ' ')" "blocked 103 104 105 "
 sed -i '/issues\/103\/dependencies/d' "$FAKE/routes"
 accepted 101 a
-{ issue 90 epic "" "3 Events"; issue 103 ready "" "3 Events"; issue 104 ready "" "3 Events"; issue 105 ready "" "3 Events"; } | issues
+{ issue 90 epic "" "3 Events"; issue 95 checkpoint "" "3 Events"; issue 103 ready "" "3 Events"; issue 104 ready "" "3 Events"; issue 105 ready "" "3 Events"; } | issues
 dispatch --once
 ok "… the next pass with the API back goes on with the same plan: b starts, no planner" \
   eq "$(plans) $(grep -c -- '--name pkg#b' "$FAKE/worker.log") $(sed -n 's/^wave=//p' "$CANCCU_HOME/steps/12")" "0 1 1"
@@ -233,7 +233,7 @@ senv waves-merged-dep-race 1
 wave 1 "$PM"; merged_pkg 101 a 101 50; acc 102 x 70
 dispatch --once
 accepted 102 x
-{ issue 90 epic "" "3 Events"; issue 104 ready "" "3 Events"; issue 105 ready "" "3 Events"; } | issues
+{ issue 90 epic "" "3 Events"; issue 95 checkpoint "" "3 Events"; issue 104 ready "" "3 Events"; issue 105 ready "" "3 Events"; } | issues
 planned 2 "$PD"; dispatch --once
 ok "waves (finding 1): the accept came while the planner ran → the dependant is carried with no dependency left and starts in wave 2" \
   eq "$(jq -c '[.packages[] | "\(.name):\(.depends_on | join(","))"]' "$CANCCU_HOME/steps/12.plan-2.json") $(started 104 && echo y) $(st 104 wave)" '["d:","b:"] y 2'
@@ -251,7 +251,7 @@ ok "… for validation, a dropped carried package is no known dependency (a plan
 ok "waves (fix-check): plan_carry takes a package with no depends_on (wave 1, nothing carried)" \
   eq "$(lib plan_carry '{"packages":[{"name":"e","issues":[201]}]}' '[]' | jq -c '[.packages[] | "\(.name):\(.depends_on | join(","))"]')" '["e:"]'
 senv waves-nodeps 0
-{ issue 90 epic "" "3 Events"; issue 101 in-progress,awaiting-accept "" "3 Events"; issue 105 ready "" "3 Events"; } | issues
+{ issue 90 epic "" "3 Events"; issue 95 checkpoint "" "3 Events"; issue 101 in-progress,awaiting-accept "" "3 Events"; issue 105 ready "" "3 Events"; } | issues
 wave 1 '{"schema":1,"step":12,"wave":1,"packages":[{"name":"a","issues":[101],"risk":"high","risk_reason":"x","areas":[]}]}'; acc 101 a 70
 ok "… carried_packages reads a stored package with no depends_on" \
   eq "$(lib eval 'fetch; fetch_steps; carried_packages 12' | jq -c '[.[] | "\(.name):\(.depends_on | join(","))"]')" '["a:"]'
@@ -259,7 +259,7 @@ dispatch --once
 planned 2 '{"schema":1,"step":12,"wave":2,"packages":[{"name":"d","issues":[105],"risk":"low","risk_reason":"z","areas":[]}]}'
 dispatch --once
 ok "… a wave planned with no depends_on anywhere carries it and runs, no needs-you" \
-  eq "$(jq -c '[.packages[] | "\(.name):\(.depends_on | join(","))"]' "$CANCCU_HOME/steps/12.plan-2.json" 2>/dev/null) $(started 105 && echo y) $(grep -c '^issue comment 90 .*Needs you' "$FAKE/gh.log")" '["d:","a:"] y 0'
+  eq "$(jq -c '[.packages[] | "\(.name):\(.depends_on | join(","))"]' "$CANCCU_HOME/steps/12.plan-2.json" 2>/dev/null) $(started 105 && echo y) $(grep -c '^issue comment 95 .*Needs you' "$FAKE/gh.log")" '["d:","a:"] y 0'
 
 # review 3, finding 1: the accept lands while the planner runs; the plan depends on that package
 # (as the prompt allows): a dependency on an earlier package merged since counts as met
@@ -269,7 +269,7 @@ senv waves-dep-merged-meanwhile 0
 wave 1 "$PB"; acc 101 a 70
 dispatch --once
 accepted 101 a
-{ issue 90 epic "" "3 Events"; issue 104 ready "" "3 Events"; issue 105 ready "" "3 Events"; } | issues
+{ issue 90 epic "" "3 Events"; issue 95 checkpoint "" "3 Events"; issue 104 ready "" "3 Events"; issue 105 ready "" "3 Events"; } | issues
 planned 2 '{"schema":1,"step":12,"wave":2,"packages":[{"name":"d","issues":[105],"risk":"low","risk_reason":"z","areas":[],"depends_on":["a"]}]}'
 dispatch --once
 ok "waves (review 3, finding 1): a dependency on a package merged during planning is met: the plan is valid, d and b start" \
@@ -284,7 +284,7 @@ senv waves-start-while-planning 0
 wave 1 "$PB"; acc 101 a 70
 dispatch --once
 accepted 101 a
-{ issue 90 epic "" "3 Events"; issue 104 ready "" "3 Events"; issue 105 ready "" "3 Events"; } | issues
+{ issue 90 epic "" "3 Events"; issue 95 checkpoint "" "3 Events"; issue 104 ready "" "3 Events"; issue 105 ready "" "3 Events"; } | issues
 dispatch --once
 ok "waves (review 3, finding 2): the accept came while the planner runs → the dependant starts, no wait for the plan" \
   eq "$(started 104 && echo y) $(plans) $(sed -n 's/^phase=//p' "$CANCCU_HOME/steps/12")" "y 1 planning"
@@ -294,7 +294,7 @@ ok "… the plan comes back: the running dependant is carried, wave 2's package 
 
 # review 3: a rejected plan is kept for the lead
 senv waves-rejected-kept 0
-{ issue 90 epic "" "3 Events"; issue 105 ready "" "3 Events"; } | issues
+{ issue 90 epic "" "3 Events"; issue 95 checkpoint "" "3 Events"; issue 105 ready "" "3 Events"; } | issues
 dispatch --once
 planned 1 '{"schema":1,"step":12,"wave":1,"packages":[{"name":"d","issues":[105],"risk":"low","risk_reason":"z","areas":[],"depends_on":["nope"]}]}'
 dispatch --once   # its fix run (#372) brings the same plan
@@ -306,20 +306,20 @@ ok "waves (review 3): an invalid plan → needs-you, the plan kept as plan-1.rej
 # finding 3: a planner started without a wave check (the lead removed needs-you) never gets the
 # issues of a package of the current plan that could start
 senv waves-retry-pending 0
-{ issue 90 epic "" "3 Events"; issue 104 ready "" "3 Events"; issue 105 ready "" "3 Events"; } | issues
+{ issue 90 epic "" "3 Events"; issue 95 checkpoint "" "3 Events"; issue 104 ready "" "3 Events"; issue 105 ready "" "3 Events"; } | issues
 wave 1 "$P2" needs-you; printf 'ny_at=%s\n' "$((NOW - 600))" >> "$CANCCU_HOME/steps/12"; merged_pkg pkg-12-a a "101 103" 50
 dispatch --once
 ok "waves (finding 3): needs-you removed → the planner, without the issue of the package that can start" eq "$(plans) $(pissues)" "1 #105"
 
 # finding 4: a carry that fails is the lead's (needs-you), never a half-written plan or a new planner
 senv waves-carry-fails 0
-{ issue 90 epic "" "3 Events"; issue 105 ready "" "3 Events"; } | issues
+{ issue 90 epic "" "3 Events"; issue 95 checkpoint "" "3 Events"; issue 105 ready "" "3 Events"; } | issues
 wave 1 '{"schema":1,'
 dispatch --once
 planned 2 "$PD"; dispatch --once
 ok "waves (finding 4): the unfinished packages cannot be read → needs-you, no plan-2 file" \
-  eq "$(grep -c '^issue comment 90 .*the plan of wave 2 could not take over the unfinished packages' "$FAKE/gh.log") $(test -e "$CANCCU_HOME/steps/12.plan-2.json" && echo file)" "1 "
-{ issue 90 epic,needs-you "" "3 Events"; issue 105 ready "" "3 Events"; } | issues
+  eq "$(grep -c '^issue comment 95 .*the plan of wave 2 could not take over the unfinished packages' "$FAKE/gh.log") $(test -e "$CANCCU_HOME/steps/12.plan-2.json" && echo file)" "1 "
+{ issue 90 epic "" "3 Events"; issue 95 checkpoint,needs-you "" "3 Events"; issue 105 ready "" "3 Events"; } | issues
 dispatch --once
 ok "… and no new planner" eq "$(plans)" 1
 
@@ -336,7 +336,7 @@ dispatch --once
 ok "… a plan depending on the carried package is valid (wave 2, no needs-you; over at once: all wait on a); d waits" \
   eq "$(sed -n 's/^phase=//p' "$CANCCU_HOME/steps/12") $(sed -n 's/^wave=//p' "$CANCCU_HOME/steps/12") $(started 105 && echo y)" "idle 2 "
 accepted 101 a
-{ issue 90 epic "" "3 Events"; issue 104 ready "" "3 Events"; issue 105 ready "" "3 Events"; } | issues
+{ issue 90 epic "" "3 Events"; issue 95 checkpoint "" "3 Events"; issue 104 ready "" "3 Events"; issue 105 ready "" "3 Events"; } | issues
 dispatch --once
 ok "… merged → both its dependants start" eq "$(started 104 && echo y) $(started 105 && echo y)" "y y"
 
@@ -390,23 +390,24 @@ ok "… it becomes ready → the planner" eq "$(plans)" 1
 
 env_new xblock
 jq -s . > "$FAKE/ms.json" < <(ms 12 "2 Contracts"; ms 13 "3 Events")
+cpi 25 OPEN "2 Contracts" | jq -s . > "$FAKE/cps.json"
 { issue 20 epic "" "2 Contracts"; issue 21 ready "Blocked by #31" "2 Contracts"; issue 22 ready "" "2 Contracts"
-  issue 31 ready "" "3 Events"; } | issues
+  issue 25 checkpoint "" "2 Contracts"; issue 31 ready "" "3 Events"; } | issues
 json c20.json '{"comments": []}'; route 'issue view 20 *' c20.json
 dispatch --once
-ok "cross-step: the epic gets needs-you: step 2 waits on #31 in step 3" \
-  grep -q '^issue comment 20 .*step 2 Contracts waits on #31 in step 3 Events: it blocks #21' "$FAKE/gh.log"
-ok "… labelled" grep -q '^issue edit 20 -R example-org/web --add-label needs-you' "$FAKE/gh.log"
-ok "… the dispatcher's line ends with the epic's URL" grep -qE 'waits on #31 in step 3 Events \(it blocks #21\) · https://github.com/example-org/web/issues/20$' "$E/out"
+ok "cross-step: the checkpoint gets needs-you: step 2 waits on #31 in step 3" \
+  grep -q '^issue comment 25 .*step 2 Contracts waits on #31 in step 3 Events: it blocks #21' "$FAKE/gh.log"
+ok "… labelled, the epic is not" eq "$(grep -c '^issue edit 25 -R example-org/web --add-label needs-you' "$FAKE/gh.log") $(grep -cE '^issue (edit 20 .*needs-you|comment 20 )' "$FAKE/gh.log")" "1 0"
+ok "… the dispatcher's line ends with the checkpoint's URL" grep -qE 'waits on #31 in step 3 Events \(it blocks #21\) · https://github.com/example-org/web/issues/25$' "$E/out"
 ok "… nothing starts for #21; its step plans the rest" eq "$(pissues)" "#22"
-{ issue 20 epic,needs-you "" "2 Contracts"; issue 21 ready "Blocked by #31" "2 Contracts"; issue 22 in-progress "" "2 Contracts"
-  issue 31 ready "" "3 Events"; } | issues
+{ issue 20 epic "" "2 Contracts"; issue 21 ready "Blocked by #31" "2 Contracts"; issue 22 in-progress "" "2 Contracts"
+  issue 25 checkpoint,needs-you "" "2 Contracts"; issue 31 ready "" "3 Events"; } | issues
 dispatch --once
 ok "… said once" eq "$(grep -c 'waits on #31' "$FAKE/gh.log")" 1
-{ issue 20 epic,needs-you "" "2 Contracts"; issue 21 ready "Blocked by #31" "2 Contracts"; issue 22 in-progress "" "2 Contracts"
-  issue 31 ready "" "2 Contracts"; } | issues
+{ issue 20 epic "" "2 Contracts"; issue 21 ready "Blocked by #31" "2 Contracts"; issue 22 in-progress "" "2 Contracts"
+  issue 25 checkpoint,needs-you "" "2 Contracts"; issue 31 ready "" "2 Contracts"; } | issues
 dispatch --once
-ok "cross-step: the blocker moved into the step → the epic's needs-you goes" grep -q '^issue edit 20 -R example-org/web --remove-label needs-you' "$FAKE/gh.log"
+ok "cross-step: the blocker moved into the step → the checkpoint's needs-you goes" grep -q '^issue edit 25 -R example-org/web --remove-label needs-you' "$FAKE/gh.log"
 
 # ---------------------------------------------------------------- the health pass (task 9)
 
@@ -539,23 +540,25 @@ ok "notes: listed for the digest" grep -qF -- '- 3 Events · roadmap: step 4 nee
 ok "notes: no issue is ever created" not grep -q 'issue create' "$FAKE/gh.log"
 
 senv budget 0 STEP_BUDGET=5
-{ issue 90 epic "" "3 Events"; issue 101 ready "" "3 Events"; issue 5 ready; } | issues
+{ issue 90 epic "" "3 Events"; issue 95 checkpoint "" "3 Events"; issue 101 ready "" "3 Events"; issue 5 ready; } | issues
+json c95.json '{"comments": []}'; route 'issue view 95 *' c95.json
 mkdir -p "$CANCCU_HOME/steps"; printf 'phase=idle\nstarted_at=%s\nwave=0\n' "$((NOW - 3600))" > "$CANCCU_HOME/steps/12"
 printf 'plan-12\npkg-12-a\nreview-50\n' > "$CANCCU_HOME/steps/12.keys"
 printf '%s\tweb\tplan-12\t2.00\n%s\tweb\treview-50\t3.50\n%s\tweb\t5\t9.00\n%s\tweb\tpkg-12-a\t?\n' "$((NOW - 100))" "$((NOW - 90))" "$((NOW - 80))" "$((NOW - 70))" > "$WORKERS_DIR/spend.log"
 ok "budget: the step's runs are summed, others are not" eq "$(lib step_spend 12)" "5.50 1"
 dispatch --once
 ok "budget: at the limit no new run of the step starts" eq "$(grep -c -- '--key plan-12' "$FAKE/worker.log")" 0
-ok "… the epic gets needs-you, with the amount" grep -q '^issue comment 90 .*reached STEP_BUDGET (\$5.50 of \$5)' "$FAKE/gh.log"
-ok "… the dispatcher's line ends with the epic's URL" grep -qE 'reached STEP_BUDGET .* · https://github.com/example-org/web/issues/90$' "$E/out"
+ok "… the checkpoint gets needs-you, with the amount" grep -q '^issue comment 95 .*reached STEP_BUDGET (\$5.50 of \$5)' "$FAKE/gh.log"
+ok "… the dispatcher's line ends with the checkpoint's URL" grep -qE 'reached STEP_BUDGET .* · https://github.com/example-org/web/issues/95$' "$E/out"
+ok "… the epic gets neither label nor comment (#568)" eq "$(grep -cE '^issue (edit 90 .*needs-you|comment 90 )' "$FAKE/gh.log")" 0
 ok "… the fast lane is not charged and keeps running" started 5
 dispatch --once
 ok "… said once" eq "$(grep -c 'reached STEP_BUDGET' "$FAKE/gh.log")" 1
 echo "STEP_BUDGET=50" >> "$CANCCU_HOME/config"
-{ issue 90 epic,needs-you "" "3 Events"; issue 101 ready "" "3 Events"; } | issues
+{ issue 90 epic "" "3 Events"; issue 95 checkpoint,needs-you "" "3 Events"; issue 101 ready "" "3 Events"; } | issues
 dispatch --once
-ok "budget: raising STEP_BUDGET clears the epic's needs-you and the planner starts" \
-  eq "$(grep -c '^issue edit 90 -R example-org/web --remove-label needs-you' "$FAKE/gh.log") $(grep -c -- '--key plan-12' "$FAKE/worker.log")" "1 1"
+ok "budget: raising STEP_BUDGET clears the checkpoint's needs-you and the planner starts" \
+  eq "$(grep -c '^issue edit 95 -R example-org/web --remove-label needs-you' "$FAKE/gh.log") $(grep -c -- '--key plan-12' "$FAKE/worker.log")" "1 1"
 
 # ---------------------------------------------------------------- review #45 findings 2-5, 7, 8
 
@@ -602,20 +605,21 @@ ok "… its status is closed, and the wave is over" \
 
 # review 2: what the dispatcher does not handle on its own stops the step: needs-you, one line,
 # nothing starts; the step goes on once the lead sorted it out
-stops() { grep -c '^issue comment 90 .*Nothing of this step starts' "$FAKE/gh.log"; }
+# a done step's checkpoint is closed: its stop is a feed ask
+stops() { awk -F '\t' '$4 == "ask" && $5 == "needs-you" && $9 ~ / stopped: /' "$CANCCU_HOME/events" 2>/dev/null | wc -l; }
 senv stop-done-work 3 "STEP_TAG='step-{n}'"
 echo step-3 > "$FAKE/tags"
 cpi 95 CLOSED "3 Events" | jq -s . > "$FAKE/cps.json"
 { issue 90 epic "" "3 Events"; issue 105 ready "" "3 Events"; } | issues
 wave 1 "$P2" done; printf 'done_at=%s\nhealth=merged\n' "$NOW" >> "$CANCCU_HOME/steps/12"
 dispatch --once; dispatch --once
-ok "stop: a done step with new open work → epic needs-you, once, with what it found" \
-  eq "$(stops) $(grep -c '^issue comment 90 .*use a new milestone: the step was done and is tagged, and has new open work: #105' "$FAKE/gh.log")" "1 1"
+ok "stop: a done step with new open work, its checkpoint closed → a feed ask, once, with what it found" \
+  eq "$(stops) $(grep -c 'use a new milestone: the step was done and is tagged, and has new open work: #105' "$CANCCU_HOME/events")" "1 1"
 ok "… nothing starts for it" not grep -q -- '--key plan-12' "$FAKE/worker.log"
-{ issue 90 epic,needs-you "" "3 Events"; } | issues
+{ issue 90 epic "" "3 Events"; } | issues
 dispatch --once
-ok "… the issue moved away: the step is done again, the label goes" \
-  eq "$(sed -n 's/^phase=//p' "$CANCCU_HOME/steps/12") $(grep -c '^issue edit 90 -R example-org/web --remove-label needs-you' "$FAKE/gh.log")" "done 1"
+ok "… the issue moved away: the step is done again, the ask closes" \
+  eq "$(sed -n 's/^phase=//p' "$CANCCU_HOME/steps/12") $(grep -c ': the stop is resolved$' "$CANCCU_HOME/events")" "done 1"
 # #440: new ready work in a done step reopens it; a tagged step still stops; not-ready work is no stop
 sget() { sed -n "s/^$1=//p" "$CANCCU_HOME/steps/12" | tail -1; }
 H40=$(printf 'c%.0s' {1..40})
@@ -652,11 +656,11 @@ dispatch --once
 ok "reopen (#440): its epic already closed → no stop for it" eq "$(grep -c 'is closed while the step runs' "$FAKE/gh.log") $(sget phase)" "0 planning"
 
 senv stop-cp-open 3
-{ issue 90 epic "" "3 Events"; } | issues
+{ issue 90 epic "" "3 Events"; issue 95 checkpoint "" "3 Events"; } | issues
 wave 1 "$P2" done; printf 'done_at=%s\n' "$NOW" >> "$CANCCU_HOME/steps/12"
 dispatch --once
-ok "stop: a done step's checkpoint open again → needs-you, not closed by the dispatcher" \
-  eq "$(grep -c '^issue comment 90 .*checkpoint #95 is open again, but the step was done' "$FAKE/gh.log") $(grep -c '^issue close 95' "$FAKE/gh.log")" "1 0"
+ok "stop: a done step's checkpoint open again → needs-you on it, not closed by the dispatcher" \
+  eq "$(grep -c '^issue comment 95 .*checkpoint #95 is open again, but the step was done' "$FAKE/gh.log") $(grep -c '^issue close 95' "$FAKE/gh.log")" "1 0"
 senv stop-epic-closed 0
 cpi 95 OPEN "3 Events" | jq -s . > "$FAKE/cps.json"
 { issue 95 checkpoint "" "3 Events"; issue 104 ready "" "3 Events"; } | issues
@@ -696,7 +700,7 @@ rm -f "$WORKERS_DIR/web-plan-12.lock"; last plan-12 done '{"schema":1,"step":12,
 dispatch --once; dispatch --once; dispatch --once
 ok "planner (finding 7): no epic or checkpoint → it stays needs-you, no new planner" \
   eq "$(sed -n 's/^phase=//p' "$CANCCU_HOME/steps/12") $(grep -c -- '--key plan-12' "$FAKE/worker.log")" "needs-you 2"
-ok "… the lead is told the step needs an epic or a checkpoint, once" eq "$(grep -c 'has no epic or checkpoint to answer on' "$CANCCU_HOME/dispatch.log")" 1
+ok "… the lead is told the step needs a checkpoint, once" eq "$(grep -c 'has no checkpoint to answer on' "$CANCCU_HOME/dispatch.log")" 1
 
 # finding 8: the health pass's PR closed without merging ends the health pass; the checkpoint follows
 senv health-closed 3
@@ -709,5 +713,73 @@ ok "health (finding 8): a health PR closed without merging → health closed, th
   eq "$(sed -n 's/^health=//p' "$CANCCU_HOME/steps/12") $(grep -c '^issue comment 95 .*PR #60 closed without merging' "$FAKE/gh.log")" "closed 1"
 dispatch --once
 ok "… the health unit is finished" test ! -e "$CANCCU_HOME/state/pkg-12-health"
+# ---------------------------------------------------------------- asks go on the checkpoint, never the epic (#568)
+
+BADP='{"schema":1,"step":12,"wave":1,"packages":[{"name":"a","issues":[101,999],"risk":"low","risk_reason":"x","areas":[],"depends_on":[]}]}'
+sget() { sed -n "s/^$1=//p" "$CANCCU_HOME/steps/12" | tail -1; }
+ghn() { grep -cE -- "$1" "$FAKE/gh.log"; }
+feed_asks() { awk -F '\t' '$4 == "ask" && $5 == "needs-you"' "$CANCCU_HOME/events" 2>/dev/null | wc -l; }
+lead_plan12() { PATH="$fb:$PATH" "$root/bin/canccu-dispatcher" plan --project web 12 >/dev/null 2>&1; }
+# askenv <name> <cp|nocp> [epic label] [checkpoint label]: step 12 with epic 90 and ready 101; with
+# cp, checkpoint 95 is open too
+askenv() {
+  senv "$1" 0
+  [ "$2" = cp ] || echo '[]' > "$FAKE/cps.json"
+  askissues "$2" "${3:-}" "${4:-}"
+  json c95.json '{"comments": []}'; route 'issue view 95 *' c95.json
+}
+askissues() {
+  { issue 90 "epic${2:+,$2}" "" "3 Events"; issue 101 ready "" "3 Events"
+    [ "$1" != cp ] || issue 95 "checkpoint${3:+,$3}" "" "3 Events"; } | issues
+}
+badplans() { dispatch --once; planned 1 "$BADP"; dispatch --once; planned 1 "$BADP"; dispatch --once; }
+
+askenv ask-nocp nocp
+badplans
+ok "asks (#568): a plan failure with an epic and no checkpoint → a feed ask naming the command" \
+  eq "$(feed_asks) $(grep -c 'no checkpoint to answer on: run canccu-dispatcher plan --project web 12 to plan again' "$CANCCU_HOME/events")" "1 1"
+ok "… no label and no comment on the epic" eq "$(ghn '^issue (edit 90 .*needs-you|comment 90 )')" 0
+dispatch --once
+ok "… it stays the lead's" eq "$(sget phase) $(plans)" "needs-you 2"
+lead_plan12; dispatch --once
+ok "… canccu-dispatcher plan frees it" eq "$(plans)" 3
+
+askenv ask-cp cp
+badplans
+ok "asks (#568): with a checkpoint the ask goes on the checkpoint" \
+  eq "$(ghn '^issue edit 95 -R example-org/web --add-label needs-you') $(ghn '^issue comment 95 .*the plan of wave 1 is invalid')" "1 1"
+ok "… nothing on the epic, no feed ask" eq "$(ghn '^issue (edit 90 .*needs-you|comment 90 )') $(feed_asks)" "0 0"
+askissues cp "" needs-you; dispatch --once
+ok "… it waits while the label is there" eq "$(sget phase)" needs-you
+askissues cp; dispatch --once
+ok "… removing the checkpoint's label plans again" eq "$(plans)" 3
+
+# an ask of a release before this one is on the epic: the label goes once, the ask moves
+# oldask <name> <cp|nocp>
+oldask() {
+  askenv "$1" "$2" needs-you
+  mkdir -p "$CANCCU_HOME/steps"
+  printf 'phase=needs-you\nwave=0\ntitle=3 Events\nstarted_at=%s\nepic=90\n%sny_kind=\nny_reason=the plan is invalid\nny_at=%s\n' \
+    "$((NOW - 3600))" "$([ "$2" = cp ] && printf 'checkpoint=95\\n')" "$((NOW - 600))" > "$CANCCU_HOME/steps/12"
+}
+oldask old-cp cp
+dispatch --once
+ok "asks (#568): an old needs-you on the epic is removed" eq "$(ghn '^issue edit 90 -R example-org/web --remove-label needs-you')" 1
+ok "… logged" grep -q "step 3 Events: needs-you removed from epic #90" "$CANCCU_HOME/dispatch.log"
+ok "… the ask moves to the checkpoint; no planner" \
+  eq "$(ghn '^issue edit 95 .*--add-label needs-you') $(ghn '^issue comment 95 .*the plan is invalid') $(sget phase) $(plans)" "1 1 needs-you 0"
+askissues cp needs-you needs-you; dispatch --once
+ok "… once: a label put on the epic later stays" eq "$(ghn '^issue edit 90 -R example-org/web --remove-label needs-you')" 1
+
+oldask old-nocp nocp
+dispatch --once; askissues nocp; dispatch --once
+ok "asks (#568): an old ask with no checkpoint moves to the feed" \
+  eq "$(ghn '^issue edit 90 -R example-org/web --remove-label needs-you') $(feed_asks) $(sget phase) $(plans)" "1 1 needs-you 0"
+
+# a label on an epic whose step has no cause for it is a person's: it stays
+askenv own-label cp needs-you
+dispatch --once
+ok "asks (#568): needs-you on an epic whose step waits on nothing stays" eq "$(ghn '^issue edit 90 .*--remove-label needs-you')" 0
+
 echo "canccu-steps2 tests: $npass passed, $nfail failed"
 (( nfail == 0 ))

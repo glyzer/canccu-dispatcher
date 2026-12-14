@@ -37,14 +37,14 @@ checkpoint_summary() {
   echo "Label this issue \`accepted\` or close it to start the next step."
 }
 # health_labels_clear <K>: the health pass is finished. Its needs-you lives on the step's issue
-# (lead_of) and goes unless the step has a cause of its own (step_ny_clear) or it is the
-# checkpoint waiting for its accept (the `accepted` label).
+# (lead_of) and goes; on the checkpoint it stays while the step has a cause of its own
+# (step_ny_clear) or waits there for its accept (the `accepted` label).
 health_labels_clear() {
   local k=$1 m i; m=$(st_get "$k" step) i=$(lead_of "$k")
   [ -n "$i" ] || return 0
   [ "$(st_get "$k" phase)" = needs-you ] || return 0
-  [ "$(step_get "$m" phase)" = checkpoint ] && [ "$i" = "$(step_get "$m" checkpoint)" ] && return 0
-  step_ny_clear "$m"
+  if [ "$i" = "$(step_ask_issue "$m")" ]; then step_ny_clear "$m"
+  elif has_label "$i" needs-you; then edit_issue "$i" --remove-label needs-you; fi
 }
 # health_pr_closed <m>: the health pass's PR was closed without merging: the health pass ends
 # (closed), its unit is finished, and the checkpoint follows; the lead decides there
@@ -212,7 +212,9 @@ step_open_work() {
 # The deep review is not redone: the polish is what it asked for.
 checkpoint_back() {
   local m=$1 c; c=$(cur "$m" '.checkpoint.issue // empty')
-  [ -z "$c" ] || mut gh issue edit "$c" -R "$REPO" --remove-label needs-you || true
+  # a budget or cross-step ask shares the label; step_ny_clear drops it with that cause
+  [ -z "$c" ] || [ -n "$(step_get "$m" budget_ny)$(step_get "$m" xblock_ny)" ] ||
+    mut gh issue edit "$c" -R "$REPO" --remove-label needs-you || true
   step_set "$m" phase=idle health= health_pr= cleanup= checkpoint_at= checkpoint_url=
   feed_settle "checkpoint-$m" "new work"
   log "step $(step_title "$m"): new open work at its checkpoint ($(step_open_work "$m")); back to planning"
@@ -225,6 +227,7 @@ step_tick() {
   local m=$1 go=${2:-1} ph
   local r
   step_init "$m"
+  step_asks_move "$m"   # first: what follows may end the cause whose label it moves
   step_reopen_check "$m"
   # what the dispatcher does not handle on its own stops the step: nothing starts for it, the
   # lead is asked (needs-you, one line); once it is gone the step goes on where it was
@@ -233,7 +236,7 @@ step_tick() {
     [ "$(step_get "$m" ny_kind)" = stop ] && [ "$(step_get "$m" ny_reason)" = "$(oneline 300 "$r")" ] ||
       step_needs_you "$m" "$r" stop
     # every pass: the step's issue can go while it is stopped
-    [ -n "$(step_issue "$m")" ] || step_ask "step-stop-$m" "$m" "$(step_fit "$m" " stopped: " "$r" "")"
+    [ -n "$(step_ask_issue "$m")" ] || step_ask "step-stop-$m" "$m" "$(step_fit "$m" " stopped: " "$r" "")"
     return 0
   fi
   if [ "$(step_get "$m" phase)" = needs-you ] && [ "$(step_get "$m" ny_kind)" = stop ]; then

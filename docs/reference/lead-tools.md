@@ -59,7 +59,7 @@ work is left. `<why>` is the first that holds of `paused`, `backing off`, `upgra
 ## plan
 
 `canccu-dispatcher plan [--project <name>] <milestone>` frees a step that waits for a plan
-(`needs-you` after its planner failed) when it has no epic or checkpoint whose label could be
+(`needs-you` after its planner failed) when it has no open checkpoint whose label could be
 removed: the step goes to `idle` and the next pass plans again (without the leader's comments:
 there is no issue to read them from). The step's feed ask settles (`planning again`). A stopped
 step that also waits for its plan keeps its stop and plans once the stop is resolved. Exit 1 with

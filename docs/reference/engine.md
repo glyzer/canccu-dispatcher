@@ -121,7 +121,7 @@ file; a run that ends `done` removes it.
 
 **The prompt as a file.** The engine writes every run's prompt to `workers/<repo>-<K>.prompt` (mode
 600) and hands the run that path, not the text: tmux refuses an argument over 16 KB. The run reads
-the file and removes it; a context pack's prompt goes the same way (`<repo>-<K>.prompt.pack`).
+the file and removes it.
 
 - **Merge of main**: by script, never an AI run, when git merges cleanly: `git merge --no-edit
   origin/main` in the worktree and a normal push to the PR's branch (never a rebase or a

@@ -30,6 +30,26 @@ canccu_load_config() {
 # canccu_cfg_files: the four files a user edits (the defaults change only with an update, which
 # restarts the dispatcher anyway)
 canccu_cfg_files() { printf '%s\n' "$_canccu_hpf" "$CANCCU_ROOT/config" "$CANCCU_HOME/rules" "$CANCCU_HOME/config"; }
+# Keys a release removed. A stale line is harmless (the files are sourced), so it only warns.
+CANCCU_RETIRED_KEYS="CONTEXT_PACK_MODEL BUDGET_PACK"
+# canccu_retired_lines [key]: one warning per retired key and config file that sets it
+canccu_retired_lines() {
+  local k f
+  for k in ${1:-$CANCCU_RETIRED_KEYS}; do
+    while IFS= read -r f; do
+      [ -n "$f" ] && [ -f "$f" ] && grep -qE "(^|;)[[:space:]]*(export[[:space:]]+)?$k=" "$f" &&
+        echo "$(canccu_tilde "$f"): $k was removed in 1.2; delete the line (it has no effect)"
+    done < <(canccu_cfg_files)
+  done
+}
+# one line per key: with the key in two files, two texts under one warn_once key would log every pass
+retired_keys_warn() {
+  local k l
+  for k in $CANCCU_RETIRED_KEYS; do
+    l=$(canccu_retired_lines "$k" | head -n1)
+    [ -z "$l" ] || warn_once "retired-$k" "$l"
+  done
+}
 # canccu_cfg_stamp: their inodes and modification times to the nanosecond, 0 for a file that is
 # not there: whole seconds missed a `config set` in the second of the last read
 canccu_cfg_stamp() {
