@@ -5,7 +5,7 @@
 # differs. docs/canccu-dispatch.md, "Adding a project".
 REPO=@REPO@
 CLONE=$HOME/code/@REPO_NAME@
-DIGEST_ISSUE=               # a pinned "Daily digest" issue; empty: the digest is written, never posted
+DIGEST_ISSUE=               # with DIGEST=on: a pinned "Daily digest" issue; empty: never posted
 # CAP=3                     # this project's runs at once (TOTAL_CAP in ~/.canccu/config caps all projects)
 # REVIEW_MODEL=             # the full reviewer's model; empty: MODEL
 # REVIEW_MODEL_LIGHT=       # the full reviewer's model for a light PR (docs, tests, LIGHT_REVIEW_PATHS only); empty: REVIEW_MODEL

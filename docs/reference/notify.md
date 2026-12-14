@@ -55,7 +55,7 @@ else waits in the queue (`notify/queue`) for these rules, checked on each pass:
 | `QUIET_HOURS` | empty | `<from>-<to>` in hours, for example `22-07`: nothing but an `interrupt` is sent in them; what waited goes out as one batch when they end |
 | `QUIET_TZ` | empty | The clock of `QUIET_HOURS` and `NOTIFY_DIGEST_HOUR`, for example `Europe/Rome`; empty: the host's |
 | `NOTIFY_MAX_PER_DAY` | `12` | Messages that ring a day (a batch counts once, an interrupt never). Over it, items wait for the digest, and one line a day says so |
-| `NOTIFY_DIGEST_HOUR` | empty | The hour of the daily digest; empty: none |
+| `NOTIFY_DIGEST_HOUR` | empty | With `DIGEST=on`, the hour of the daily digest; empty: none |
 | `NOTIFY_REMIND_H` | `0` | An item open longer than this many hours is listed again in the next digest, never as a message of its own; `0`: never |
 
 One queued item goes as its own message. Several go as one batch: each still gets its own topic
@@ -74,11 +74,11 @@ That message is a topic of its own (its units and PRs joined by commas), so a re
 the inbox; it closes once all its items settled. With no accept among the items, the last line is
 `Reply in an item's topic to answer it.` An item that settles while it waits is never sent.
 
-The digest goes once a day, at the first pass from `NOTIFY_DIGEST_HOUR` on (not in quiet hours: an hour inside them waits for their end, and the doctor says so),
+The digest is off by default (`DIGEST=off`). With `DIGEST=on` and an hour it goes once a day, at the first pass from `NOTIFY_DIGEST_HOUR` on (not in quiet hours: an hour inside them waits for their end, and the doctor says so),
 in a topic of its own (`Digest <day>`; in a private chat, a message of its own): the PRs merged in
 the last 24 hours and who accepted them, the runs running, the spend of the last 24 hours, and
 what waits for you. The items the cap held are in it, and the digest counts as sent for them. With
-the digest off, they go the next day, when the cap starts again.
+the digest off (`DIGEST=off` or no hour), they go the next day, when the cap starts again.
 
 ## Topics and replies
 

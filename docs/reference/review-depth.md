@@ -107,23 +107,16 @@ resolved conflict's neither.
 
 ## The review brake
 
-Q1 relaxed the reviews (demotions, no repeats, light reviews). The brake takes that back by
-itself when escaped defects rise. An escaped defect is an issue or PR, open or closed, with a
-`Regression of: #<pr>` line. Bug issues carry one, and the reviewer asks for one on a fix PR. The dispatcher adds it itself to the bugs it files when it knows the PR: the security follow-up and the polish issue of a deep review; the leader's own bugs carry it by its kit's rule. A `Recurring finding:` issue is no escaped defect (review raised it on each PR, it escaped nothing): the dispatcher writes no such line on it, and the brake ignores the line on one filed earlier. `canccu-dispatcher regressions` lists what the brake counts.
+Q1 relaxed the reviews (demotions, no repeats, light reviews). The brake takes that back. It is a
+manual switch: nothing engages it by itself. An escaped defect is an issue or PR, open or closed, with a
+`Regression of: #<pr>` line. Bug issues carry one, and the reviewer asks for one on a fix PR. The dispatcher adds it itself to the bugs it files when it knows the PR: the security follow-up and the polish issue of a deep review; the leader's own bugs carry it by its kit's rule. A `Recurring finding:` issue is no escaped defect (review raised it on each PR, it escaped nothing): the dispatcher writes no such line on it, and the count ignores the line on one filed earlier. `canccu-dispatcher regressions` lists them.
 
-- **The baseline.** It covers the last `BRAKE_WINDOW` PRs merged before the first `reviews.log`
-  line: their escaped defects per merged PR, and their review rounds per merged PR (the
-  `review-<pr>` runs of the spend log up to the merge, but those whose outcome says
-  `verdict=none` or `void`: a lost or retried run posted nothing). It is written once, to `brake-baseline`.
-  With fewer than 5 such PRs there is no baseline, the trigger is off, and `canccu-status` says so.
-- **The trigger.** With `REVIEW_BRAKE=auto`, each pass compares the escaped defects per merged PR
-  of the last `BRAKE_WINDOW` merged PRs with the baseline. Above it, the brake engages; from a baseline of 0.00/PR it takes 2 or more escaped defects in the window, not the first: the file
-  `brake` (`<time> <trigger>`), one `ask` feed line for the product owner (kind `needs-you`), and
-  the same text in `dispatch.log`: "Review brake on: <trigger>. Reviews block as before Q1 until
-  you run canccu-dispatcher brake release". GitHub is searched at most once an hour; the result
-  is kept in `regressions`.
-- **The review set's trigger.** A red run of the reviewer's test set engages the brake the same
-  way, with the trigger `review set missed <cases>` ([`review-set.md`](review-set.md)).
+- **Engaging it.** `canccu-dispatcher brake on [--why <text>]` writes the file `brake`
+  (`<time> set by hand: <why>`, or `no reason given`), one `ask` feed line for the product owner
+  (kind `needs-you`), the same text in `dispatch.log`, and `<time> po brake on - engaged` to
+  `actions.log`. A brake already on keeps its trigger.
+- **The review set.** A red run of the reviewer's test set writes the info line `review-set-red`
+  and engages nothing ([`review-set.md`](review-set.md)).
 - **While it is on**, reviews block as before Q1:
   - the dispatcher demotes nothing for pre-existing, no class or no `Evidence:`. An item under
     `Blocking:` or `Pre-existing:` blocks unless its class is one that never blocks (`style` and
@@ -132,12 +125,16 @@ itself when escaped defects rise. An escaped defect is an issue or PR, open or c
   - the full review runs one effort step higher (low, medium, high, xhigh, max), still capped at
     `REVIEW_EFFORT_MAX`.
   - `REVIEW_LIGHT` is off.
-- **The release.** `canccu-dispatcher brake release` is the product owner's only. The leader and
-  runs are refused, as with a locked setting (exit 3). The release removes `brake` and writes
-  `<time> po brake release - released` to `actions.log`. Nothing else releases the brake. It
-  also writes `brake-released`, the newest merged PR: the trigger then waits until a PR merged
-  after the release moves the window, and decides again from there.
+- **The release.** `canccu-dispatcher brake release` (or `brake off`) removes `brake` and writes
+  `<time> po brake release - released` to `actions.log`. `on` and `release` are the product
+  owner's only: the leader and runs are refused, as with a locked setting (exit 3).
   `canccu-dispatcher brake` prints the state.
+- **The baseline.** `canccu-status --kpi-review` computes it once and keeps it in
+  `brake-baseline`. It covers the last `BRAKE_WINDOW` PRs merged before the first `reviews.log`
+  line: their escaped defects per merged PR, and their review rounds per merged PR (the
+  `review-<pr>` runs of the spend log up to the merge, but those whose outcome says
+  `verdict=none` or `void`: a lost or retried run posted nothing). With fewer than 5 such PRs
+  there is no baseline.
 - **Where it shows.** `canccu-status` and the monitor show `brake: on since <time> (<trigger>)`;
   the status line carries no escaped-defect rate, with the brake off or on: that is `--kpi-review`.
   `canccu-status --kpi-review` prints one line each for the last `BRAKE_WINDOW` merged PRs,

@@ -29,12 +29,12 @@ Every file in `~/.canccu/projects/<name>/` is listed in [`project-dir.md`](proje
 Two files in the project's dir ([`review-depth.md`](review-depth.md#the-review-brake)):
 
 - `brake`: while the brake is on, one line, `<time> <trigger>`: the UTC time it engaged and why,
-  for example `2030-11-05T12:00:00Z escaped defects 0.20/PR over the last 10 merged PRs, baseline
-  0.10/PR`. Every review decision checks that the file exists. Only `canccu-dispatcher brake
-  release` removes it.
+  for example `2030-11-05T12:00:00Z set by hand: two bugs after the last release`. Every review
+  decision checks that the file exists. `canccu-dispatcher brake on` writes it; only `brake
+  release` (or `brake off`) removes it.
 - `brake-baseline`: one line, `<time> <escaped/PR> <rounds/PR> <PRs counted>`, written once when
-  the first pass with enough PRs before Q1 finds it missing. Delete it to compute the baseline
-  again.
+  `canccu-status --kpi-review` finds it missing and enough PRs merged before Q1. Delete it to
+  compute the baseline again.
 
 ## The state format
 

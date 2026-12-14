@@ -59,7 +59,7 @@ tests/review-set/run [--model <m>] [--effort low|medium|high|xhigh|max] [--light
   - A clean case is `clean` when the effective verdict is pass. Otherwise it is `blocked`.
 - It prints `<case> found|missed|clean|blocked|error` per case, then
   `found N · missed N · clean N · blocked N`. `error` is an engine that exited non-zero: it is no
-  miss, so the run writes no log line, no baseline and engages no brake.
+  miss, so the run writes no log line and no baseline.
 - The review file of each `blocked` or `missed` case is kept as
   `review-set/<time>/<case>.md` in the project's home (`<time>` as `20301105T120000Z`), and the
   run prints `review files of the blocked and missed cases: <dir>`, so the cause of a block is
@@ -80,9 +80,9 @@ Both are in the project's home (`CANCCU_PROJECT`, as for every command).
   delete the file. `<clean-blocked>` is kept for the record; no run reads it.
 - **Red**: a case the baseline found is missed, or any clean case is blocked, whatever the
   baseline had, on the run that writes it too: a false block is what the set exists to catch.
-  The run prints `red: <cases>`. With `REVIEW_BRAKE=auto`, a red run engages the review
-  brake with the trigger `review set missed <cases>`
-  ([`review-depth.md`](review-depth.md#the-review-brake)). A brake already on keeps its trigger.
+  The run prints `red: <cases>` and writes the info line `review-set-red` to the feed and
+  `dispatch.log`: `review set missed <cases>`. It engages no brake: that is
+  `canccu-dispatcher brake on` ([`review-depth.md`](review-depth.md#the-review-brake)).
 
 ## The release gate
 
