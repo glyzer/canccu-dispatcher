@@ -103,5 +103,24 @@ echo '{"allow_auto_merge": true}' > "$FAKE/repo.json"
 OUT=$(form "ask_form 5 accept 50")
 ok "… and offers it where auto-merge is allowed" eq "$(sed -n 1p <<<"$OUT")" 'For the product owner: PR #50 waits for your accept: label it `accepted`, or `canccu-ship 5`.'
 
+# ---------------------------------------------------------------- the leader's ack of a unit (#564)
+
+env_new ack-cmd
+issue 5 needs-you | jq -s . > "$FAKE/issues.json"
+state 5 phase=needs-you "reason=CI is red" ny_kind= ny_stage=ci
+ackcmd() { PATH="$fb:$PATH" timeout 30 "$root/bin/canccu-dispatcher" ack "$@"; }
+ackcmd 5 --until 9 --why "waits on the other one" >/dev/null; rc=$?
+ok "ack sets when, the reason, until and why" eq "$rc|$(st 5 ack_at)|$(st 5 ack_reason)|$(st 5 ack_until)|$(st 5 ack_why)" \
+  "0|$NOW|CI is red|9|waits on the other one"
+ok "… and logs it" grep -qF "#5 acknowledged by the leader: waits on the other one, until #9" "$CANCCU_HOME/dispatch.log"
+ackcmd --clear 5 >/dev/null; rc=$?
+ok "ack --clear clears it" eq "$rc|$(st 5 ack_at)$(st 5 ack_reason)$(st 5 ack_until)$(st 5 ack_why)" "0|"
+ackcmd 77 >/dev/null 2>&1; rc=$?
+ok "ack of an unknown unit → exit 2" eq "$rc" 2
+ackcmd --clear 77 >/dev/null 2>&1; rc=$?
+ok "… ack --clear too" eq "$rc" 2
+ackcmd 5 --until x >/dev/null 2>&1; rc=$?
+ok "ack --until x → usage, exit 2" eq "$rc $(st 5 ack_at)" "2 "
+
 echo "canccu-asks tests: $npass passed, $nfail failed"
 (( nfail == 0 ))
