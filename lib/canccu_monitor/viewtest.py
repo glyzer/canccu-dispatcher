@@ -3,7 +3,7 @@
 each size (no exception, no line wider or more lines than the terminal, the strip on line 1, the
 view bar on the last with the right tab marked); the Summary's sections, drop order and phone
 form; the Projects tables, focus and scrolling; the Roadmap through the view; the Activity's
-order, folding, failures, notes and runs table."""
+order, folding, failures and runs table."""
 import copy
 import io
 import os
@@ -192,7 +192,7 @@ def activity_checks(mock, fx, check):
     check(times == sorted(times, reverse=True) and len(times) > 5, "activity: events not newest first %r" % times)
     check("×59" in w, "activity: the repeat is not folded")
     check(any("⚠" in x and "failed" in x for x in lines), "activity: no ⚠ on a failure")
-    check("Roadmap note:" in w, "activity: the roadmap note is not among the events")
+    check("Roadmap note:" not in w, "activity: a step note from an old snapshot is shown")
     check("tools" in text and "web" in text, "activity: not every project's events")
     check("…" not in text, "activity: something is cut")
     check("\x1b]8;" in raw, "activity: a URL is no link")
@@ -204,7 +204,10 @@ def activity_checks(mock, fx, check):
                         "turns": 60, "cost_usd": None, "outcome": "stopped"}]
     lines, _ = shot([("tools", mock["tools"]), ("web", web)], State(view=3), 120, 300)
     w = words(lines)
-    check("Follow-up: split the index" in w, "activity: the follow-up is not among the events")
+    check("split the index" not in w, "activity: a follow-up note is shown")
+    recent_, _ = shot([("web", web), ("tools", mock["tools"])], State(), 120, 300)
+    check("RECENT" in words(recent_), "summary: no RECENT section")
+    check("split the index" not in words(recent_), "summary: a follow-up note is shown in RECENT")
     check(all(c in w for c in ("Ended", "Project", "Run", "Kind", "Min", "Turns", "Cost", "Outcome")),
           "activity: the runs table's header")
     r1 = next((x for x in lines if "$1.25" in x), "")

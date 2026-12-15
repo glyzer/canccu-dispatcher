@@ -267,7 +267,7 @@ def inbox_checks(mock, check):
         check("20:40–20:54" in rec and "⚠" in rec and "review post failed" in rec,
               what + ": the folded repeat (time range, ×59, ⚠)")
         check(0 <= plain.find("×59") < plain.find("web 18:05"), what + ": tools' events are not before web's")
-        check("Roadmap note:" in words, what + ": the roadmap note is not in RECENT")
+        check("Roadmap note:" not in words, what + ": a step note is shown in RECENT")
         check("https://" not in plain.split("RECENT")[-1], what + ": RECENT shows a line's link")
         # colours reinforce the glyphs
         check("32m" in line_of(plain, raw, "✓ merged"), what + ": ✓ merged is not green")
@@ -640,7 +640,7 @@ def steps_checks(plain, words, w, what, check):
     check(re.search(r"│ checkpoint +│ #95 +│ +│ ✖ needs you +│ your go +│", plain) is not None, what + ": the waiting checkpoint")
     check("4 Sharing NEXT" in words, what + ": the next step")
     check("5 Export empty · 6 Later (1)" in words, what + ": the later steps")
-    check("Follow-up: split the parser (PR #50)" in words, what + ": no Follow-up in RECENT")
+    check("split the parser" not in words, what + ": a step note is shown in RECENT")
 
 
 def packages_checks(plain, words, w, what, check):
