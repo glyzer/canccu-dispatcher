@@ -181,8 +181,8 @@ line or a label change. Once that run has ended:
 - the unit's next follow-up run gets it (at most 6000 characters), once (`cq_at`);
 - where the unit would stop as `needs-you` (a question, unfinished work) or wait for the accept,
   and it has a PR and a fix run left (`FIX_ATTEMPTS`), a needs-work round starts instead, counted
-  in no fix budget. Otherwise the unit stops or waits and the comment stays queued. A plan waiting
-  for its OK is never turned into a round.
+  in no fix budget, once per PR until you answer, say `needs work` or OK a plan. Otherwise the
+  unit stops or waits and the comment stays queued. A plan waiting for its OK never gets a round.
 
 ## The wave accept
 

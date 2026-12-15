@@ -3,8 +3,7 @@
 ENDED TODAY (Ended · Project · Run · Kind · Min · Turns · Cost · Outcome) from the snapshot's
 finished[] when a dispatcher writes it, else one dim line saying so; EVENTS: every project's
 events merged by time, newest first, repeats folded ×N, ⚠ on failures, merges green, needs-you
-red, the current steps' Follow-up: and Roadmap note: items among them, a URL as an OSC 8 link on
-the line's number. Nothing is cut: lines wrap."""
+red, a URL as an OSC 8 link on the line's number. Nothing is cut: lines wrap."""
 import re
 import time
 
@@ -14,7 +13,7 @@ from .data import lst, num, txt
 from .inbox import items, spend
 from .parts import FAILURE, LINK_AT_END, STUCK, clock, fold_events, glyph, link, tag, wrap
 from .projects import columns
-from .recent import NOTES, colours
+from .recent import colours
 
 MERGED = re.compile(r"\bmerged\b", re.I)
 NEEDS = re.compile(r"needs-you|needs you", re.I)
@@ -41,26 +40,21 @@ def ended(r):
 
 
 def events(projects, now, since=None):
-    """[(at, first_at, count, text, issue, note kind, project, colours)], newest first."""
+    """[(at, first_at, count, text, issue, project, colours)], newest first."""
     rows = []
     for name, snap in projects:
         if not isinstance(snap, dict):
             continue
         cols = colours(snap)
         for e in fold_events(lst(snap, "events")):
-            rows.append((e["at"] or 0, e["first_at"], e["count"], e["text"], e["issue"], None, name, cols))
-        for s in lst(snap, "steps"):
-            for n in lst(s, "notes"):
-                if txt(n, "kind") in NOTES:
-                    pr = " (PR #%d)" % num(n, "pr") if num(n, "pr") is not None else ""
-                    rows.append((num(n, "at") or 0, None, 1, txt(n, "text") + pr, None, txt(n, "kind"), name, cols))
+            rows.append((e["at"] or 0, e["first_at"], e["count"], e["text"], e["issue"], name, cols))
     rows.sort(key=lambda r: -r[0])
     return [r for r in rows if since is None or r[0] >= since]
 
 
 def today_line(projects, now, width, runs):
     since = day_start(now)
-    merged = sum(r[2] for r in events(projects, now, since) if r[5] is None and MERGED.search(r[3]))
+    merged = sum(r[2] for r in events(projects, now, since) if MERGED.search(r[3]))
     t = Text("today", style="bold")
     t.append(" · merged %d" % merged)
     if runs is not None:
@@ -96,7 +90,7 @@ def runs_section(projects, runs, width):
 
 
 def event_line(row, now, width, marked):
-    at, first, count, text, issue, note, name, cols = row
+    at, first, count, text, issue, name, cols = row
     t = Text("  ")
     stamp = clock(now, at) if at else "--:--"
     if first and first != at and clock(now, first) != stamp:
@@ -104,9 +98,6 @@ def event_line(row, now, width, marked):
     t.append(stamp + " ", style="dim")
     if marked:
         t.append(name + " ", style="bold")
-    if note:
-        word, style = NOTES[note]
-        return wrap(t.append(word + " ", style=style).append(text), width, 8)
     m = LINK_AT_END.search(text)
     url = m.group(0)[3:] if m else ""
     text = LINK_AT_END.sub("", text)

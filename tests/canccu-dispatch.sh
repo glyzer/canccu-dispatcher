@@ -933,6 +933,26 @@ ok "a run that ends with a question, a comment queued → a round, not needs-you
 ok "… the needs-work round, with the comment" grep -q "web 5 .*needs-work round.*$QT Use port 8080" "$FAKE/worker.log"
 ok "… a new cycle: the next review is a full one" eq "[$(st 5 stage)$(st 5 reviewed_sha)] $(st 5 cq_at)" "[] $NOW"
 ok "… not counted against the fix budget" eq "[$(st 5 fixes)$(st 5 rfixes)]" "[]"
+# a queued round never follows a queued round of the same PR: its run's own comments would start
+# one after another, in no budget (#598)
+CI=pending queued_env queued-chain "$(during)" phase=work answers=3
+last 5 "done" 'Question: which port?'
+dispatch --once
+CANCCU_NOW=$((NOW + 7200))
+json issue5.json "$(jq -n --argjson a "$(comment 2030-11-05T12:30:00Z 'posted by the queued round')" '{labels: [{name: "in-progress"}], comments: [$a]}')"
+printf '%s\tweb\t5\t1.00\tbuild\t-\t-\tfresh\t0\t0\t0\t0\t-\t-\t-\t1800\n' "$((NOW + 3600))" >> "$WORKERS_DIR/spend.log"
+last 5 "done" 'Question: and which host?'
+rm -f "$WORKERS_DIR/web-5.lock"
+dispatch --once
+ok "a queued round's run leaves a comment → no further round: needs-you" \
+  eq "$(nyou) $(st 5 phase) $(resumed)" "1 needs-you 1"
+ok "… the comment stays queued" eq "$(st 5 cq_at)" "$NOW"
+json issue5.json "$(jq -n --argjson a "$(comment 2030-11-05T14:30:00Z 'port 8080')" '{labels: [{name: "needs-you"}], comments: [$a]}')"
+CANCCU_NOW=$((NOW + 10800))
+dispatch --once
+ok "… the user's answer resumes, and a queued round may start again" \
+  eq "$(grep -c 'The user answered: port 8080' "$FAKE/worker.log") [$(st 5 cq_round)]" "1 []"
+CANCCU_NOW=$NOW
 # CI pending: ready_unpark would lift a needs-you of a green PR in the same pass (the fake gh keeps no label)
 CFG=(FIX_ATTEMPTS=0)
 CI=pending queued_env queued-no-fix "$(during)" phase=work answers=3
