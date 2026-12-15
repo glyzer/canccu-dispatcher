@@ -62,10 +62,12 @@ owed_round() {
 # or wait for the accept: a comment queued meanwhile starts a needs-work round instead, while a fix
 # run is left. It counts in no budget, like every round the user asks for. 1 when it did not start:
 # the caller goes on as before.
+# Its own run can post a comment under the user's login, which would start the next round without
+# end: one per PR (cq_round) until the user acts on the unit (resume_step).
 queued_round() {
   local n=$1 refused=${2:-} pr c
   pr=$(st_get "$n" pr); [ -n "$pr" ] || pr=$(pr_for "$n")
-  [ -n "$pr" ] && pr_is_open "$pr" && fix_left "$n" "$pr" || return 1
+  [ -n "$pr" ] && [ "$(st_get "$n" cq_round)" != "$pr" ] && pr_is_open "$pr" && fix_left "$n" "$pr" || return 1
   c=$(queued_comments "$n" "$pr") && [ -n "$c" ] && may_start "$n" || return 1
   # as for a needs-work: what asked for the product owner is read before new_cycle clears it
   { has_label "$n" awaiting-accept || [ -n "$(st_get "$n" review_maccept)" ] ||
@@ -74,6 +76,7 @@ queued_round() {
   LEAD_MODEL=$(model_line "$c") resume "$n" "The user commented on PR #$pr or its issue while your last run was alive, so this is a needs-work round. Address the comments, rerun the checks, push once and stop: the dispatcher watches CI." needs-work || return 1
   full_review_asked "$c" || history_answer "$pr"
   new_cycle "$n"
+  st_set "$n" cq_round="$pr"
   { [ -n "$refused" ] || full_review_asked "$c"; } && st_set "$n" review_asked=1
   log "#$n PR #$pr: a comment posted during the run; a needs-work round instead of waiting"
 }
@@ -103,6 +106,7 @@ resume_step() {
     # built; a gh error keeps plan-ok for the next pass rather than resume without them
     since=$(st_get "$n" ny_at); c=$(user_comments "$n" "$pr" "${since:-$(st_get "$n" started)}") ||
       { log "#$n: gh error reading the comments for plan-ok; retrying next pass"; return 0; }
+    st_set "$n" cq_round=
     resume "$n" "The user approved the plan. Execute it.$(worker_skills) Build it in this PR: replace each \`Plan for #<n>\` line with \`Closes #<n>\` and set the real \`Tier:\` line.${c:+ The user answered the questions of the plan: $c}" plan || return 0
     # only once the worker runs: a failed start keeps the signal
     has_label "$n" accepted && edit_issue "$n" --remove-label accepted
@@ -116,6 +120,7 @@ resume_step() {
     # a gh error decides nothing (it could hide a `full review` line): needs-work stays for the next pass
     c=$(user_comments "$n" "$pr" "${since:-$(st_get "$n" started)}") ||
       { log "#$n PR #$pr: gh error reading the comments for needs-work; retrying next pass"; return 0; }
+    st_set "$n" cq_round=
     LEAD_MODEL=$(model_line "$c") owed_round "$n" "$pr" "$c" needs-work && return 0
     LEAD_MODEL=$(model_line "$c") extra_round "$n" "$pr" "$c" && return 0
     # a refused accept (or a Maintainer accept or Risk: high kept only in the state, read before
@@ -132,6 +137,7 @@ resume_step() {
     { [ -n "$refused" ] || full_review_asked "$c"; } && st_set "$n" review_asked=1
   elif [ "$phase" = needs-you ]; then
     c=$(user_comments "$n" "$pr" "$(st_get "$n" ny_at)")
+    [ -z "$c" ] || st_set "$n" cq_round=
     [ -n "$c" ] && room "$n" && LEAD_MODEL=$(model_line "$c") owed_round "$n" "$pr" "$c" comment && return 0
     # the answer to a worker's Question: is the one follow-up whose conversation matters
     [ -n "$c" ] && room "$n" && LEAD_MODEL=$(model_line "$c") resume "$n" "The user answered: $c" "$([ "$(st_get "$n" ny_kind)" = question ] && echo answer || echo user)"
