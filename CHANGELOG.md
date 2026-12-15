@@ -6,10 +6,30 @@ Every release of canccu-dispatcher, newest first. The version is in `VERSION`;
 
 ## Unreleased
 
+## [1.2.0] — 2026-12-15
+
+Release 1.2.0: the VM-friction work since 1.1.3, so hosts run a tagged build.
+
+**Upgrade:**
+
+- The usual upgrade ([`docs/upgrading.md`](docs/upgrading.md)): `./install.sh`, then restart the
+  dispatcher and the monitor.
+- Removed keys: `CONTEXT_PACK_MODEL`, `BUDGET_PACK` and `REVIEW_BRAKE`. `canccu-dispatcher doctor`
+  warns while a config still sets one.
+- New defaults: `INTAKE=off` and `DIGEST=off`. Set them `on` to keep the old behaviour.
+- The review brake is now a manual switch only: `canccu-dispatcher brake on|off`.
+- See [upgrading 1.1 → 1.2](docs/upgrading.md#11--12).
+
 **Fixed:**
 
 - A plan naming an issue the planner was not given no longer rejects the valid packages with it:
   the issue is left out and logged. `wave <w> is over` now says why a package never started (#583).
+- A high-risk fast-lane issue no longer merges by itself: every unit with risk `high` (from an
+  issue, the PR or the review) waits for the accept, unless `LEADER_ACCEPTS_HIGH_RISK=1` (#581).
+- A stray claim label's log line no longer lands in the claim list's JSON, and `canccu-init`
+  prints it (#585).
+- A round started by a queued comment no longer chains into more: one per PR until you answer,
+  say `needs work` or OK a plan (#598).
 
 **Added:**
 
@@ -35,6 +55,7 @@ Every release of canccu-dispatcher, newest first. The version is in `VERSION`;
   checkpoint summary, `canccu-status`, the snapshot (`steps[].notes` is now empty), the idle line
   and the intake prompt. `Follow-up:` and `Roadmap note:` lines stay on the PR; files already on
   disk are left (#572).
+- The monitor's reading of the step notes, empty since #572 (#597).
 - The review brake's automatic triggers and `REVIEW_BRAKE` (#571). A red review set writes a
   `review-set-red` feed line; a brake that is on stays on until released.
 
