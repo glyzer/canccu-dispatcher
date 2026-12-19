@@ -76,6 +76,21 @@ single reason: `wait --ack` only says which lines the leader has read.
 A closed issue needs no `ack`: its unit and PR get no `stall` or `idle` line, and the open ones
 settle with `issue closed`.
 
+## review --despite
+
+`canccu-dispatcher review [--project <name>] <n> --despite "<check regex>" --why "<text>"` lets
+the leader (or the product owner) review the PR of #n despite a red check that is a known flake.
+For the PR's current head only:
+
+- the checks whose name matches the ERE count as passed: the review starts on the next pass, with
+  no rerun and no fix run, and a matching check that is still running does not hold it;
+- a check the base branch requires (a ruleset or the classic protection) is refused, with the
+  check named: the merge would block on it anyway. When the requirements cannot be read, it is
+  refused too;
+- one line goes to `dispatch.log` (`#<n> review despite <regex> on PR #<pr> head <sha>: <why>`),
+  and the review prompt says which checks were skipped and why;
+- a new head ends it (the log says so), as does `review <n> --clear`.
+
 ## plan
 
 `canccu-dispatcher plan [--project <name>] <milestone>` frees a step that waits for a plan

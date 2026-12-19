@@ -114,7 +114,7 @@ pass() {
   else warn_once steps "gh error reading the milestones: no step acts this pass (the fast lane and the runs go on)"; fi
   adopt
   # before anything writes a line: an ack that ended, and the lines of an issue closed since
-  ack_tick; closed_settle_tick
+  ack_tick; despite_tick; closed_settle_tick
   signals_tick
   # pings first: the labels just read and the state the last pass left are of the same moment
   ping_tick

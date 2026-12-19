@@ -16,15 +16,16 @@ denv() {
   state 5 phase=check "check_at=$NOW" pr=50
   json req.json '[{"type":"required_status_checks","parameters":{"required_status_checks":[{"context":"test"}]}}]'
   route 'api repos/example-org/web/rules/branches/main*' req.json
+  route 'api repos/example-org/web/branches/main/protection*' NOTFOUND
 }
 dcmd() { PATH="$fb:$PATH" timeout 30 "$root/bin/canccu-dispatcher" review --project web "$@"; }
 
 denv base
 dispatch --once
-ok "without an override the red check holds the review" eq "$(wc -l < "$FAKE/worker.log" 2>/dev/null || echo 0)" 0
+ok "without an override the red check holds the review" eq "$(grep -c -- "--key review-50" "$FAKE/worker.log" 2>/dev/null)" 0
 
 denv despite
-dcmd 5 --despite 'screens' --why "known flake" >/dev/null; rc=$?
+dcmd 5 --despite "screens" --why "known flake" >/dev/null; rc=$?
 ok "the command succeeds and stores the regex, the head and the why" eq "$rc|$(st 5 despite_re)|$(st 5 despite_head)|$(st 5 despite_why)" "0|screens|$HA|known flake"
 ok "… and logs one line" eq "$(grep -c 'review despite screens' "$CANCCU_HOME/dispatch.log")" 1
 dispatch --once
