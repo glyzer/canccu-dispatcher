@@ -38,6 +38,13 @@ dcmd 5 --despite 'test|screens' --why x >/dev/null 2>"$E/err"; rc=$?
 ok "a required check is refused with a message" eq "$rc|$(st 5 despite_re)" "1|"
 ok "… naming the check" grep -qF 'required on main: test' "$E/err"
 
+denv digit
+json req.json '[{"type":"required_status_checks","parameters":{"required_status_checks":[{"context":"build2"}]}}]'
+dcmd 5 --despite 'build\d' --why x >/dev/null 2>"$E/err"; rc=$?
+ok "a required check with a digit is refused for a \\d regex (one engine)" eq "$rc|$(st 5 despite_re)" "1|"
+dcmd 5 --despite '(' --why x >/dev/null 2>&1; rc=$?
+ok "an invalid regex is refused" eq "$rc" 2
+
 denv head-moves
 dcmd 5 --despite 'screens' --why x >/dev/null
 p=$(pr 50 5 $HB green | jq '.statusCheckRollup += [{name: "screens (head)", status: "COMPLETED", conclusion: "FAILURE", completedAt: "2030-11-05T11:00:00Z"}]')

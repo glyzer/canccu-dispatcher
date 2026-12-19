@@ -26,7 +26,8 @@ despite_required() {
   if out=$(ghj api "repos/$REPO/branches/$BASE_BRANCH/protection" 2>&1); then
     req+=$'\n'$(jqr '.required_status_checks // empty | ((.contexts // [])[]), ((.checks // [])[].context)' <<<"$out") || return 2
   else grep -q 'HTTP 404\|Not Found\|not protected' <<<"$out" || return 2; fi
-  grep -E -- "$1" <<<"$req" | grep .
+  # the same engine as the override (jq's test, lib/canccu-github.sh): one regex, one meaning
+  jqr -Rn --arg re "$1" '[inputs | select(length > 0 and test($re))] | .[]' <<<"$req" | grep .
 }
 
 # despite_cmd <arg...>: the subcommand, its --project already taken off
@@ -47,9 +48,9 @@ despite_cmd() {
   k=$(unit_of_issue "$n")
   is_managed "$k" || { echo "canccu-dispatcher review: no unit of #$n in project $CANCCU_PROJECT" >&2; return 2; }
   if (( clear )); then despite_clear "$k"; log "#$k: the leader's review override is cleared"; return 0; fi
-  # an invalid regex would match nothing in grep and everything-or-nothing in jq: refuse it
-  rc=0; grep -E -- "$re" </dev/null >/dev/null 2>&1 || rc=$?
-  (( rc < 2 )) || { echo "canccu-dispatcher review: not a valid regex: $re" >&2; return 2; }
+  # the override is matched by jq's test(): an invalid regex there is refused
+  rc=0; jq -n --arg r "$re" '"" | test($r) | empty' >/dev/null 2>&1 || rc=$?
+  (( rc == 0 )) || { echo "canccu-dispatcher review: not a valid regex: $re" >&2; return 2; }
   pr=$(st_get "$k" pr)
   [ -n "$pr" ] || { echo "canccu-dispatcher review: #$n has no PR yet" >&2; return 1; }
   head=$(ghj pr view "$pr" -R "$REPO" --json headRefOid -q .headRefOid 2>/dev/null) && [ -n "$head" ] ||
