@@ -6,6 +6,9 @@ Every release of canccu-dispatcher, newest first. The version is in `VERSION`;
 
 ## Unreleased
 
+- `canccu-dispatcher review <n> --despite <regex> --why <text>`: review one PR head despite a red,
+  non-required check; a new head ends it (#604).
+
 ## [1.2.0] — 2026-12-15
 
 Release 1.2.0: the VM-friction work since 1.1.3, so hosts run a tagged build.

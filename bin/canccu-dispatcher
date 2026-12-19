@@ -16,6 +16,8 @@
 #   canccu-dispatcher stall [--project <name>]        one line per stuck PR, CI run or silent log, each once per 3 hours
 #   canccu-dispatcher ack [--project <name>] <n> [--until <m>] [--why <text>]   the leader knows why #n waits: quiet on that cause until a new run or PR head, or #m closed
 #   canccu-dispatcher ack [--project <name>] --clear <n>   ends that
+#   canccu-dispatcher review [--project <name>] <n> --despite <check regex> --why <text>   the leader reviews #n's PR head despite a red, non-required check (a known flake); a new head ends it
+#   canccu-dispatcher review [--project <name>] <n> --clear   ends that
 #   canccu-dispatcher plan [--project <name>] <milestone>   a step waiting for a plan (needs-you) plans again
 #   canccu-dispatcher intake [--project <name>] [--step <m>]   asks the next pass for an intake run on the step <m>, else the only current one, or on a new step when none is current (docs/reference/intake.md)
 #   canccu-dispatcher intake [--project <name>] [--step <m>] --accept <ids> --drop <ids>   answers the waiting intake items (<wave>.<item>, or all), for a step with no epic
@@ -235,6 +237,20 @@ case $cmd in
     # shellcheck source=../lib/canccu-common.sh
     . "$here/lib/canccu-common.sh"
     ack_cmd "${ack_args[@]}" ;;
+  review)
+    rv_project="" rv_args=()
+    while [ $# -gt 0 ]; do
+      case $1 in
+        --project) [ $# -ge 2 ] && [ -n "$2" ] || usage; rv_project=$2; shift ;;
+        *) rv_args+=("$1") ;;
+      esac
+      shift
+    done
+    [ -z "$rv_project" ] || export CANCCU_PROJECT=$rv_project
+    set --
+    # shellcheck source=../lib/canccu-common.sh
+    . "$here/lib/canccu-common.sh"
+    despite_cmd "${rv_args[@]}" ;;
   migrate-labels)
     ml_project="" ml_dry=0
     while [ $# -gt 0 ]; do

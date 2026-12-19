@@ -150,13 +150,15 @@ is_full_sha() { [[ $1 =~ ^[0-9a-f]{40}$ ]]; }
 # CI from $PRS. ci_checks is the newest run per check of PR $p, REVIEW_CHECKS left out (nothing
 # when $PRS lacks the PR); ci_bad its red conclusions. ci_state and the red-CI flow
 # (lib/canccu-followup.sh) share them, so a needs-you or a log line names exactly the checks that
-# made CI red, and a cancelled one is rerun like a failed one.
+# made CI red, and a cancelled one is rerun like a failed one. A check the leader's override matches
+# (CANCCU_DESPITE_MAP, lib/canccu-despite.sh) is left out too, whatever it reports.
 # shellcheck disable=SC2016  # jq code, its $ are jq's
 CI_CHECKS='def ci_bad: IN("FAILURE", "CANCELLED", "TIMED_OUT", "ACTION_REQUIRED", "ERROR", "STARTUP_FAILURE");
-  def ci_checks: ($ign | split(" ") | map(select(. != ""))) as $ig | .[] | select(.number == $p) |
+  def ci_checks: ($ign | split(" ") | map(select(. != ""))) as $ig
+    | (($ENV.CANCCU_DESPITE_MAP // "{}" | fromjson)[$p | tostring] // "") as $dsp | .[] | select(.number == $p) |
     [ .statusCheckRollup[]? | { n: (.name // .context), c: ((.conclusion // .state // "") | ascii_upcase),
       s: ((.status // "COMPLETED") | ascii_upcase), t: (.completedAt // .startedAt // ""), u: (.detailsUrl // .targetUrl // "") }
-    | select(.n as $x | $ig | index($x) | not) ] | group_by(.n) | map(max_by(.t));'
+    | select(.n as $x | $ig | index($x) | not) | select($dsp == "" or (.n | test($dsp) | not)) ] | group_by(.n) | map(max_by(.t));'
 
 # ci_state <pr>: green, red, pending (a check is running or queued) or none (no check reported:
 # no CI, or a path filter skipped it; never green).
