@@ -68,7 +68,7 @@ stall_pr_quiet() {
     unit_acked "$k" || unit_gone "$k"
     return
   done
-  pr_gone "$2"
+  pr_left_json "$2"
 }
 
 # ---------------------------------------------------------------- plan
