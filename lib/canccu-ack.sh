@@ -67,8 +67,8 @@ ack_tick() {
 
 # unit_gone <K>: its lead issue is not in this pass's open list
 unit_gone() { local n; n=$(lead_of "$1"); [ -n "$n" ] && ! _issue_open "$n"; }
-# pr_gone <pr json>: the PR names issues and none of them is open
-pr_gone() {
+# pr_left_json <pr json>: the PR names issues and none of them is open
+pr_left_json() {
   local n k
   n=$(pr_issues "$1")
   [ -n "$n" ] || return 1
@@ -88,6 +88,6 @@ closed_settle_tick() {
   # a PR no unit holds: by the issues it names
   for key in $(feed_open_keys pr-) $(feed_open_keys stall-pr-); do
     j=$(pr_get "${key##*-}" .)
-    if [ -n "$j" ] && pr_gone "$j"; then feed_settle "$key" "issue closed"; fi
+    if [ -n "$j" ] && pr_left_json "$j"; then feed_settle "$key" "issue closed"; fi
   done
 }
