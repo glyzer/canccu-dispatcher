@@ -6,8 +6,25 @@ Every release of canccu-dispatcher, newest first. The version is in `VERSION`;
 
 ## Unreleased
 
+## [1.2.1] — 2026-12-20
+
+Release 1.2.1: a patch release with the review-despite switch and two fixes.
+
+**Upgrade:** the usual upgrade ([`docs/upgrading.md`](docs/upgrading.md)): `./install.sh`, then
+restart the dispatcher and the monitor. No config changes.
+
+**Added:**
+
 - `canccu-dispatcher review <n> --despite <regex> --why <text>`: review one PR head despite a red,
   non-required check; a new head ends it (#604).
+
+**Fixed:**
+
+- On a PR with a very long diff list (thousands of files) the review parser no longer fails with
+  "Argument list too long" and sends a valid verdict to needs-you; an awk failure is logged as
+  such and never read as a verdict (#608).
+- `pr_gone` was defined twice (merge and ack), so one caller got the other's function; the
+  ack-side one is now `pr_left_json`, and a test fails on duplicate function names (#605).
 
 ## [1.2.0] — 2026-12-15
 
