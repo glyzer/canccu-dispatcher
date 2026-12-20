@@ -123,6 +123,16 @@ ok "… and its last lines count: a blocking item on them still blocks" \
 ok "… one outside it moves to the follow-ups" \
   eq "$(REVIEW_PREEX=1 REVIEW_DIFF=$'src/other.ts\t1\t2' lib review_effective "$F" "$HA" | cut -d' ' -f1)" "pass"
 
+# an awk that fails is no verdict, no "count line" miss, and its log line is not parser output
+env_new awkfail
+F=$E/review.md
+review changes "1 0 0" "$COR" > "$F"
+mkdir -p "$E/badawk"; printf '#!/bin/sh\nexit 2\n' > "$E/badawk/awk"; chmod +x "$E/badawk/awk"
+bad() { ( PATH="$E/badawk:$PATH"; lib "$@" ); }
+ok "an awk that exits 2: review_effective is empty (not a pass)" eq "$(bad review_effective "$F" "$HA")" ""
+ok "… review_miss says the parser failed" eq "$(bad review_miss "$F")" "the review parser failed (awk)"
+ok "… and the log says so" grep -qF 'review parser (eff): awk failed with exit 2' "$CANCCU_HOME/dispatch.log"
+
 # ---------------------------------------------------------------- the dispatcher rewrites and posts
 
 venv demote "$(review changes "3 0 0" "$DEMOTED")"

@@ -193,7 +193,7 @@ _REVIEW_AWK='
 # awk would never start (#608)
 _review_awk() {
   local d rc
-  d=$(mktemp -d "${TMPDIR:-/tmp}/canccu-rv.XXXXXX") || { log "review parser: no temp dir"; return 1; }
+  d=$(mktemp -d "${TMPDIR:-/tmp}/canccu-rv.XXXXXX") || { log "review parser: no temp dir" >&2; return 1; }
   printf '%s' "${REVIEW_SETTLED:-}" > "$d/settled"
   printf '%s' "${REVIEW_CHANGED:-}" > "$d/changed"
   printf '%s' "${REVIEW_DIFF:-}" > "$d/diff"
@@ -201,7 +201,7 @@ _review_awk() {
     RV_PREEX=${REVIEW_PREEX:-0} RV_DIFF_F=$d/diff RV_BRAKE=$(brake_on && echo 1) \
     awk -v mode="$1" -v blk=" $REVIEW_BLOCKING_CLASSES " "$_REVIEW_AWK"; rc=$?
   rm -rf "$d"
-  (( rc == 0 )) || log "review parser ($1): awk failed with exit $rc"
+  (( rc == 0 )) || log "review parser ($1): awk failed with exit $rc" >&2
   return "$rc"
 }
 
@@ -212,12 +212,14 @@ review_parse() { _review_awk parse < "$1"; }
 # review_miss <file>: why the file has no valid verdict, for the reviewer's retry: no count line
 # at all, or one that does not match the items
 review_miss() {
-  if [ "$(_review_awk parse < "$1" | tail -1)" = "count	-" ]; then echo "no finding block or count line"
+  local out
+  out=$(_review_awk parse < "$1") || { echo "the review parser failed (awk)"; return; }
+  if [ "$(tail -1 <<<"$out")" = "count	-" ]; then echo "no finding block or count line"
   else echo "the count line does not match the items"; fi
 }
 
 # review_valid <body>: the body has the block with a count line that matches its items
-review_valid() { [ -n "$(_review_awk eff <<<"$1")" ]; }
+review_valid() { local n; n=$(_review_awk eff <<<"$1") || return 1; [ -n "$n" ]; }
 
 # _body_verdict <body> <sha>: the reviewer's own pass or changes, by the rules of a posted comment
 _body_verdict() {
@@ -240,7 +242,7 @@ review_effective_body() {
   local body=$1 nums v b n p d c
   [ -n "$body" ] || return 0
   [ -n "$(_body_verdict "$body" "$2")" ] || return 0
-  nums=$(_review_awk eff <<<"$body"); [ -n "$nums" ] || return 0
+  nums=$(_review_awk eff <<<"$body") || return 0; [ -n "$nums" ] || return 0
   read -r b n p d c <<<"$nums"; v=pass; (( b )) && v=changes
   echo "$v $b $n $p $d $c"
 }
