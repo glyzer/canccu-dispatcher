@@ -40,7 +40,9 @@ review_format_text() {
 # demoted by class or Evidence:, by the history, by the pass rule), items ("<class> <file> <the
 # item's first line>" per item, tab-separated: the recurring-finding issue's lines).
 # The no-repeat context (review_ctx) comes in the environment, never by -v: awk would read the
-# backslashes of a path as escapes. RV_SETTLED: "<class> <file> <line>" lines that are settled;
+# backslashes of a path as escapes; its three lists come as files (RV_SETTLED_F, RV_CHANGED_F,
+# RV_DIFF_F), as a big diff is over the per-string limit of the environment (#608).
+# RV_SETTLED: "<class> <file> <line>" lines that are settled;
 # RV_PASS 1: the pass rule is on, RV_CHANGED its "<file> <lo> <hi>" lines changed since the pass.
 # RV_PREEX 1: the pre-existing rule is on (#371), RV_DIFF the "<file> <lo> <hi>" lines the PR
 # changes against origin/<base>: a blocking item cited more than 3 lines away from them, with no
@@ -49,14 +51,16 @@ review_format_text() {
 # RV_BRAKE 1: the review brake is on (#195): reviews block as before Q1, so an item under Blocking:
 # or Pre-existing: with no class or a blocking one blocks, Evidence: or not, settled or not.
 _REVIEW_AWK='
+  # rdl <file> <array>: the lines of the file into the array, and their count (0: no file)
+  function rdl(f, A,   n, x) { n = 0; if (f == "") return 0; while ((getline x < f) > 0) A[++n] = x; close(f); return n }
   BEGIN {
-    ns = split(ENVIRON["RV_SETTLED"], L, "\n")
+    ns = rdl(ENVIRON["RV_SETTLED_F"], L)
     for (k = 1; k <= ns; k++) { split(L[k], q, "\t"); sc[k] = q[1]; sf[k] = q[2]; slo[k] = lo(q[3]); shi[k] = hi(q[3]) }
     pass = ENVIRON["RV_PASS"] == 1; brake = ENVIRON["RV_BRAKE"] == 1
-    nc = split(ENVIRON["RV_CHANGED"], L, "\n")
+    delete L; nc = rdl(ENVIRON["RV_CHANGED_F"], L)
     for (k = 1; k <= nc; k++) { split(L[k], q, "\t"); cf[k] = q[1]; clo[k] = q[2] + 0; chi[k] = q[3] + 0 }
     preex = ENVIRON["RV_PREEX"] == 1
-    ndf = split(ENVIRON["RV_DIFF"], L, "\n")
+    delete L; ndf = rdl(ENVIRON["RV_DIFF_F"], L)
     for (k = 1; k <= ndf; k++) { split(L[k], q, "\t"); df[k] = q[1]; dlo[k] = q[2] + 0; dhi[k] = q[3] + 0 }
   }
   function lo(r,   q) { split(r, q, "-"); return q[1] + 0 }
@@ -184,11 +188,21 @@ _REVIEW_AWK='
     if (hasc && w["blocking"] + 0 == cb && w["nonblocking"] + 0 == cn && w["preexisting"] + 0 == cp)
       printf "%d %d %d %d %s\n", nk, cn - promoted, cp, nd, (cls == "" ? "-" : cls)
   }'
-# _review_awk <mode>: the parser on stdin
+# _review_awk <mode>: the parser on stdin. The settled, changed and diff lists go to awk as temp
+# files: a big PR's diff list passed in the environment is over the kernel's per-string limit, and
+# awk would never start (#608)
 _review_awk() {
-  RV_SETTLED=${REVIEW_SETTLED:-} RV_PASS=${REVIEW_PASSRULE:-0} RV_CHANGED=${REVIEW_CHANGED:-} \
-    RV_PREEX=${REVIEW_PREEX:-0} RV_DIFF=${REVIEW_DIFF:-} RV_BRAKE=$(brake_on && echo 1) \
-    awk -v mode="$1" -v blk=" $REVIEW_BLOCKING_CLASSES " "$_REVIEW_AWK"
+  local d rc
+  d=$(mktemp -d "${TMPDIR:-/tmp}/canccu-rv.XXXXXX") || { log "review parser: no temp dir" >&2; return 1; }
+  printf '%s' "${REVIEW_SETTLED:-}" > "$d/settled"
+  printf '%s' "${REVIEW_CHANGED:-}" > "$d/changed"
+  printf '%s' "${REVIEW_DIFF:-}" > "$d/diff"
+  RV_SETTLED_F=$d/settled RV_PASS=${REVIEW_PASSRULE:-0} RV_CHANGED_F=$d/changed \
+    RV_PREEX=${REVIEW_PREEX:-0} RV_DIFF_F=$d/diff RV_BRAKE=$(brake_on && echo 1) \
+    awk -v mode="$1" -v blk=" $REVIEW_BLOCKING_CLASSES " "$_REVIEW_AWK"; rc=$?
+  rm -rf "$d"
+  (( rc == 0 )) || log "review parser ($1): awk failed with exit $rc" >&2
+  return "$rc"
 }
 
 # review_parse <file>: one "<section> <class|-> <file|-> <line|-> <Evidence: 0|1>" line per item
@@ -198,12 +212,14 @@ review_parse() { _review_awk parse < "$1"; }
 # review_miss <file>: why the file has no valid verdict, for the reviewer's retry: no count line
 # at all, or one that does not match the items
 review_miss() {
-  if [ "$(_review_awk parse < "$1" | tail -1)" = "count	-" ]; then echo "no finding block or count line"
+  local out
+  out=$(_review_awk parse < "$1") || { echo "the review parser failed (awk)"; return; }
+  if [ "$(tail -1 <<<"$out")" = "count	-" ]; then echo "no finding block or count line"
   else echo "the count line does not match the items"; fi
 }
 
 # review_valid <body>: the body has the block with a count line that matches its items
-review_valid() { [ -n "$(_review_awk eff <<<"$1")" ]; }
+review_valid() { local n; n=$(_review_awk eff <<<"$1") || return 1; [ -n "$n" ]; }
 
 # _body_verdict <body> <sha>: the reviewer's own pass or changes, by the rules of a posted comment
 _body_verdict() {
@@ -226,7 +242,7 @@ review_effective_body() {
   local body=$1 nums v b n p d c
   [ -n "$body" ] || return 0
   [ -n "$(_body_verdict "$body" "$2")" ] || return 0
-  nums=$(_review_awk eff <<<"$body"); [ -n "$nums" ] || return 0
+  nums=$(_review_awk eff <<<"$body") || return 0; [ -n "$nums" ] || return 0
   read -r b n p d c <<<"$nums"; v=pass; (( b )) && v=changes
   echo "$v $b $n $p $d $c"
 }
