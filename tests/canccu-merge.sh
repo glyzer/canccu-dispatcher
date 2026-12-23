@@ -178,14 +178,15 @@ done
 
 # GitHub sometimes never starts the merge_group runs of a queue entry: it sits in AWAITING_CHECKS
 # until the queue's timeout. A dequeue plus enqueue starts them.
-# queued <name> <entry state> <enqueued at> <merge_group run count>: PR 50 armed 20 min ago, queued
+# queued <name> <entry state> <enqueued at> <merge_group run count> [group committed at]: PR 50 armed
+# 20 min ago, queued; the group's head commit has a date only when the fifth argument gives one
 queued() {
   env_new "$1"
   { issue 5 in-progress; } | issues
   pr 50 5 $HA green | prs
   state 5 phase=merging pr=50 merge_sha=$HA how=auto "merge_at=$((NOW - 1200))"
-  jq -n --arg s "$2" --arg t "$3" '{data: {repository: {pullRequest: {id: "PR_50",
-    mergeQueueEntry: {state: $s, enqueuedAt: $t, headCommit: {oid: "mq50"}}}}}}' > "$FAKE/mqe.json"
+  jq -n --arg s "$2" --arg t "$3" --arg d "${5:-}" '{data: {repository: {pullRequest: {id: "PR_50",
+    mergeQueueEntry: {state: $s, enqueuedAt: $t, headCommit: ({oid: "mq50"} + (if $d == "" then {} else {committedDate: $d} end))}}}}}' > "$FAKE/mqe.json"
   route 'api graphql *enqueuedAt*' mqe.json
   json ok.json '{"data": {}}'; route 'api graphql *queuePullRequest*' ok.json
   json mq.json '{"data": {"repository": {"pullRequest": {"mergeQueueEntry": {"state": "QUEUED"}}}}}'
@@ -205,6 +206,13 @@ ok "… once per head" not grep -q 'dequeuePullRequest' "$FAKE/gh.log"
 queued queue-young AWAITING_CHECKS "$new_t" 0
 dispatch --once
 ok "queue: a young entry is left alone" not grep -q 'dequeuePullRequest' "$FAKE/gh.log"
+# a rebuilt group (the head of the queue left): the entry is old, its group seconds old
+queued queue-rebuilt AWAITING_CHECKS "$old_t" 0 "$new_t"
+dispatch --once
+ok "queue: an old entry whose group is young is left alone" not grep -q 'dequeuePullRequest' "$FAKE/gh.log"
+queued queue-old-group AWAITING_CHECKS "$new_t" 0 "$old_t"
+dispatch --once
+ok "queue: a group older than NO_CHECKS_MIN with no run → dequeued" grep -q '^api graphql .*dequeuePullRequest' "$FAKE/gh.log"
 queued queue-running AWAITING_CHECKS "$old_t" 2
 dispatch --once
 ok "queue: an entry whose runs started is left alone" not grep -q 'dequeuePullRequest' "$FAKE/gh.log"
