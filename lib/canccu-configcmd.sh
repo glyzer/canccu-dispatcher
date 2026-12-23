@@ -193,7 +193,7 @@ _cfg_history() {
 # rewritten in a temporary file, checked with bash -n and moved over the old one, so the
 # dispatcher, which only reads, never sees half a file. A usage error calls the caller's usage.
 cfg_set() {
-  local op=$1 proj="" glob=0 why=- arg="" n=0 k v="" f tgt dir old held=1 actor tmp w q nowp
+  local op=$1 proj="" glob=0 why=- arg="" n=0 k v="" f tgt dir old held=1 actor tmp w q nowp=""
   shift
   while [ $# -gt 0 ]; do
     case $1 in
