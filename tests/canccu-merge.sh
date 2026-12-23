@@ -1233,3 +1233,24 @@ ok "… the worker pushed nothing: no merge, one full review of that head" \
 
 echo "canccu-merge tests: $npass passed, $nfail failed"
 (( nfail == 0 ))
+
+# ---------------------------------------------------------------- a failed review-gate run on the armed head (#618)
+
+gatenv gate-failed FAILURE
+dispatch --once
+ok "armed, passed head, newest gate run FAILURE, an older one SUCCESS → that run rerun once" \
+  eq "$(grep -c '^run rerun' "$FAKE/gh.log") $(grep -c '^run rerun 900 ' "$FAKE/gh.log")" "1 1"
+ok "… one log line" grep -qF "#5 PR #50: the review gate's run on ${HA:0:7} failed; rerun once" "$CANCCU_HOME/dispatch.log"
+ok "… kept for the head" eq "$(st 5 gate_rerun)" "$HA"
+dispatch --once
+ok "… failed again right after the rerun → no second rerun, no needs-you yet" \
+  eq "$(grep -c '^run rerun' "$FAKE/gh.log") $(grep -c 'needs-you' "$FAKE/gh.log")" "1 0"
+gatenv gate-failed-twice FAILURE
+state 5 phase=merging pr=50 merge_sha=$HA pass_sha=$HA how=auto "merge_at=$((NOW - 600))" "gate_rerun=$HA" "gate_rerun_at=$((NOW - 600))"
+dispatch --once
+ok "still FAILURE after that rerun → needs-you, no second rerun" \
+  eq "$(grep -c '^run rerun' "$FAKE/gh.log") $(grep -c 'needs-you' "$FAKE/gh.log")" "0 1"
+ok "… says which check" has gh.log "review gate"
+gatenv gate-failed-nopass FAILURE "$HB"
+dispatch --once
+ok "a FAILURE on a head without a pass → not rerun" eq "$(grep -c '^run rerun' "$FAKE/gh.log")" 0

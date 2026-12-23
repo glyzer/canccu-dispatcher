@@ -119,25 +119,38 @@ queue_kick() {
 }
 
 # gate_rerun <n> <pr> <head>: the review gate's newest run on the armed, passed head was cancelled (by
-# hand, by GitHub, or by a repo's older gate with a concurrency group): the required check stays red and auto-merge
-# waits until MERGE_WAIT_MIN for nothing. "Newest" is the highest run id, as GitHub counts it, never
-# the latest completedAt: a rerun of an older run can finish after the cancelled newer one (#388). That run reruns, once per head (gate_rerun): a second cancel
-# is someone's, and MERGE_WAIT_MIN still bounds the wait. 1: nothing to rerun.
+# hand, by GitHub, or by a repo's older gate with a concurrency group) or failed (the gate's own reads
+# hit a GitHub 5xx, #618): the required check stays red and auto-merge waits until MERGE_WAIT_MIN for
+# nothing. "Newest" is the highest run id, as GitHub counts it, never the latest completedAt: a rerun of
+# an older run can finish after the failed newer one (#388). That run reruns, once per head. A second
+# cancel is someone's, and MERGE_WAIT_MIN still bounds the wait; a second failure says so at once
+# (needs-you), but only 2 min after the rerun: until then the rollup may still show the old result.
+# A head without a pass is never rerun: the rerun only re-reads a verdict, it cannot make one. 1: nothing to rerun.
 gate_rerun() {
-  local n=$1 pr=$2 head=$3 ids id
-  [ "$(st_get "$n" pass_sha)" = "$head" ] && [ "$(st_get "$n" gate_rerun)" != "$head" ] || return 1
+  local n=$1 pr=$2 head=$3 rows id c word="was cancelled"
+  [ "$(st_get "$n" pass_sha)" = "$head" ] || return 1
   review_checks_running "$pr" && return 1
-  ids=$(jqr --argjson p "$pr" --arg ign "${REVIEW_CHECKS:-}" '($ign | split(" ") | map(select(. != ""))) as $ig
+  rows=$(jqr --argjson p "$pr" --arg ign "${REVIEW_CHECKS:-}" '($ign | split(" ") | map(select(. != ""))) as $ig
     | .[] | select(.number == $p) |
     [ .statusCheckRollup[]? | { n: (.name // .context), c: ((.conclusion // .state // "") | ascii_upcase),
         t: (.completedAt // .startedAt // ""), u: (.detailsUrl // .targetUrl // "") }
       | .id = ((.u | capture("/actions/runs/(?<i>[0-9]+)/").i // "0") | tonumber)
       | select(.n as $x | $ig | index($x)) ]
-    | group_by(.n) | map(max_by([.id, .t])) | .[] | select(.c == "CANCELLED")
-    | .u | capture("/actions/runs/(?<id>[0-9]+)/").id // empty' <<<"$PRS" | sort -u)
-  [ -n "$ids" ] || return 1
-  st_set "$n" gate_rerun="$head"
-  log "#$n PR #$pr: the review gate's run on ${head:0:7} was cancelled; rerun once"
-  for id in $ids; do mut_out gh run rerun "$id" -R "$REPO" || log "#$n PR #$pr: rerun of the gate's run $id failed ($(oneline 200 "$MUT_OUT"))"; done
+    | group_by(.n) | map(max_by([.id, .t])) | .[] | select(.c == "CANCELLED" or .c == "FAILURE")
+    | "\(.u | capture("/actions/runs/(?<id>[0-9]+)/").id // "") \(.c)"' <<<"$PRS" | sort -u)
+  [ -n "$rows" ] || return 1
+  if [ "$(st_get "$n" gate_rerun)" = "$head" ]; then
+    case $rows in *FAILURE*) ;; *) return 1 ;; esac
+    (( $(now) - $(st_get "$n" gate_rerun_at) > 120 )) || return 1
+    needs_you "$n" "the review gate's run on ${head:0:7} failed again after a rerun on PR #$pr; the merge waits on it (check the gate's log, rerun it by hand)"
+    return 0
+  fi
+  case $rows in *FAILURE*) word=failed ;; esac
+  st_set "$n" gate_rerun="$head" gate_rerun_at="$(now)"
+  log "#$n PR #$pr: the review gate's run on ${head:0:7} $word; rerun once"
+  while read -r id c; do
+    [ -n "$id" ] || continue
+    mut_out gh run rerun "$id" -R "$REPO" || log "#$n PR #$pr: rerun of the gate's run $id failed ($(oneline 200 "$MUT_OUT"))"
+  done <<<"$rows"
   return 0
 }

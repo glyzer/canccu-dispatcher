@@ -36,8 +36,10 @@ as for any `needs-you`. A PR that merges without an accept keeps its `needs-you`
 A queue entry still waiting for checks `NO_CHECKS_MIN` after it was queued, with no
 `merge_group` run for its merge group (GitHub sometimes starts none), is dequeued and enqueued
 again once per head, which starts them; the log says so. Still stuck, `MERGE_WAIT_MIN` applies.
-Armed on a passed head whose newest `REVIEW_CHECKS` run was cancelled, that run is rerun once per
-head (`gate_rerun`; the log says so). The gate job has no concurrency group.
+Armed on a passed head whose newest `REVIEW_CHECKS` run was cancelled or failed (a GitHub 5xx in the
+gate's reads), that run is rerun once per head (`gate_rerun`; the log says so). Failed again more than
+2 minutes after that rerun: `needs-you`. A head without a pass is never rerun. The gate job has no
+concurrency group.
 A PR whose enqueue fails leaves the queue: `needs-you`. So does one the queue drops for failed
 checks, unless [they are flaky or not its own](engine.md#merge-queue-removals).
 ### Contract PRs
