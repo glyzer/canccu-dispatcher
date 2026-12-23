@@ -94,15 +94,18 @@ queue_requeue() {
 }
 
 # queue_kick <n> <pr> <head>: GitHub sometimes starts no merge_group run for a queue entry, which
-# then waits for checks until the queue's own timeout. An entry still waiting NO_CHECKS_MIN after it
-# was queued, with no run for its merge group, is dequeued and enqueued again (that starts them),
-# once per head: still stuck, MERGE_WAIT_MIN's needs-you follows. A gh error reading decides nothing.
+# then waits for checks until the queue's own timeout. An entry whose merge group is NO_CHECKS_MIN old,
+# with no run for it, is dequeued and enqueued again (that starts them), once per head: still stuck,
+# MERGE_WAIT_MIN's needs-you follows. The age is the group's head commit's, not the entry's: when the
+# queue drops the entry ahead, it rebuilds this one's group, and its runs show up seconds later. Without
+# a head commit date, the time since enqueuedAt. A gh error reading decides nothing.
 queue_kick() {
-  local n=$1 pr=$2 r id at oid c
+  local n=$1 pr=$2 r id at oid c made
   r=$(ghj api graphql -F o="${REPO%%/*}" -F r="${REPO#*/}" -F p="$pr" \
-        -f query='query($o: String!, $r: String!, $p: Int!) { repository(owner: $o, name: $r) { pullRequest(number: $p) { id mergeQueueEntry { state enqueuedAt headCommit { oid } } } } }' \
-        -q '.data.repository.pullRequest | select(.mergeQueueEntry.state == "AWAITING_CHECKS") | "\(.id) \(.mergeQueueEntry.enqueuedAt) \(.mergeQueueEntry.headCommit.oid // "")"') || return 0
-  read -r id at oid <<<"$r"
+        -f query='query($o: String!, $r: String!, $p: Int!) { repository(owner: $o, name: $r) { pullRequest(number: $p) { id mergeQueueEntry { state enqueuedAt headCommit { oid committedDate } } } } }' \
+        -q '.data.repository.pullRequest | select(.mergeQueueEntry.state == "AWAITING_CHECKS") | "\(.id) \(.mergeQueueEntry.enqueuedAt) \(.mergeQueueEntry.headCommit.committedDate // "-") \(.mergeQueueEntry.headCommit.oid // "")"') || return 0
+  read -r id at made oid <<<"$r"
+  [ "$made" = - ] || at=$made
   [ -n "$id" ] && [ -n "$at" ] && (( $(now) - $(iso_epoch "$at") > ${NO_CHECKS_MIN:-10} * 60 )) || return 0
   if [ -n "$oid" ]; then
     c=$(ghj api "repos/$REPO/actions/runs?event=merge_group&head_sha=$oid&per_page=1" -q .total_count) || return 0
