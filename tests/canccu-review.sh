@@ -1008,7 +1008,7 @@ for kind in review fixcheck; do
   ok "… in that order" grep -qE 'Blocking:.*Evidence:.*Fix:.*Non-blocking:.*Pre-existing:.*Maintainer accept:.*Risk:.*Findings: <b> blocking, <n> non-blocking, <p> pre-existing.*Review verdict: <pass\|changes>' <<<"$out"
   ok "… the class lists" grep -qF 'Blocking: `correctness`, `security`, `criterion` (an acceptance criterion not met), `contract`' <<<"$out"
   ok "… and the never-blocking ones" grep -qF 'Never blocking: `style`, `docs`, `simplify`, `test-gap` (a test that could be better), `other`.' <<<"$out"
-  ok "… the Pre-existing: rule, quoted" grep -qF "It is new only when the diff adds a path to it, and then the finding names that line as \`Reached by: <file:line>\`. \`test\` and \`criterion\` findings are about the diff itself and are never pre-existing. A \`security\` finding of that kind is still listed there; it goes to the follow-up issue with the label \`security\` and never blocks the PR." <<<"$out"
+  ok "… the Pre-existing: rule, quoted" grep -qF "It is new only when the diff adds a path to it, and then the finding names that line as \`Reached by: <file:line>\`, on a line of its own. \`test\` and \`criterion\` findings are about the diff itself and are never pre-existing. A \`security\` finding of that kind is still listed there; it goes to the follow-up issue with the label \`security\` and never blocks the PR." <<<"$out"
   ok "… the count line counts the items as written" grep -qF 'the three numbers count the items as written under each heading' <<<"$out"
 done
 ok "the fix-check keeps its line per earlier finding above the block" grep -qF 'above that block, one line per earlier finding: fixed / not fixed / the fix broke something' <<<"$out"
@@ -1089,7 +1089,7 @@ ok "… which is not empty" grep -qF 'Review verdict: pass '"$HA" <<<"$(tail_of 
 ok "… and begin with the same identity" eq "$(grep -o '^You are[^.]*\. You did not write it\.' <<<"$lp")" "$(grep -o '^You are[^.]*\. You did not write it\.' <<<"$fp")"
 ok "the light prompt asks for the Change: lines" grep -qF "first a line 'Change:' followed by exactly three lines starting '- '" <<<"$lp"
 for p in "$fp" "$lp"; do
-  ok "the rules: pre-existing by the base, with Reached by:" grep -qF 'Pre-existing: the bug happens at the base too, with the same input; a changed line that calls it, or sits next to it, does not make it new. It is new only when the diff adds a path to it, and then the finding names that line as `Reached by: <file:line>`.' <<<"$p"
+  ok "the rules: pre-existing by the base, with Reached by:" grep -qF 'Pre-existing: the bug happens at the base too, with the same input; a changed line that calls it, or sits next to it, does not make it new. It is new only when the diff adds a path to it, and then the finding names that line as `Reached by: <file:line>`, on a line of its own.' <<<"$p"
   ok "… regression listed, and blocking wherever it is (#566)" eq "$(grep -cF '`regression` (behaviour that works on main breaks with this PR; its Evidence: line names what main does and what the PR does)' <<<"$p") $(grep -cF 'A regression blocks wherever it is listed, Non-blocking: included.' <<<"$p")" "1 1"
   ok "… data-loss defined" grep -qF '`data-loss` (data lost that the issue does not ask to remove)' <<<"$p"
   ok "… an asked-for behaviour is no finding" grep -qF 'A behaviour an acceptance criterion asks for is no finding; a choice under Decisions made: blocks only with a written rule it breaks, quoted.' <<<"$p"

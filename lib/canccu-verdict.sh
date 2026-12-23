@@ -21,7 +21,7 @@ Findings: <b> blocking, <n> non-blocking, <p> pre-existing
 Review verdict: <pass|changes> <sha>'
 # single quotes: the backticks are the reviewer's markdown, not a command substitution. "a contract
 # of the repo" stands for §8's "this file": in a prompt that would read as the review file.
-REVIEW_RULES='Classes. Blocking: `correctness`, `security`, `criterion` (an acceptance criterion not met), `contract` (a name, default, text or format a contract of the repo fixes, not used as written), `data-loss` (data lost that the issue does not ask to remove), `test` (a behaviour change without a test that failed before it), `regression` (behaviour that works on main breaks with this PR; its Evidence: line names what main does and what the PR does). Never blocking: `style`, `docs`, `simplify`, `test-gap` (a test that could be better), `other`. A finding under Blocking: with a never-blocking class, no class, or no Evidence: line counts as non-blocking; the verdict is changes only when at least one blocking finding is left (the dispatcher checks this and corrects the verdict line). A regression blocks wherever it is listed, Non-blocking: included. Pre-existing: the bug happens at the base too, with the same input; a changed line that calls it, or sits next to it, does not make it new. It is new only when the diff adds a path to it, and then the finding names that line as `Reached by: <file:line>`. `test` and `criterion` findings are about the diff itself and are never pre-existing. A `security` finding of that kind is still listed there; it goes to the follow-up issue with the label `security` and never blocks the PR. Count line: the three numbers count the items as written under each heading, before any demotion; a file whose numbers do not match has no valid verdict. A heading without findings gets none after it; keep every heading. Any wrong behaviour (a wrong result, a crash, a hang, a leak) is `correctness`: classed `other` or not at all, a real bug would not block. A behaviour an acceptance criterion asks for is no finding; a choice under Decisions made: blocks only with a written rule it breaks, quoted.'
+REVIEW_RULES='Classes. Blocking: `correctness`, `security`, `criterion` (an acceptance criterion not met), `contract` (a name, default, text or format a contract of the repo fixes, not used as written), `data-loss` (data lost that the issue does not ask to remove), `test` (a behaviour change without a test that failed before it), `regression` (behaviour that works on main breaks with this PR; its Evidence: line names what main does and what the PR does). Never blocking: `style`, `docs`, `simplify`, `test-gap` (a test that could be better), `other`. A finding under Blocking: with a never-blocking class, no class, or no Evidence: line counts as non-blocking; the verdict is changes only when at least one blocking finding is left (the dispatcher checks this and corrects the verdict line). A regression blocks wherever it is listed, Non-blocking: included. Pre-existing: the bug happens at the base too, with the same input; a changed line that calls it, or sits next to it, does not make it new. It is new only when the diff adds a path to it, and then the finding names that line as `Reached by: <file:line>`, on a line of its own. `test` and `criterion` findings are about the diff itself and are never pre-existing. A `security` finding of that kind is still listed there; it goes to the follow-up issue with the label `security` and never blocks the PR. Count line: the three numbers count the items as written under each heading, before any demotion; a file whose numbers do not match has no valid verdict. A heading without findings gets none after it; keep every heading. Any wrong behaviour (a wrong result, a crash, a hang, a leak) is `correctness`: classed `other` or not at all, a real bug would not block. A behaviour an acceptance criterion asks for is no finding; a choice under Decisions made: blocks only with a written rule it breaks, quoted.'
 
 # review_format_text: the block and its rules on one line (a prompt must be one: oneline), ↵ for
 # each line break, so the reviewer can still write it line by line
@@ -105,6 +105,17 @@ _REVIEW_AWK='
     if (!open) return
     sub(/\n+$/, "", txt); ni++; sec[ni] = isec; cl[ni] = icl; fl[ni] = ifl; ln[ni] = iln; ev[ni] = iev; tx[ni] = txt; rb[ni] = irb; open = 0
   }
+  # Reached by: anywhere in a line of the item (its first line too, in brackets, at the end of
+  # Evidence:); the file:line that follows it, not one earlier on the line (#619)
+  function reach(l,   r, u, f, n) {
+    r = l; u = tolower(l)
+    while (match(u, /reached by[*_`]*:/)) {
+      r = substr(r, RSTART + RLENGTH); u = substr(u, RSTART + RLENGTH)
+      if (match(r, /[[:alnum:]_.\/-]+:[0-9]+(-[0-9]+)?/)) {
+        f = substr(r, RSTART, RLENGTH); n = f; sub(/.*:/, "", n); sub(/:[0-9-]+$/, "", f); sub(/^\.\//, "", f); irb = irb f "\t" n "\n"
+      }
+    }
+  }
   function start(l, s,   c) {
     flush(); open = 1; isec = cur; txt = l; iev = 0; evp = 0; irb = ""; icl = "-"; ifl = "-"; iln = "-"
     sub(/^([0-9]+[.)]|[-*+])[[:space:]]+/, "", s); sub(/^[*_`[:space:]]+/, "", s)
@@ -115,6 +126,7 @@ _REVIEW_AWK='
     if (match(s, /[[:alnum:]_.\/-]+:[0-9]+(-[0-9]+)?/)) {
       c = substr(s, RSTART, RLENGTH); iln = c; sub(/.*:/, "", iln); ifl = c; sub(/:[0-9-]+$/, "", ifl); sub(/^\.\//, "", ifl)
     }
+    reach(l)
   }
   # a regression with its Evidence: blocks from Non-blocking: too; under Pre-existing: it is none
   # (the base has the bug), the brake on or off
@@ -147,9 +159,7 @@ _REVIEW_AWK='
     if (t ~ /^[[:space:]>*_-]*$/) next
     # an empty Evidence: has its evidence on the next indented line, often a sub-list (#359)
     if (evp) { evp = 0; if (t ~ /^[[:space:]>]/ && t !~ /^[[:space:]>*_-]*(fix|suggested fix|suggestion|impact|why)[*_]*:/) iev = 1 }
-    if (t ~ /^[[:space:]>*_-]*reached by[*_`]*:/ && match($0, /[[:alnum:]_.\/-]+:[0-9]+(-[0-9]+)?/)) {
-      rf = substr($0, RSTART, RLENGTH); rl = rf; sub(/.*:/, "", rl); sub(/:[0-9-]+$/, "", rf); sub(/^\.\//, "", rf); irb = irb rf "\t" rl "\n"
-    }
+    reach($0)
     if (t ~ /^[[:space:]>*_-]*evidence[*_]*:[*_[:space:]]*[^*_[:space:]]/) iev = 1
     else if (t ~ /^[[:space:]>*_-]*evidence[*_]*:[*_[:space:]]*$/) evp = 1
   }
@@ -166,7 +176,7 @@ _REVIEW_AWK='
     }
     for (i = 1; i <= ni; i++) {
       y = why(i); k = y == 1; w[sec[i]]++
-      if (sec[i] == "blocking") { nb++; if (!k) dw[y]++; if (mode == "preex" && y == 4) print nb }
+      if (sec[i] == "blocking") { nb++; if (!k) dw[y]++; if (mode == "preex" && y == 4) print nb, (rb[i] == "" ? "none" : "outside") }
       if (mode == "keys" && k) printf "%s\t%s\t%s\n", cl[i], fl[i], ln[i]
       c = cl[i] == "-" ? "unclassed" : cl[i]
       if (k) { nk++; if (!(c in seen)) { seen[c] = 1; cls = cls (cls == "" ? "" : ",") c } }
@@ -286,9 +296,10 @@ demoted_why() {
 review_post() {
   local rc k
   criteria_settle "$1" "$2" "$3" "$4"
-  for k in $(_review_awk preex < "$3"); do
-    log "#$1 PR #$2: blocking finding $k is pre-existing (no Reached by: in the diff); moved to the follow-ups"
-  done
+  while read -r k rb; do
+    [[ $k ]] || continue
+    log "#$1 PR #$2: blocking finding $k is pre-existing ($( [[ $rb == none ]] && echo "no Reached by: in the diff" || echo "Reached by: not in the diff")); moved to the follow-ups"
+  done < <(_review_awk preex < "$3")
   review_settle "$3" "$4"
   post_review "$1" "$2" "$3" "$4"; rc=$?
   (( rc == 0 )) && reviews_log "$1" "$2" "$4" "$3"
