@@ -261,7 +261,9 @@ case " $a " in
   *" ls-remote origin refs/heads/"*) [ -e "$FAKE/ls-remote-fail" ] && { echo "fatal: unable to access origin" >&2; exit 128; }
     [ -e "$FAKE/remote-head" ] && printf '%s\trefs/heads/x\n' "$(cat "$FAKE/remote-head")" ;;
   *" status --porcelain "*) [ -e "$FAKE/dirty" ] && cat "$FAKE/dirty" ;;
-  *" push origin HEAD:"*) [ -e "$FAKE/push-fail" ] && { echo "remote: rejected by a pre-receive hook" >&2; exit 1; } ;;
+  *" push origin HEAD:"*) ulimit -v > "$FAKE/push.ulimit"; [ -e "$FAKE/push-sleep" ] && sleep "$(cat "$FAKE/push-sleep")"
+    [ -e "$FAKE/push-fail" ] && { echo "remote: rejected by a pre-receive hook" >&2; exit 1; } ;;
+  *" rev-parse --absolute-git-dir"*) echo "$FAKE/gitdir" ;;
   *" branch --show-current "*) [ -e "$FAKE/branch" ] && cat "$FAKE/branch" ;;
   *" rev-list --count "*) [ -e "$FAKE/behind" ] && cat "$FAKE/behind" ;;
   *" log --oneline "*) [ -e "$FAKE/gitlog" ] && cat "$FAKE/gitlog" ;;
