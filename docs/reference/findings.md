@@ -44,7 +44,7 @@ Review verdict: <pass|changes> <sha>
   list item (`- none`) or in brackets (`(none)`); `none`, `n/a` and `nothing` are no item.
 - **Pre-existing:** the bug happens at the base too, with the same input; a changed line that
   calls it, or sits next to it, does not make it new. It is new only when the diff adds a path to
-  it, and then the finding names that line as `Reached by: <file:line>`. Such a finding never
+  it, and then the finding names that line as `Reached by: <file:line>`, on a line of its own. Such a finding never
   blocks; the dispatcher checks it too ([below](#pre-existing-findings)); it goes to the follow-up ticket, and a `security`
   one also gets an issue of its own, labelled `security`, that the ticket's line links. `test`
   and `criterion` findings are about the diff itself and are never pre-existing.
@@ -121,9 +121,11 @@ Dispatcher: no blocking finding left (2 moved out of Blocking: 1 already settled
 
 A `Blocking:` item is demoted (`pre-existing, outside the diff`) when its cited lines are 4 or
 more lines away from every line `git diff origin/<base> <head>` changes (a margin of 3), and it
-has no `Reached by: <file:line>` line on a changed line. It goes to the follow-up ticket, counts
+has no `Reached by: <file:line>` on a changed line (read anywhere in the item's text; the
+`file:line` after it counts). It goes to the follow-up ticket, counts
 in `<demoted>`, and the log says
 `#<n> PR #<pr>: blocking finding <k> is pre-existing (no Reached by: in the diff); moved to the follow-ups`
+(or `(Reached by: not in the diff)` when it names a line the PR does not change)
 (`<k>`: its place under `Blocking:`). This holds for the full review, the light one and the
 fix-check, for the classes `correctness`, `data-loss` and `contract` only: never for a `test` or
 `criterion` item (a missing test or an unmet criterion cites a line the diff lacks, so it is the
