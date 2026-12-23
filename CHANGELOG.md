@@ -6,6 +6,8 @@ Every release of canccu-dispatcher, newest first. The version is in `VERSION`;
 
 ## Unreleased
 
+- An armed, passed head whose newest review gate run failed (a GitHub 5xx) is rerun once, like a cancelled one; red again, it is `needs-you` instead of waiting for `MERGE_WAIT_MIN` (#618).
+
 ## [1.2.1] — 2026-12-20
 
 Release 1.2.1: a patch release with the review-despite switch and two fixes.
