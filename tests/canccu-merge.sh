@@ -1231,9 +1231,6 @@ dispatch --once
 ok "… the worker pushed nothing: no merge, one full review of that head" \
   eq "$(grep -c 'pr merge 50' "$FAKE/gh.log") $(grep -c -- "--key review-50" "$FAKE/worker.log")" "0 1"
 
-echo "canccu-merge tests: $npass passed, $nfail failed"
-(( nfail == 0 ))
-
 # ---------------------------------------------------------------- a failed review-gate run on the armed head (#618)
 
 gatenv gate-failed FAILURE
@@ -1254,3 +1251,6 @@ ok "… says which check" has gh.log "review gate"
 gatenv gate-failed-nopass FAILURE "$HB"
 dispatch --once
 ok "a FAILURE on a head without a pass → not rerun" eq "$(grep -c '^run rerun' "$FAKE/gh.log")" 0
+
+echo "canccu-merge tests: $npass passed, $nfail failed"
+(( nfail == 0 ))
