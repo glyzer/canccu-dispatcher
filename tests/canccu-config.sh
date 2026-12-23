@@ -436,6 +436,13 @@ cfgenv set-later - "" CAP=1
 cs set --global CAP=2
 ok "config set --global CAP=2 under a project's CAP=1: the output ends with now: 1 (from project)" eq "$(tail -1 <<<"$out")" "now: 1 (from project)"
 
+# #615: with two projects no one project is named, and the closing line must not hit set -u
+mkdir -p "$CANCCU_ROOT/projects/tools"; printf 'REPO=example-user/tools\n' > "$CANCCU_ROOT/projects/tools/config"
+cs set --global CAP=3
+ok "config set --global on a host with two projects: status 0, no shell error" eq "$rc $(grep -c 'unbound\|line [0-9]' <<<"$out")" "0 0"
+cs unset --global CAP
+ok "config unset --global on a host with two projects: status 0, no shell error" eq "$rc $(grep -c 'unbound\|line [0-9]' <<<"$out")" "0 0"
+
 cfgenv set-invalid - "" 'if then'
 P=$CANCCU_ROOT/projects/web; cp "$P/config" "$E/before"
 cs set CAP=2

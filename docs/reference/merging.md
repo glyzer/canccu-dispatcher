@@ -33,11 +33,12 @@ back to waiting for the accept (`#<n> PR #<pr>: needs-you lifted at the merge; t
 again`), where the dispatcher checks your `accepted` label and the head again and merges; no new
 accept is asked. A push since the accept reviews it again instead. A comment resumes the worker
 as for any `needs-you`. A PR that merges without an accept keeps its `needs-you` until you act.
-A queue entry still waiting for checks `NO_CHECKS_MIN` after it was queued, with no
-`merge_group` run for its merge group (GitHub sometimes starts none), is dequeued and enqueued
-again once per head, which starts them; the log says so. Still stuck, `MERGE_WAIT_MIN` applies.
+A queue entry waiting for checks whose merge group is `NO_CHECKS_MIN` old (its head commit's date,
+else the time since queued), with no `merge_group` run (GitHub sometimes starts none), is dequeued
+and enqueued again once per head; the log says so. Still stuck, `MERGE_WAIT_MIN` applies.
 Armed on a passed head whose newest `REVIEW_CHECKS` run was cancelled or failed, that run is rerun once per
 head (`gate_rerun`; the log says so); failed again 2 min later: `needs-you`.
+The gate job has no concurrency group.
 A PR whose enqueue fails leaves the queue: `needs-you`. So does one the queue drops for failed
 checks, unless [they are flaky or not its own](engine.md#merge-queue-removals).
 ### Contract PRs
