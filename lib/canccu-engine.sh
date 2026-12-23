@@ -41,6 +41,13 @@ timed_exec() {
   exec timeout -k 10 "$t" "$@"
 }
 
+# mut_run <cmd...>: a write under guard's cap and 60 s. With MUT_UNCAPPED_SEC set (a push that fires
+# the pre-push hook, #617) there is no ulimit -v: the project's check, a Node lint, reserves far
+# more address space than it uses and dies under the 2 GB cap of gh and jq; the limit is its own.
+mut_run() {
+  if [ -n "${MUT_UNCAPPED_SEC:-}" ]; then ( timed_exec "$MUT_UNCAPPED_SEC" "$@" ); else guard 60 "$@"; fi
+}
+
 new_uuid() { cat /proc/sys/kernel/random/uuid; }
 
 # worker_settings <libexec>: a worker run's --settings: the nudge hook after each tool call, and,
