@@ -137,7 +137,7 @@ main_merge() {
     MERGE_WHY=${MERGE_WHY% } MERGED=conflict; return 0
   fi
   # the pre-push hook runs inside this push: no memory cap, PRE_PUSH_MAX_SEC plus a grace (#617)
-  local sec=""; [ -z "${PRE_PUSH_CMD:-}" ] || sec=$(( ${PRE_PUSH_MAX_SEC:-600} + ${CANCCU_PUSH_GRACE:-120} ))
+  local sec; sec=$(prepush_limit "$wt")
   MUT_OUT=""; MUT_UNCAPPED_SEC=$sec mut git -C "$wt" push origin "HEAD:refs/heads/$br" || { MERGE_WHY="git push: $(oneline 300 "${MUT_OUT:-}")"; return 0; }
   MERGED=merged
 }

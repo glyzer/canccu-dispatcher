@@ -21,11 +21,23 @@ tbin=$T/tbin; mkdir -p "$tbin"
 printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "$FAKE/timeout.log"\nexec %s "$@"\n' "$(command -v timeout)" > "$tbin/timeout"; chmod +x "$tbin/timeout"
 export PATH="$tbin:$PATH"
 
+hook() {   # hook <max>: the worktree's pre-push hook, as prepush_setup writes it
+  mkdir -p "$FAKE/gitdir/canccu-hooks"
+  printf '#!/bin/sh\nexport PRE_PUSH_CMD=lint-it PRE_PUSH_MAX_SEC=%s PRE_PUSH_BASE=main\n' "$1" > "$FAKE/gitdir/canccu-hooks/pre-push"
+  chmod +x "$FAKE/gitdir/canccu-hooks/pre-push"
+}
+
 pushenv with-check PRE_PUSH_CMD=lint-it PRE_PUSH_MAX_SEC=600 GUARD_VMEM_KB=2000000
+hook 600
 dispatch --once
 ok "a PRE_PUSH_CMD: the push of the merge runs with no ulimit -v" eq "$(cat "$FAKE/push.ulimit")" unlimited
 ok "… and the merge was pushed" has git.log "push origin HEAD:refs/heads/5-thing"
 ok "… under the check's limit plus the grace, not 60 s" eq "$(grep -c -- '^-k 10 720 git .* push ' "$FAKE/timeout.log")" 1
+
+pushenv no-hook PRE_PUSH_CMD=lint-it PRE_PUSH_MAX_SEC=600 GUARD_VMEM_KB=2000000
+dispatch --once
+ok "PRE_PUSH_CMD but no hook in the worktree: the push keeps the cap" eq "$(cat "$FAKE/push.ulimit")" 2000000
+ok "… and its 60 s" eq "$(grep -c -- '^-k 10 60 git .* push ' "$FAKE/timeout.log")" 1
 
 pushenv no-check GUARD_VMEM_KB=2000000
 dispatch --once
@@ -34,12 +46,17 @@ ok "… and its 60 s" eq "$(grep -c -- '^-k 10 60 git .* push ' "$FAKE/timeout.l
 
 # a check that outlasts 60 s must not fail the push; one that never ends is killed
 pushenv slow-check PRE_PUSH_CMD=lint-it PRE_PUSH_MAX_SEC=10 CANCCU_PUSH_GRACE=0
+hook 10
 echo 2 > "$FAKE/push-sleep"
 dispatch --once
 ok "a check that takes its time: the merge is pushed" eq "$(st 5 main_merged)" "$FAKE_MERGED"
 pushenv endless-check PRE_PUSH_CMD=lint-it PRE_PUSH_MAX_SEC=10 CANCCU_PUSH_GRACE=0
+hook 10
 echo 300 > "$FAKE/push-sleep"
 t0=$SECONDS
 dispatch --once
 ok "one that never ends: killed at its limit, not waited for" eq "$(( SECONDS - t0 < 60 ))" 1
 ok "… the failed push is the reason in the log" grep -q 'merging main failed' "$CANCCU_HOME/dispatch.log"
+
+echo "canccu-pushcheck tests: $npass passed, $nfail failed"
+(( nfail == 0 ))

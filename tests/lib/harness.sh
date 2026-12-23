@@ -263,6 +263,7 @@ case " $a " in
   *" status --porcelain "*) [ -e "$FAKE/dirty" ] && cat "$FAKE/dirty" ;;
   *" push origin HEAD:"*) ulimit -v > "$FAKE/push.ulimit"; [ -e "$FAKE/push-sleep" ] && sleep "$(cat "$FAKE/push-sleep")"
     [ -e "$FAKE/push-fail" ] && { echo "remote: rejected by a pre-receive hook" >&2; exit 1; } ;;
+  *" rev-parse --absolute-git-dir"*) echo "$FAKE/gitdir" ;;
   *" branch --show-current "*) [ -e "$FAKE/branch" ] && cat "$FAKE/branch" ;;
   *" rev-list --count "*) [ -e "$FAKE/behind" ] && cat "$FAKE/behind" ;;
   *" log --oneline "*) [ -e "$FAKE/gitlog" ] && cat "$FAKE/gitlog" ;;
