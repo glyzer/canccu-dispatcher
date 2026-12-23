@@ -41,6 +41,24 @@ timed_exec() {
   exec timeout -k 10 "$t" "$@"
 }
 
+# mut_run <cmd...>: a write under guard's cap and 60 s. With MUT_UNCAPPED_SEC set (a push that fires
+# the pre-push hook, #617) there is no ulimit -v: the project's check, a Node lint, reserves far
+# more address space than it uses and dies under the 2 GB cap of gh and jq; the limit is its own.
+mut_run() {
+  if [ -n "${MUT_UNCAPPED_SEC:-}" ]; then ( timed_exec "$MUT_UNCAPPED_SEC" "$@" ); else guard 60 "$@"; fi
+}
+
+# prepush_limit <worktree>: the seconds a push there may take, or nothing: a pre-push hook of the
+# worktree (written with PRE_PUSH_CMD on) runs in it, so its own PRE_PUSH_MAX_SEC plus a grace (#617).
+prepush_limit() {
+  local hook max
+  [ -n "${PRE_PUSH_CMD:-}" ] || return 0
+  hook=$(guard 20 git -C "$1" rev-parse --absolute-git-dir 2>/dev/null)/canccu-hooks/pre-push
+  [ -x "$hook" ] || return 0
+  max=$(sed -n 's/^export .*PRE_PUSH_MAX_SEC=\([0-9]*\).*/\1/p' "$hook" 2>/dev/null | head -1)
+  echo $(( ${max:-${PRE_PUSH_MAX_SEC:-600}} + ${CANCCU_PUSH_GRACE:-120} ))
+}
+
 new_uuid() { cat /proc/sys/kernel/random/uuid; }
 
 # worker_settings <libexec>: a worker run's --settings: the nudge hook after each tool call, and,

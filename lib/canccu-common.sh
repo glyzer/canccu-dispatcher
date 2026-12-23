@@ -192,7 +192,7 @@ colour_line() {
 # prefixed "  │ ", never to its pane: the pane shows the dispatcher's own log lines.
 mut() {
   if (( CANCCU_DRY )); then echo "  would: $*"; return 0; fi
-  (( ${CANCCU_MUT_TO_LOG:-0} )) || { guard 60 "$@"; return; }
+  (( ${CANCCU_MUT_TO_LOG:-0} )) || { mut_run "$@"; return; }
   mut_out "$@"
 }
 
@@ -203,7 +203,7 @@ mut() {
 mut_out() {
   MUT_OUT="" MUT_RC=0
   if (( CANCCU_DRY )); then echo "  would: $*"; return 0; fi
-  local rc; MUT_OUT=$(guard 60 "$@" 2>&1); rc=$?; MUT_RC=$rc
+  local rc; MUT_OUT=$(mut_run "$@" 2>&1); rc=$?; MUT_RC=$rc
   mut_show "$MUT_OUT"
   (( rc == 0 )) || gh_limit_seen "$MUT_OUT"
   return $rc

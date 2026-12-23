@@ -90,7 +90,7 @@ own linked worktree (a per-worktree `core.hooksPath` under its git dir, through
 `extensions.worktreeConfig`; the clone and other worktrees keep theirs). The hook runs the command
 under `PRE_PUSH_MAX_SEC` with the files changed against `origin/<base>` (deleted ones left out) as
 its arguments and in `CANCCU_CHANGED_FILES`, one per line; a failure or a timeout refuses the push
-with the last 80 lines of its output. A run without the setting removes the hook. The run's Claude
+with the last 80 lines of its output. The dispatcher's push of a merge of main runs it with no `ulimit -v`, under `PRE_PUSH_MAX_SEC` + 120 s (#617). A run without the setting removes the hook. The run's Claude
 session also gets a `PreToolUse` guard on Bash that refuses `git push`/`git commit` with
 `--no-verify` (or `commit -n`) or a `-c core.hooksPath=` override, also inside a `bash -c` string
 or `$(…)`, and logs `#<n>: warning: the worker tried git --no-verify; refused` (or
