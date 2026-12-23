@@ -105,6 +105,17 @@ _REVIEW_AWK='
     if (!open) return
     sub(/\n+$/, "", txt); ni++; sec[ni] = isec; cl[ni] = icl; fl[ni] = ifl; ln[ni] = iln; ev[ni] = iev; tx[ni] = txt; rb[ni] = irb; open = 0
   }
+  # Reached by: anywhere in a line of the item (its first line too, in brackets, at the end of
+  # Evidence:); the file:line that follows it, not one earlier on the line (#619)
+  function reach(l,   r, u, f, n) {
+    r = l; u = tolower(l)
+    while (match(u, /reached by[*_`]*:/)) {
+      r = substr(r, RSTART + RLENGTH); u = substr(u, RSTART + RLENGTH)
+      if (match(r, /[[:alnum:]_.\/-]+:[0-9]+(-[0-9]+)?/)) {
+        f = substr(r, RSTART, RLENGTH); n = f; sub(/.*:/, "", n); sub(/:[0-9-]+$/, "", f); sub(/^\.\//, "", f); irb = irb f "\t" n "\n"
+      }
+    }
+  }
   function start(l, s,   c) {
     flush(); open = 1; isec = cur; txt = l; iev = 0; evp = 0; irb = ""; icl = "-"; ifl = "-"; iln = "-"
     sub(/^([0-9]+[.)]|[-*+])[[:space:]]+/, "", s); sub(/^[*_`[:space:]]+/, "", s)
@@ -115,6 +126,7 @@ _REVIEW_AWK='
     if (match(s, /[[:alnum:]_.\/-]+:[0-9]+(-[0-9]+)?/)) {
       c = substr(s, RSTART, RLENGTH); iln = c; sub(/.*:/, "", iln); ifl = c; sub(/:[0-9-]+$/, "", ifl); sub(/^\.\//, "", ifl)
     }
+    reach(l)
   }
   # a regression with its Evidence: blocks from Non-blocking: too; under Pre-existing: it is none
   # (the base has the bug), the brake on or off
@@ -147,15 +159,7 @@ _REVIEW_AWK='
     if (t ~ /^[[:space:]>*_-]*$/) next
     # an empty Evidence: has its evidence on the next indented line, often a sub-list (#359)
     if (evp) { evp = 0; if (t ~ /^[[:space:]>]/ && t !~ /^[[:space:]>*_-]*(fix|suggested fix|suggestion|impact|why)[*_]*:/) iev = 1 }
-    # Reached by: anywhere in the line (in brackets, at the end of Evidence:); the file:line that
-    # follows it, not one earlier on the line (#619)
-    rest = $0; u = t
-    while (match(u, /reached by[*_`]*:/)) {
-      rest = substr(rest, RSTART + RLENGTH); u = substr(u, RSTART + RLENGTH)
-      if (match(rest, /[[:alnum:]_.\/-]+:[0-9]+(-[0-9]+)?/)) {
-        rf = substr(rest, RSTART, RLENGTH); rl = rf; sub(/.*:/, "", rl); sub(/:[0-9-]+$/, "", rf); sub(/^\.\//, "", rf); irb = irb rf "\t" rl "\n"
-      }
-    }
+    reach($0)
     if (t ~ /^[[:space:]>*_-]*evidence[*_]*:[*_[:space:]]*[^*_[:space:]]/) iev = 1
     else if (t ~ /^[[:space:]>*_-]*evidence[*_]*:[*_[:space:]]*$/) evp = 1
   }

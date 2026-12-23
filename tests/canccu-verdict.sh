@@ -286,7 +286,7 @@ ok "… one whose Reached by: is outside the diff too is demoted" eq "$(tail -1 
 
 # Reached by: anywhere in the item's text counts (#619), and the file:line after it, not an earlier one
 n=0
-for shape in "bracket|$(item correctness lib/old.sh:40) because of x (Reached by: a.txt:5)" \
+for shape in "bracket|1. [correctness] lib/old.sh:40 — the guard is missing (Reached by: a.txt:5)"$'\n   Evidence: an empty list crashes\n   Fix: check it first' \
   "evidence|$(item correctness lib/old.sh:40)"$'\n   Evidence: it fails (lib/old.sh:12). Reached by: a.txt:5 (the new switch).' \
   "own line|$(item correctness lib/old.sh:40)"$'\n   **Reached by:** a.txt:5'; do
   env_new "preexisting-inline-$((n++))"; mmrepo; VH=$MB_PC venv_at "$(VH=$MB_PC review changes "1 0 0" "${shape#*|}")"
