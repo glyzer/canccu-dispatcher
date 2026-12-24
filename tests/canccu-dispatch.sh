@@ -995,7 +995,7 @@ ok "… with a full review line the next review is asked for" eq "$(st 5 phase) 
 queued_env queued-own-note "$(during $'Progress: pushed the tests, CI running')" phase=work answers=3
 last 5 "done" 'Question: which port?'
 dispatch --once
-ok "the run's own Progress: note queues no round: the question stands, the unit waits" eq "$(st 5 phase) $(resumed) [$(st 5 cq_round)]" "needs-you 0 []"
+ok "the run's own Progress: note queues no round: the unit goes on" eq "$(st 5 phase) $(resumed) [$(st 5 cq_round)]" "review 0 []"
 ok "… the note is no queued comment" eq "[$(lib queued_comments 5 50)]" "[]"
 queued_env queued-note-and-user "$(during $'Progress: pushed')" phase=needs-you "ny_at=$((NOW - 7200))"
 json issue5.json "$(jq -n --argjson a "$(during $'Progress: pushed')" --argjson b "$(comment 2030-11-05T10:50:00Z 'use port 80')" '{comments: [$a, $b]}')"
