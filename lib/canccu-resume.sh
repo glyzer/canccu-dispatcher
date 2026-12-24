@@ -65,19 +65,18 @@ owed_round() {
 # Its own run can post a comment under the user's login, which would start the next round without
 # end: one per PR (cq_round) until the user acts on the unit (resume_step).
 queued_round() {
-  local n=$1 refused=${2:-} pr c
+  local n=$1 pr c
   pr=$(st_get "$n" pr); [ -n "$pr" ] || pr=$(pr_for "$n")
   [ -n "$pr" ] && [ "$(st_get "$n" cq_round)" != "$pr" ] && pr_is_open "$pr" && fix_left "$n" "$pr" || return 1
   c=$(queued_comments "$n" "$pr") && [ -n "$c" ] && may_start "$n" || return 1
-  # as for a needs-work: what asked for the product owner is read before new_cycle clears it
-  { has_label "$n" awaiting-accept || [ -n "$(st_get "$n" review_maccept)" ] ||
-    [ "$(st_get "$n" review_risk)" = high ]; } && refused=1
   # resume adds the comments themselves
   LEAD_MODEL=$(model_line "$c") resume "$n" "The user commented on PR #$pr or its issue while your last run was alive, so this is a needs-work round. Address the comments, rerun the checks, push once and stop: the dispatcher watches CI." needs-work || return 1
   full_review_asked "$c" || history_answer "$pr"
   new_cycle "$n"
   st_set "$n" cq_round="$pr"
-  { [ -n "$refused" ] || full_review_asked "$c"; } && st_set "$n" review_asked=1
+  # only a `full review` line asks for a new review: a round that pushes nothing leaves the passed
+  # head as it is, and a reused pass asks for the accept again, never merges without it (#629)
+  ! full_review_asked "$c" || st_set "$n" review_asked=1
   log "#$n PR #$pr: a comment posted during the run; a needs-work round instead of waiting"
 }
 

@@ -184,6 +184,11 @@ line or a label change. Once that run has ended:
   in no fix budget, once per PR until you answer, say `needs work` or OK a plan. Otherwise the
   unit stops or waits and the comment stays queued. A plan waiting for its OK never gets a round.
 
+A queued comment whose first line is `Progress:` is the run's own note: it never starts a round. A
+round that pushes nothing on a head that passed reuses the pass ([A head is reviewed
+once](review-depth.md#a-head-is-reviewed-once)), on a unit waiting for the accept too, unless the
+comment has a `full review` line.
+
 ## The wave accept
 
 `VISIBLE_ACCEPT=wave` (default): a step's PR that users see, with no other reason to wait, merges
