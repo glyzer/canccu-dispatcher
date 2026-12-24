@@ -197,6 +197,15 @@ accept_step() {
   return 0
 }
 
+# head_moved <n> <pr> <head>: the PR's head, read fresh, is no longer <head>. The pass's PR list can predate a
+# push the worker's merge run made (#614): "pushed no resolution" is only said of a head that is still current.
+# An unreadable head is not a move: the old verdict stands.
+head_moved() {
+  local h; h=$(pr_detail "$2" 2>/dev/null | jqr '.headRefOid // ""' 2>/dev/null)
+  [ -n "$h" ] && [ "$h" != "$3" ] || return 1
+  log "#$1 PR #$2: the head moved to ${h:0:7} since this pass's list; the next pass decides"
+}
+
 # conflict_merge <n> <pr> <head> [disarm|queue] [dirty]: GitHub says the PR conflicts with main (DIRTY; queue: the merge
 # queue said so; dirty: a fresh read did, where the pass's status is stale): merge
 # main in by script (main_merge), once per head, so a merge that leaves it conflicting never loops. Its push is a new head:
@@ -207,6 +216,7 @@ conflict_merge() {
   [ "${4:-}" = queue ] || [ "${5:-}" = dirty ] || [ "$(pr_get "$pr" '.mergeStateStatus // ""')" = DIRTY ] || return 1
   if [ "$(st_get "$n" conflict_merge)" = "$head" ]; then
     [ "$(st_get "$n" conflict_sha)" = "$head" ] || return 1
+    head_moved "$n" "$pr" "$head" && return 0
     needs_you "$n" "PR #$pr conflicts with main in: $(st_get "$n" conflict_paths), and the worker's merge run pushed no resolution"; return 0
   fi
   st_set "$n" conflict_merge="$head"
@@ -216,7 +226,7 @@ conflict_merge() {
     merged) st_set "$n" mm_err= main_merged="$(guard 20 git -C "$(unit_wt "$n")" rev-parse HEAD 2>/dev/null)" check_at="$(now)"
       log "#$n PR #$pr: conflicts with main; merged main into the branch by script (no AI run)" ;;
     conflict)
-      [ "$(st_get "$n" conflict_sha)" = "$head" ] && { needs_you "$n" "PR #$pr conflicts with main in: $MERGE_WHY, and the worker's merge run pushed no resolution"; return 0; }
+      [ "$(st_get "$n" conflict_sha)" = "$head" ] && { head_moved "$n" "$pr" "$head" && return 0; needs_you "$n" "PR #$pr conflicts with main in: $MERGE_WHY, and the worker's merge run pushed no resolution"; return 0; }
       # no slot: nothing was changed (the merge was aborted), so the next pass tries again
       may_start "$n" || { st_set "$n" conflict_merge=; return 0; }
       resume "$n" "$(conflict_task "$pr" "$MERGE_WHY")" merge || { st_set "$n" conflict_merge=; return 0; }

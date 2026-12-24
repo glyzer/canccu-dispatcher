@@ -340,7 +340,7 @@ ci_red() {
       log "#$k PR #$pr: CI red; merged main into the branch (no AI run), CI runs again"; return 0 ;;
     conflict)
       # one conflict run per head: one that pushed nothing gets no second try
-      [ "$(st_get "$k" conflict_sha)" = "$head" ] && { needs_you "$k" "CI is red on PR #$pr and merging origin/$BASE_BRANCH into it conflicts in: $MERGE_WHY; the worker's merge run pushed no resolution$f" "$(run_msg "$k")" "" ci; return; }
+      [ "$(st_get "$k" conflict_sha)" = "$head" ] && { head_moved "$k" "$pr" "$head" && return; needs_you "$k" "CI is red on PR #$pr and merging origin/$BASE_BRANCH into it conflicts in: $MERGE_WHY; the worker's merge run pushed no resolution$f" "$(run_msg "$k")" "" ci; return; }
       may_start "$k" || return 0
       resume "$k" "$(conflict_task "$pr" "$MERGE_WHY")" merge || return 0
       st_set "$k" conflict_sha="$head"; return 0 ;;
