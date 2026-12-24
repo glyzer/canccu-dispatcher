@@ -91,7 +91,7 @@ ok "engine: the old columns first, then type, model, effort, session, the tokens
   grep -qP '^[0-9]+\tweb\t11\t0.42\tbuild\tclaude-x\tlow\tfresh\t100\t20\t300\t40\t-\t-\t-\t[0-9]+$' "$WORKERS_DIR/spend.log"
 run11 env WORKER_RUN_TYPE=review WORKER_EFFORT_NOTE=medium WORKER_WINDOW_DELTA=1 WORKER_WINDOW_BEFORE=40
 ok "engine: a resumed session; the effort note without an effort; the window before and after (USAGE_WINDOW_DELTA=1)" \
-  grep -qP '^[0-9]+\tweb\t11\t0.42\treview\tclaude-x\tmedium\tresumed\t100\t20\t300\t40\t40\t45\t-\t[0-9]+$' "$WORKERS_DIR/spend.log"
+  grep -qP '^[0-9]+\tweb\t11\t0.00\treview\tclaude-x\tmedium\tresumed\t100\t20\t300\t40\t40\t45\t-\t[0-9]+$' "$WORKERS_DIR/spend.log"
 sed -i '/rate_limit_event/d' "$E/cb/claude"; rm -f "$WORKERS_DIR/usage.json"
 run11 env WORKER_WINDOW_DELTA=1 WORKER_WINDOW_BEFORE=40
 ok "engine: no reading from this run → the window after is unknown" eq "$(tail -1 "$WORKERS_DIR/spend.log" | cut -f5,13,14)" "-	40	-"
@@ -107,6 +107,25 @@ secs=$(tail -1 "$WORKERS_DIR/spend.log" | cut -f16)
 ok "engine: column 16 is the run's wall seconds, a whole number" \
   test "$(grep -cE '^[0-9]+$' <<<"$secs")" = 1 -a "${secs:-0}" -ge 2 -a "${secs:-0}" -le "$((t1 - t0))"
 ok "engine: every line has 16 columns" eq "$(awk -F '\t' 'NF != 16' "$WORKERS_DIR/spend.log")" ""
+
+# ---------------------------------------------------------------- a resumed session's cost (#630)
+# claude's result cost for a resumed session covers the whole session; the line logs the run's own share
+cat > "$E/cb/claude" <<'EOF2'
+#!/bin/bash
+echo "{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false,\"num_turns\":1,\"total_cost_usd\":$(cat "$FAKE/cost"),\"result\":\"ok\"}"
+EOF2
+run12() { printf 'repo=web\nkey=12\nkind=worker\npid=\nwindow=\n' > "$WORKERS_DIR/web-12.lock"
+          echo "$1" > "$FAKE/cost"
+          (cd "$E/wd" && PATH="$E/cb:$fb:$PATH" CODE_ROOT="$E/code" FAKE="$FAKE" "$root/libexec/canccu-worker" __run web 12 5 20 2 claude-x "$(pfile)" "$E/wd" "" >/dev/null 2>&1); }
+run12 7.91; run12 8.08
+ok "resumed: a fresh run of 7.91 and its resume reporting 8.08 log 7.91 and 0.17" \
+  eq "$(grep -P '\tweb\t12\t' "$WORKERS_DIR/spend.log" | cut -f4,8 | tr '\t\n' '  ')" "7.91 fresh 0.17 resumed "
+run12 8.50
+ok "resumed: the third run takes off the second's total" eq "$(tail -1 "$WORKERS_DIR/spend.log" | cut -f4)" 0.42
+run12 8.00
+ok "resumed: never below 0" eq "$(tail -1 "$WORKERS_DIR/spend.log" | cut -f4)" 0.00
+rm -f "$WORKERS_DIR/web-12.cost"; run12 9.00
+ok "resumed: the session's earlier cost unknown → the reported cost" eq "$(tail -1 "$WORKERS_DIR/spend.log" | cut -f4,8)" "9.00	resumed"
 
 # the dispatcher names each run's type, and the window before when USAGE_WINDOW_DELTA=1
 env_new spend-types USAGE_WINDOW_DELTA=1
