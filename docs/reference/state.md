@@ -113,7 +113,7 @@ the rest were added after them. `-` is an unknown value.
 | 1 | time | The epoch the run ended |
 | 2 | repo | The repo's name |
 | 3 | key | The run's key: `<n>` or `pkg-<m>-<name>` (a worker), `review-<pr>` (a review or fix-check), `answer-<K>`, `plan-<m>` |
-| 4 | cost | The exact USD claude reported, or `?` (stopped at a budget, stalled, crashed, killed) |
+| 4 | cost | The run's own USD, or `?` (stopped at a budget, stalled, crashed, killed). For a resumed session the engine writes the cost claude reported (it covers the whole session) minus the session's cost so far, never below 0; with that earlier cost unknown, the reported cost. Lines from releases before this fix count a resumed session twice: its first run's cost is in both lines |
 | 5 | type | `plan`, `build` (a new or resumed worker), `fix` (a worker's follow-up fixing review findings, a red CI or a `needs work`), `merge` (a worker's follow-up bringing in main: after its contract PR merged, or a merge of main that conflicts), `review`, `fix-check`, `answer`, `health`, `deep` (the step's deep review), `pack` (only in lines of releases before 1.2: the removed context pack) |
 | 6 | model | The `--model` the run got; `-`: the account's default |
 | 7 | effort | The `--effort` the run got; for a review or fix-check, the code-review skill's effort it was told; `-`: none |
