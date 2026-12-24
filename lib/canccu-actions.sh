@@ -268,7 +268,7 @@ findings_word() { if [[ $1 == *' '* ]]; then echo "findings ${1// /, }"; else ec
 # verdict counts as acted on (verdict_at) only once the merge, the accept request or the resume has
 # happened: a failed step sees it again next pass.
 act_verdict() {
-  local n=$1 pr=$2 j=$3 v head at stage what body="" b ff ma mo mode rc REVIEW_SETTLED REVIEW_PASSRULE REVIEW_CHANGED REVIEW_PREEX REVIEW_DIFF
+  local n=$1 pr=$2 j=$3 v head at stage what body="" cm b ff ma mo mode rc REVIEW_SETTLED REVIEW_PASSRULE REVIEW_CHANGED REVIEW_PREEX REVIEW_DIFF
   v=$(verdict_of "$j" "$(st_get "$n" verdict_at)"); head=$(jqr .headRefOid <<<"$j"); at=$(verdict_at "$j")
   stage=$(st_get "$n" stage) mode=$(st_get "$n" review_mode)
   # before pass_sha moves: the posted verdict was decided in the same context (reap_review)
@@ -288,6 +288,9 @@ act_verdict() {
       history_record "$n" "$pr" "$head" "$body" "$at"; blocking_note "$n" "$body" "$at" "$head" ;; esac
   case $v in
     pass)
+      # a `needs work` the lead posted while this review ran is not lost to the pass
+      cm=$(review_comments "$n" "$pr") || return 0
+      if needs_work_line "$cm"; then review_nw_round "$n" "$pr" "$cm" && st_set "$n" verdict_at="$at"; return 0; fi
       [ "$mode" = fixcheck ] && fixcheck_short "$n" "$pr" "$head" "$body" "$at" && return 0
       light_upgrade "$n" "$pr" "$head" "$j" "$at" && return 0
       # any pass leaves the fix round: the next push is again measured against full_sha
@@ -337,8 +340,11 @@ act_verdict() {
           # only the blocking findings: the fix run fixes them and the fix-check checks them
           # saved before the run, which reads the whole of long ones there (findings_inline)
           b=$(blocking_numbered "$body") ff=$(findings_file "$pr" "$head")
-          save_findings "$n" "$pr" "$ff" "$b"
-          resume "$n" "The independent reviewer asked for changes on PR #$pr (full comment: gh pr view $pr -R $REPO --comments). This is your one fix round: fix every blocking finding below, rerun the checks, push once and stop: the dispatcher watches CI. Leave its non-blocking findings alone: they went to a follow-up issue. A narrow fix-check of your fix diff follows, then the merge or the product owner. The blocking findings: $(findings_inline "$b" "$ff")" fix || return 0
+          # the lead's comments from while the review ran are part of this round (a gh error: next pass)
+          cm=$(review_comments "$n" "$pr") || return 0
+          save_findings "$n" "$pr" "$ff" "$b${cm:+$'\n\n'"The user's comments on the review (also to be fixed): $cm"}"
+          resume "$n" "The independent reviewer asked for changes on PR #$pr (full comment: gh pr view $pr -R $REPO --comments). This is your one fix round: fix every blocking finding below, rerun the checks, push once and stop: the dispatcher watches CI. Leave its non-blocking findings alone: they went to a follow-up issue. A narrow fix-check of your fix diff follows, then the merge or the product owner. The blocking findings: $(findings_inline "$b" "$ff")${cm:+ The user commented while the review ran: address these too, a line \`needs work\` above all: $cm}" fix || return 0
+          needs_work_line "$cm" && needs_work_done "$n"
           rfix_count "$n" "$pr"
           st_set "$n" stage=fixing reviewed_sha="$head" verdict_at="$at" review_maccept="$(oneline 200 "$(maintainer_accept_of "$j")")" \
             review_risk="$(review_risk_of "$j")" fix_cont=
