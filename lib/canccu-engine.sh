@@ -346,3 +346,18 @@ ago() {
   elif (( s < 86400 )); then echo "$((s / 3600))h"
   else echo "$((s / 86400))d"; fi
 }
+
+# run_cost_share <cost file> <reported cost or ?> <fresh|resume>: the cost the run's spend.log line
+# carries. claude's result cost covers the whole session, the earlier runs included, so a resumed
+# run logs the reported total minus the total the session's last run reported (the cost file, which
+# goes with the session id), never below 0. No such total (a session from before this fix) logs the
+# reported cost. The file is left holding this run's total, or removed when the cost is unknown.
+run_cost_share() {
+  local f=$1 cost=$2 how=$3 prior num='^[0-9]+(\.[0-9]+)?$'
+  [[ $cost =~ $num ]] || { rm -f "$f"; echo "?"; return; }
+  prior=$(cat "$f" 2>/dev/null) || prior=
+  echo "$cost" > "$f"
+  if [ "$how" = resume ] && [[ $prior =~ $num ]]; then
+    awk -v c="$cost" -v p="$prior" 'BEGIN { d = c - p; printf "%.2f\n", (d < 0 ? 0 : d) }'
+  else echo "$cost"; fi
+}
