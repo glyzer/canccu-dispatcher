@@ -166,6 +166,12 @@ dispatch --once
 ok "needs-you at ny_stage=review, label removed → back to check, the review starts" \
   eq "$(grep -c -- '--key review-50' "$FAKE/worker.log")" 1
 
+# #614: label_mem with no lead issue leaves the pass's list intact
+env_new label-mem-empty
+issues </dev/null
+out=$(lib eval 'ISSUES=$(jq -nc "[{number: 7, labels: [{name: \"needs-you\"}]}]"); label_mem "" add needs-you; echo "$ISSUES"')
+ok "label_mem with an empty issue number leaves ISSUES intact" eq "$(jq -c '.[0].number' <<<"$out")" 7
+
 # ---------------------------------------------------------------- #226: an open checkpoint behind many closed
 
 env_new cps-open-apart
