@@ -132,7 +132,7 @@ run() {
   fi
   run_tmux_start "$run_tmp" || echo "could not make the run's tmux dir; its tmux is the inherited server" >> "$base.log"
   prepush_setup "$dir" "$(dirname "$self")"; export CANCCU_RUN_KEY=$key   # the guard hook's log line names it
-  [[ ($key =~ ^[0-9]+$ || $keep == 1) && $fresh != 1 ]] || rm -f "$base.id"
+  [[ ($key =~ ^[0-9]+$ || $keep == 1) && $fresh != 1 ]] || rm -f "$base.id" "$base.cost"
 
   # watchdog <pid>: when the log stops growing for WORKER_STALL_MIN minutes, flag it and kill the
   # tree. A tool process that spends CPU (a long test run with short output) counts as activity.
@@ -182,7 +182,7 @@ run() {
   attempt
   if [ -z "$stop" ] && grep -q 'No conversation found' "$errf" 2>/dev/null; then
     note="session $sid could not be resumed; started a fresh one (resume reads the handoff)"
-    echo "$note" >> "$base.log"; rm -f "$base.id"; attempt
+    echo "$note" >> "$base.log"; rm -f "$base.id" "$base.cost"; attempt
   fi
 
   # --- classify the exit
@@ -233,7 +233,7 @@ report() {
   printf '=== exit: %s\n' "$(head -1 "$base.last")" >> "$base.log"
   # one line per run for the dispatcher's spend of the day: the exact cost, or "?" when claude
   # reported none (stopped at a turn or time budget, stalled, crashed: it still cost money)
-  [[ $cost =~ ^[0-9]+(\.[0-9]+)?$ ]] || cost="?"
+  cost=$(run_cost_share "$base.cost" "$cost" "$how")
   spend_logged=1
   spend_line "$repo" "$key" "$cost" "$tok" "${11:-}"
 }
