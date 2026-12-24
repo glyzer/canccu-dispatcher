@@ -174,8 +174,8 @@ _comments() {
       | sort_by(.createdAt)
       | map(. + {live: ((try (.createdAt | fromdateiso8601) catch null) as $t
                         | $t != null and any($runs[]; $t >= .[0] and $t <= .[1]))})
-      # the run’s own note: it posts under the same login, so a `Progress:` opening inside its
-      # window is the worker’s word, never the user’s (#629)
+      # the run's own note: it posts under the same login, so a `Progress:` opening inside its
+      # window is the worker's word, never the user's (#629)
       | map(select((.live and (.body | test("^[\\s*_]*Progress:"; "i"))) | not))'
 }
 _bodies() { jqr --argjson live "$1" 'map(select(.live == $live) | .body) | join("\n\n---\n\n")'; }
