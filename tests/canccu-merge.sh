@@ -16,7 +16,7 @@ repo_settings() {
 
 # ---------------------------------------------------------------- a gh error in classify (#94)
 
-# a passed review whose classify cannot read the PR (the pass's second `pr view 50`) is retried
+# a passed review whose classify cannot read the PR (the pass's third `pr view 50`, after the comments read) is retried
 # next pass, never sent to the maintainer
 review_env classify-retry 'Review verdict: pass' review
 mkdir -p "$E/sbin"
@@ -24,7 +24,7 @@ cat > "$E/sbin/gh" <<SH
 #!/usr/bin/env bash
 if [ "\$1 \$2 \$3" = "pr view 50" ]; then
   n=\$(( \$(cat "$E/views" 2>/dev/null || echo 0) + 1 )); echo "\$n" > "$E/views"
-  [ "\$n" = 2 ] && { echo "fake gh: failing" >&2; exit 1; }
+  [ "\$n" = 3 ] && { echo "fake gh: failing" >&2; exit 1; }
 fi
 exec "$fb/gh" "\$@"
 SH

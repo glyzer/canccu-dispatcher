@@ -32,6 +32,29 @@ extra_round() {
   log "#$n PR #$pr: needs-work on the fix-check's open items; one more fix round, then a fix-check of ${osha:0:7}..head"
 }
 
+# review_comments <n> <pr>: the user's comments posted since the running review (or fix-check)
+# started and not yet taken by a needs-work round: the verdict is read after them, so they would
+# otherwise never reach a round. 1 on a gh error (the caller tries again next pass).
+review_comments() {
+  user_comments "$1" "$2" "$(newest_of "$(st_get "$1" nw_at)" "$(st_get "$1" started)")"
+}
+
+# review_nw_round <n> <pr> <comments>: the review passed, but the lead sent the PR back
+# (`needs work`) while it ran: a needs-work round, as resume_step's, never the accept or the merge
+# of a head the lead rejected. 1 when the round did not start: the verdict is acted on again.
+review_nw_round() {
+  local n=$1 pr=$2 c=$3 refused=""
+  may_start "$n" || return 1
+  { has_label "$n" awaiting-accept || [ -n "$(st_get "$n" review_maccept)" ] ||
+    [ "$(st_get "$n" review_risk)" = high ]; } && refused=1
+  LEAD_MODEL=$(model_line "$c") resume "$n" "The user rejected PR #$pr (needs-work) while its review ran. Address their comments, rerun the checks, push once and stop: the dispatcher watches CI. Their comments: $c" needs-work || return 1
+  full_review_asked "$c" || history_answer "$pr"
+  needs_work_done "$n"
+  new_cycle "$n"
+  { [ -n "$refused" ] || full_review_asked "$c"; } && st_set "$n" review_asked=1
+  log "#$n PR #$pr: needs work posted during the review; a needs-work round, not the accept"
+}
+
 # owed_round <n> <pr> <comments> <comment|needs-work>: the lead's comment (or needs-work) on the
 # needs-you of a full review's `changes` that had no review fix run left (fix_owed): that round
 # goes on as a fix run (FIX_MODEL) on the saved findings, with the comments as more items, then a

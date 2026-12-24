@@ -166,7 +166,7 @@ _comments() {
   { ghj issue view "$(lead_of "$n")" -R "$REPO" --json comments || exit 1
     if [ -n "$pr" ]; then ghj pr view "$pr" -R "$REPO" --json comments || exit 1; fi; } |
     jqr -s -c --arg u "$USER_LOGIN" --arg s "$since" --arg m "$CANCCU_MARK" --arg vre "$VERDICT_RE" --argjson runs "$runs" '
-      [ .[].comments[] | select(.author.login == $u and .createdAt > $s
+      [ .[] | (.comments // [])[] | select(.author.login == $u and .createdAt > $s
                                 and (.body | contains($m) | not)
                                 and (.body | gsub("\r"; "") | split("\n") | map(select(test("\\S")))
                                      | last // "" | test($vre; "i") | not)
