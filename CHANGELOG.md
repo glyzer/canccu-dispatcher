@@ -6,7 +6,31 @@ Every release of canccu-dispatcher, newest first. The version is in `VERSION`;
 
 ## Unreleased
 
-- An armed, passed head whose newest review gate run failed (a GitHub 5xx) is rerun once, like a cancelled one; red again, it is `needs-you` instead of waiting for `MERGE_WAIT_MIN` (#618).
+## [1.2.2] — 2026-12-24
+
+Release 1.2.2: a patch release with the bug reports since 1.2.1.
+
+**Upgrade:** the usual upgrade ([`docs/upgrading.md`](docs/upgrading.md)): `./install.sh`, then
+restart the dispatcher and the monitor. No config changes.
+
+**Fixed:**
+
+- A leader's `needs work` posted while a review runs is no longer lost when that review asks for
+  changes; it reaches the next round (#613).
+- A conflict merge no longer reports "pushed no resolution" when the PR head moved meanwhile (#614).
+- `config set` and `config unset` with `--global` exit 0 after a good write on a host with
+  several projects (#615).
+- The merge queue's `queue_kick` waits `NO_CHECKS_MIN` from the merge group's age, so a freshly
+  rebuilt group is no longer dequeued (#616).
+- The dispatcher's own pre-push check runs without the 2 GB cap and the 60 s limit, so a Node
+  lint no longer dies and main is merged in (#617).
+- An armed, passed head whose newest review gate run failed (a GitHub 5xx) is rerun once, like a
+  cancelled one; red again, it is `needs-you` instead of waiting for `MERGE_WAIT_MIN` (#618).
+- A `Reached by:` anywhere in a blocking item is read, so valid blocking findings stay blocking
+  and are no longer moved to the follow-ups (#619).
+- A worker's own `Progress` note no longer starts a needs-work round or a second full review of
+  a passed head (#629).
+- The spend log counts a resumed session's cost once, not twice (#630).
 
 ## [1.2.1] — 2026-12-20
 
