@@ -353,10 +353,10 @@ ago() {
 # goes with the session id), never below 0. No such total (a session from before this fix) logs the
 # reported cost. The file is left holding this run's total, or removed when the cost is unknown.
 run_cost_share() {
-  local f=$1 cost=$2 how=$3 prior num='^[0-9]+(\.[0-9]+)?$'
-  [[ $cost =~ $num ]] || { rm -f "$f"; echo "?"; return; }
-  prior=$(cat "$f" 2>/dev/null) || prior=
-  echo "$cost" > "$f"
+  local cfile=$1 cost=$2 how=$3 prior num='^[0-9]+(\.[0-9]+)?$'
+  [[ $cost =~ $num ]] || { rm -f "$cfile"; echo "?"; return; }
+  prior=$(cat "$cfile" 2>/dev/null) || prior=
+  echo "$cost" > "$cfile"
   if [ "$how" = resume ] && [[ $prior =~ $num ]]; then
     awk -v c="$cost" -v p="$prior" 'BEGIN { d = c - p; printf "%.2f\n", (d < 0 ? 0 : d) }'
   else echo "$cost"; fi
