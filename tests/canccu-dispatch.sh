@@ -985,7 +985,49 @@ dispatch --once
 ok "a pass that would wait for accept, a comment queued → a round" eq "$(st 5 phase) $(resumed)" "work 1"
 ok "… the queued 'accepted' does not accept: no merge" hasnt gh.log "pr merge"
 ok "… no accept asked" hasnt gh.log "waits for your accept"
-ok "… and the next review is asked for, so no pass is reused" eq "$(st 5 review_asked)" 1
+ok "… a round that pushes nothing reuses the pass: no review asked for (#629)" eq "[$(st 5 review_asked)]" "[]"
+review_env queued-accept-wait-full 'Review verdict: pass' review
+json issue5.json "$(jq -n --argjson a "$(during $'go on\n\nfull review')" '{labels: [{name: "manual-accept"}], comments: [$a]}')"
+state 5 phase=review pr=50 review_sha=$HA stage=review "started=$((NOW - 5400))"; ran
+dispatch --once
+ok "… with a full review line the next review is asked for" eq "$(st 5 phase) [$(st 5 review_asked)]" "work [1]"
+# a fix-check pass that waits only on a state-held Maintainer accept: the round keeps it (#629)
+review_env queued-maccept-state 'Review verdict: pass' review
+json issue5.json "$(jq -n --argjson a "$(during)" '{labels: [], comments: [$a]}')"
+state 5 phase=review pr=50 review_sha=$HA stage=fixcheck reviewed_sha=$HA "review_maccept=breaking contract" "started=$((NOW - 5400))"; ran
+dispatch --once
+ok "a state-held accept, a comment queued → a round, no merge" eq "$(st 5 phase) $(resumed) $(grep -c '^pr merge' "$FAKE/gh.log")" "work 1 0"
+ok "… the round keeps the reason to wait" eq "[$(st 5 review_maccept)]" "[breaking contract]"
+# the own Progress: note alone: the passed unit reaches the accept, no round (#629)
+review_env queued-own-accept 'Review verdict: pass' review
+json issue5.json "$(jq -n --argjson a "$(during $'Progress: pushed')" '{labels: [{name: "manual-accept"}], comments: [$a]}')"
+state 5 phase=review pr=50 review_sha=$HA stage=review "started=$((NOW - 5400))"; ran
+dispatch --once
+ok "only a Progress: note queued → the accept, no round" eq "$(st 5 phase) $(resumed)" "accept 0"
+ok "… no merge" hasnt gh.log "pr merge"
+# a round that pushes nothing: the same head is no new review; Accept: po asks again (#629)
+review_env queued-reuse 'Review verdict: pass' review
+json issue5.json "$(jq -n --argjson a "$(during)" '{labels: [], body: "Accept: po", comments: [$a]}')"
+state 5 phase=review pr=50 review_sha=$HA stage=review "started=$((NOW - 5400))"; ran
+dispatch --once
+ok "an Accept: po unit, a comment queued → a round" eq "$(st 5 phase) $(resumed)" "work 1"
+printf '2030-11-05T11:00:00Z\t50\t%s\tfull\tpass\t0\t0\t0\t-\t-\n' "$HA" > "$CANCCU_HOME/reviews.log"
+rm -f "$WORKERS_DIR"/web-5.lock
+json issue5.json '{"labels": [], "body": "Accept: po", "comments": []}'
+state 5 phase=check "check_at=$NOW" verdict_at=2030-11-05T11:00:00Z
+dispatch --once
+ok "… the round pushed nothing: the pass is reused" grep -qF "passed review already; no new review (verdict reused)" "$CANCCU_HOME/dispatch.log"
+ok "… no reviewer started" eq "[$(st 5 review_asked)] $(grep -c -- "--key review-50" "$FAKE/worker.log")" "[] 0"
+ok "… the accept is asked, no merge" eq "$(st 5 phase) $(grep -c '^pr merge' "$FAKE/gh.log")" "accept 0"
+# the run's own Progress: note is no user comment: no round (#629)
+queued_env queued-own-note "$(during $'Progress: pushed the tests, CI running')" phase=work answers=3
+last 5 "done" 'Question: which port?'
+dispatch --once
+ok "the run's own Progress: note queues no round: the question stands, the unit waits" eq "$(st 5 phase) $(resumed) [$(st 5 cq_round)]" "needs-you 0 []"
+ok "… the note is no queued comment" eq "[$(lib queued_comments 5 50)]" "[]"
+queued_env queued-note-and-user "$(during $'Progress: pushed')" phase=needs-you "ny_at=$((NOW - 7200))"
+json issue5.json "$(jq -n --argjson a "$(during $'Progress: pushed')" --argjson b "$(comment 2030-11-05T10:50:00Z 'use port 80')" '{comments: [$a, $b]}')"
+ok "a real user comment beside the note is kept alone" eq "$(lib queued_comments 5 50)" "use port 80"
 queued_env queued-accept-word "$(during accepted)" phase=accept accept_sha=$HA "accept_at=$((NOW - 7200))"
 dispatch --once
 ok "a queued 'accepted' on a PR that waits → no accept" eq "$(st 5 phase) $(grep -c '^pr merge' "$FAKE/gh.log")" "accept 0"

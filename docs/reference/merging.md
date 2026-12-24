@@ -8,33 +8,31 @@ Part of the reference; the index is [`README.md`](README.md).
 **Auto** (`gh pr merge <pr> --auto <method> --match-head-commit <head>`; with a merge queue, the
 queue merges) when CI is green and the latest verdict on the PR's current head is `pass`, unless the PR
 is manual. `<head>` is always the full 40-character sha: a push between reading the verdict and
-arming the merge makes the merge fail closed. The dispatcher never arms a merge before a `pass`
-on the current head (or, for a manual PR, your accept of the classified head), and the required
+arming the merge makes the merge fail closed. The dispatcher never arms a merge before a `pass` on
+the current head (for a manual PR, your accept of the classified head), and the required
 `review-gate` check reads the same verdict line ([`../repo-contract.md`](../repo-contract.md)).
-`<method>` comes from the repo's settings: none with a merge queue (the queue
-sets it), else `--squash` where allowed, else `--merge`, else `--rebase`; none if the read fails
-(one read per pass, however many merges).
+`<method>` comes from the repo's settings: none with a merge queue, else `--squash` where allowed,
+else `--merge`, else `--rebase`; none if the read fails (one read per pass).
 A failed merge's `needs-you` quotes `gh`'s error.
 
 ### A GitHub error on the merge
 
-A merge call (`--auto`, or a direct merge) that fails with an error that looks transient (`HTTP
+A merge call that fails with an error that looks transient (`HTTP
 5xx`, `status code: 5xx`, `Bad Gateway`, `Service Unavailable`, `Gateway Timeout`, a timeout, a
 connection reset, `EOF`, a TLS handshake error; any case) is tried again on the next pass, up to
-`MERGE_RETRY` times (default 3; the count is `merge_tries`): the unit keeps its phase, and the log
+`MERGE_RETRY` times (default 3; the count is `merge_tries`); the unit keeps its phase, and the log
 says `#<n> PR #<pr>: GitHub error on the merge (try <k> of <MERGE_RETRY>); trying again next pass: <gh's error>`.
-Any other error (checks, rules, a stale head, not mergeable) is a refusal and goes to `needs-you`
-at once; so does the next transient one after `MERGE_RETRY` tries, its reason ending in
-`(after <MERGE_RETRY> tries)`. A successful merge clears the count.
+Any other error (checks, rules, a stale head, not mergeable) goes to `needs-you` at once; so does
+the next transient one after `MERGE_RETRY` tries, its reason ending in `(after <MERGE_RETRY> tries)`. A successful merge clears the count.
 
-A `needs-you` at the merge step of an accepted PR (its stage `merge`) is lifted by removing the
-label with no comment: if the PR is open and its head is still the accepted one, the unit goes
-back to waiting for the accept (`#<n> PR #<pr>: needs-you lifted at the merge; trying the merge
+A `needs-you` at the merge step of an accepted PR (stage `merge`) is lifted by removing the label
+with no comment: if the PR is open and its head is still the accepted one, the unit goes back to
+waiting for the accept (`#<n> PR #<pr>: needs-you lifted at the merge; trying the merge
 again`), where the dispatcher checks your `accepted` label and the head again and merges; no new
 accept is asked. A push since the accept reviews it again instead. A comment resumes the worker
 as for any `needs-you`. A PR that merges without an accept keeps its `needs-you` until you act.
 A queue entry waiting for checks whose merge group is `NO_CHECKS_MIN` old (its head commit's date,
-else the time since queued), with no `merge_group` run (GitHub sometimes starts none), is dequeued
+else its queue time), with no `merge_group` run (GitHub sometimes starts none), is dequeued
 and enqueued again once per head; the log says so. Still stuck, `MERGE_WAIT_MIN` applies.
 A passed head whose newest `REVIEW_CHECKS` run was cancelled or failed is rerun once
 (`gate_rerun`, logged); failed again 2 min on: `needs-you`. The gate job has no concurrency group.
@@ -50,9 +48,9 @@ Its worker keeps the unit's PR a draft and ends its report with `Package work: d
 own work is all in its PR) or `Package work: unfinished`. Once the contract PR merged, main is
 merged into the draft by script (`MERGE_MAIN_ANY_PHASE=1`): `done` marks the draft ready with no
 run; `unfinished`, no line or a merge that could not run (a conflict) resumes the worker on
-`MERGE_MODEL` ([`config-runs.md`](config-runs.md)). Each outcome is one log line.
+`MERGE_MODEL` ([`config-runs.md`](config-runs.md)). Each outcome logs one line.
 A contract change in the unit's own PR needs no contract PR (the repo's rules say which applies):
-that PR flows like any other, and only a `Maintainer accept:` line in its review waits for you.
+it flows like any other PR, and only a `Maintainer accept:` line in its review waits for you.
 
 A contract PR that GitHub links as closing an issue (`closingIssuesReferences`: a closing keyword
 anywhere in its body, prose too) would close the issue with only the contract done. `check_pr`
@@ -71,20 +69,17 @@ at most until `MERGE_WAIT_MIN`. An open issue the PR does not name, or a named o
 close by then, gets `needs-you` and a comment, unless the PR is a part of it (below); and
 the unit is released as after any merge: `merged.log`, its worktree, branch and session id gone,
 the closed issues advanced, a package counted as merged in its step. Each such issue gets one feed
-ask of kind `needs-you`. The issue stays out of the
-queue while it has `needs-you`. Done: close it. Work left: remove `needs-you` and add `ready`, and
+ask of kind `needs-you`, and stays out of the queue while it has the label. Done: close it. Work left: remove `needs-you` and add `ready`, and
 a new worker starts from main.
 
 **A part of an issue.** A merged PR whose body has a line `Part <n> of #<issue>` and a
-`Refs #<issue>` is a finished part, not a stop: the issue stays open, loses `needs-you`, and gets `ready` (its other labels and milestone stay, so the
-same lane). The unit is released as above, the PR's branch is deleted on GitHub, the feed gets a
+`Refs #<issue>` is a finished part, not a stop: the issue stays open, loses `needs-you`, and gets `ready`. The unit is released as above, the PR's branch is deleted on GitHub, the feed gets a
 `part-merged` line, and a new worker starts the next part from main. The last part says
 `Closes #<issue>` and ends it. A part PR, which closes nothing, still waits for your accept.
 
 **Without auto-merge** (the repo does not allow it) the dispatcher merges directly, with
 `gh pr merge <pr> <method> --match-head-commit <head>` (`--squash` if the settings cannot be
-read), only while the reviewed (or accepted) head
-is still the PR's head, CI is green on it and no `REVIEW_CHECKS` check still runs there. Pending
+read), only while the reviewed (or accepted) head is still the PR's head, CI is green on it and no `REVIEW_CHECKS` check still runs there. Pending
 CI waits up to `MERGE_WAIT_MIN`, no checks up to `NO_CHECKS_MIN`; red CI → `needs-you`.
 
 **Manual**: the PR waits for your accept. `canccu-classify <pr>` prints the first reason that
@@ -95,8 +90,7 @@ applies:
    package's PR: not exactly the package's issues; the health pass's: any). A PR is for the
    issues it closes and those a `Plan for #n` line names (a plan-only PR, which must not close
    its issue); with neither, the issue its branch `<n>-…` names: that finds and reviews the PR,
-   but a PR that names no issue (no `Closes`, no `Plan for`) is always manual, whatever its
-   branch;
+   a PR that names no issue (no `Closes`, no `Plan for`) is always manual;
 3. a PR that is not ours ([`labels.md`](labels.md#whose-prs));
 4. 3000 or more changed files (the files API lists no more);
 5. a plan-tier PR (`docs/plans/issue-<n>.md` in the diff, or `Tier: plan`) before `accepted`;
@@ -174,15 +168,18 @@ on, the armed one, the last pass, or clean merges of main since it). On any othe
 its record, arms nothing, and says `` <head> has no review pass yet; checked (review or fix-check)
 first, and the accept carries over once it passes ``; that head's pass merges it.
 
-A comment by `USER_LOGIN` posted while a run of the unit was alive could be the run's own (it
-holds the same login). It is queued as **round text only**, never an accept, a plan's OK, a verdict
-line or a label change. Once that run has ended:
+A comment by `USER_LOGIN` posted while a run was alive could be the run's own (same login). It
+is queued as **round text only**, never an accept, a plan's OK, a verdict line or a label change.
+One opening with `Progress:` is the run's own note and is dropped. Once that run has ended:
 
 - the unit's next follow-up run gets it (at most 6000 characters), once (`cq_at`);
 - where the unit would stop as `needs-you` (a question, unfinished work) or wait for the accept,
   and it has a PR and a fix run left (`FIX_ATTEMPTS`), a needs-work round starts instead, counted
   in no fix budget, once per PR until you answer, say `needs work` or OK a plan. Otherwise the
   unit stops or waits and the comment stays queued. A plan waiting for its OK never gets a round.
+
+A round that pushes nothing reuses a head's pass ([once](review-depth.md#a-head-is-reviewed-once))
+unless the comment has a `full review` line.
 
 ## The wave accept
 
