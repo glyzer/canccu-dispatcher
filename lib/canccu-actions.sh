@@ -49,7 +49,7 @@ needs_you() {
   ! ack_covers "$n" "$reason" "${4:-}" "$stg" || again=1 FEED_QUIET=1
   body="**Needs you** (canccu-dispatch): $reason"
   [ -n "$msg" ] && body+=$'\n\n'"$(quote 1500 "$msg")"
-  edit_issue "$n" --add-label needs-you
+  edit_issue "$n" --add-label needs-you; label_mem "$(lead_of "$n")" add needs-you
   [ -n "$again" ] || comment_issue "$n" "$body"
   st_set "$n" phase=needs-you ny_at="$(now)" reason="$(oneline 200 "$reason")" ny_kind="${4:-}" ny_stage="$stg" ny_wait= ci_wait_at=
   log "#$n needs-you${again:+ again (acknowledged)}: $reason$(its_url "$(issue_url "$n")")"
