@@ -19,6 +19,7 @@ typed_issues() { guard 20 jq -c --arg u "$USER_LOGIN" "$TYPE_JQ"' map(typed($u))
 
 # label_mem <n> add|del <label>: this pass's issue list only
 label_mem() {
+  [ -n "$1" ] || return 0
   ISSUES=$(jq -c --argjson n "$1" --arg o "$2" --arg l "$3" 'map(if .number == $n then
     .labels |= (map(select(.name != $l)) + (if $o == "add" then [{name: $l}] else [] end)) else . end)' <<<"$ISSUES")
 }

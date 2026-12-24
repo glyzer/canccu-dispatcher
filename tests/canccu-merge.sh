@@ -748,6 +748,17 @@ dispatch --once
 ok "… it pushed nothing (still the passed head) → needs-you" has gh.log "PR #50 conflicts with main in: src/a.ts src/b.ts, and the worker's merge run pushed no resolution"
 ok "… no second review, no second run" eq "$(grep -c -- '--key review-50' "$FAKE/worker.log") $(grep -c 'Merging origin/main into the branch' "$FAKE/worker.log")" "0 1"
 
+# #614: the worker's merge run pushed (a new head), but the pass's PR list still shows the head from
+# before the run: a fresh read finds the push, so no "pushed no resolution" needs-you
+dirtyenv dirty-stale accept DIRTY; printf 'src/a.ts\n' > "$FAKE/merge-conflict"
+dispatch --once
+rm -f "$WORKERS_DIR/web-5.lock"; last 5 done "resolved the conflict"
+pr 50 5 $HA | jq '.mergeStateStatus = "DIRTY"' | prs
+json pr50.json "$(detail "$(pr 50 5 $HB)" 2030-11-05T10:00:00Z)"; route 'pr view 50 *' pr50.json
+dispatch --once
+dispatch --once
+ok "a stale PR list, the fresh head is a new push → no needs-you" eq "$(grep -c 'pushed no resolution' "$FAKE/gh.log")" 0
+
 dirtyenv dirty-dirty accept DIRTY; printf ' M src/a.ts\n' > "$FAKE/dirty"
 dispatch --once
 ok "the merge by script cannot run → needs-you saying why" has gh.log "PR #50 conflicts with main; the merge by script did not run (uncommitted changes in the worktree)"
